@@ -81,6 +81,7 @@ type worldView struct {
 	facing                      render.V3 // logical heading; diagonals must not feed back into this
 	visualFacing                render.V3 // rendered diagonal heading, zero means logical heading
 	combatHeading               render.V3 // heading to restore after facing an attack target
+	skillFacingChanged          bool      // confirmed skill heading to publish
 	diagonalHeading             render.V3 // W+Q/W+E heading latched when the combo began (0x43bfa0, 0x71d08c)
 	eye                         render.V3 // desired eye; follows the position delta
 	moving, turning             bool
@@ -782,7 +783,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	// A/D turns periodically and flushes the final heading on release.
 	turning := !moving && !v.jumping && !climbFrame && !blocked && a.clock >= v.attackMoveUntil && speed > 0 && (dt > 0 || v.turning) && !a.state.Self.Dead && intent.turn != 0
 	periodic := lastStep && v.sendT <= 1e-8
-	turnChanged := lastStep && turning != v.turning
+	turnChanged := lastStep && (turning != v.turning || v.skillFacingChanged)
 	if moving != v.moving || motion != v.motion || turnChanged || ((moving || v.jumping || turning) && periodic) || (v.waterDirty && (periodic || (swimming && v.pos[1] >= scene.SwimSurfaceY))) {
 		if a.world != nil {
 			if err := a.world.Send(v.movePacket(motion)); err != nil {
@@ -796,6 +797,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		}
 		v.sendT, v.moving, v.turning, v.motion = nextSample, moving, turning, motion
 		v.waterDirty = false
+		v.skillFacingChanged = false
 	}
 	a.state.Self.X, a.state.Self.Y, a.state.Self.Z = v.pos[0], v.pos[1], v.pos[2]
 	if v.jumpActive {

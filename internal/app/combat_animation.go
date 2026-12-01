@@ -78,7 +78,7 @@ func (a *App) confirmedAnimation(p []byte) {
 		if actor := a.playerActor(r.Source); actor != nil {
 			a.loadSkills()
 			d, _ := a.skillDefinition(r.ID, r.Level)
-			a.faceSkillTarget(r.Source, r.Target)
+			a.faceConfirmedSkillTarget(r.Source, r.Target)
 			actor.PlayCast(scene.SkillCastAction(d.Animation, d.Effect), float32(d.ReadyTime)*.25)
 		}
 	case proto.GXSkillFailure:
@@ -135,7 +135,7 @@ func (a *App) confirmedAnimation(p []byte) {
 				return
 			}
 			weapon := a.playerWeapon(r.Source)
-			a.faceSkillTarget(r.Source, r.Target)
+			a.faceConfirmedSkillTarget(r.Source, r.Target)
 			a.attackVariant++
 			actor.PlaySkillAction(r.ID, scene.SkillAction(d.Animation, d.Attack, d.Effect, weapon, a.attackVariant))
 		}
@@ -221,6 +221,15 @@ func (a *App) confirmedAnimation(p []byte) {
 	}
 }
 
+func (a *App) faceConfirmedSkillTarget(source, target uint32) {
+	v := a.wv
+	previous := v.facing
+	a.faceSkillTarget(source, target)
+	if previous.Sub(v.facing).Len() > .0001 {
+		v.skillFacingChanged = true
+	}
+}
+
 func (a *App) faceSkillTarget(source, target uint32) {
 	if a.wv == nil || source == target {
 		return
@@ -245,8 +254,8 @@ func (a *App) faceSkillTarget(source, target uint32) {
 	}
 }
 
-// Facing is predicted on input, before any attack/cast confirmation. Publish
-// the stationary direction before the action so peers see the same heading.
+// Publish predicted facing for a basic attack or evolution cast so peers see
+// the same heading.
 func (a *App) faceRequestedTarget(target uint32) bool {
 	if a.wv == nil {
 		return true

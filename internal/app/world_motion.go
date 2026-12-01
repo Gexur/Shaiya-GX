@@ -318,6 +318,7 @@ func (a *App) confirmedPosition(p []byte) {
 			v.rotateEye(0, 0) // keep the eye above the new terrain
 		}
 		v.combatHeading = render.V3{}
+		v.skillFacingChanged = false
 		v.approachTarget = 0
 		v.snapRenderedCamera()
 		v.moving, v.turning, v.motion, v.sendT = false, false, 0, 0

@@ -202,9 +202,6 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 		if !a.validSkillTarget(def, id) || !a.skillResourcesAvailable(def) {
 			return true
 		}
-		if !a.faceRequestedTarget(id) {
-			return false
-		}
 		if !a.prepareSkillMovement(packet) {
 			return true
 		}
@@ -260,9 +257,8 @@ func (a *App) approachSkillPacket(packet []byte) bool {
 	a.wv.approachTarget, a.wv.approachSkill = 0, nil
 	a.wv.approachNPC = false
 	a.wv.travel, a.wv.autoRun = false, false
-	if !a.faceRequestedTarget(target) {
-		return true
-	}
+	// Face during the approach or on the server's cast confirmation. The
+	// previous cast's result can still be in flight when the next send is ready.
 	if target == 0 || target == a.state.SelfID {
 		return false
 	}
