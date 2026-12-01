@@ -66,7 +66,7 @@ func (a *App) updateLandingAction(in *platform.Input) {
 		return
 	}
 	if q.packet == nil {
-		if a.clock >= v.attackMoveUntil {
+		if !a.basicAttackBusy() {
 			v.landingAction = landingAction{}
 			a.attackTarget()
 		}

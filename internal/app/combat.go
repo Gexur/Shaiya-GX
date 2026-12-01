@@ -155,6 +155,26 @@ func (a *App) pickupNearest() bool {
 	return true
 }
 
+// basicAttackPaused reports whether the previous combat animation
+// (0x44a328 / 0x44ae7d: player+0xf8 == 2) or movement pause is active.
+func (a *App) basicAttackPaused() bool {
+	v := a.wv
+	return v != nil && (a.clock < v.attackMoveUntil || v.self.PlayingCombatAction())
+}
+
+// basicAttackThrottled reports the 250 ms basic-attack send throttle
+// (0x44b275 / 0x44b337: 0xfa).
+func (a *App) basicAttackThrottled() bool {
+	v := a.wv
+	return v != nil && v.engagedAt > 0 && a.clock-v.engagedAt < .25
+}
+
+// basicAttackBusy reports whether a new basic attack request must wait for
+// the previous swing's animation, movement pause, or 250 ms request throttle.
+func (a *App) basicAttackBusy() bool {
+	return a.basicAttackPaused() || a.basicAttackThrottled()
+}
+
 func (a *App) attackTarget() bool {
 	if a.state.Self.Dead {
 		a.wv.sitAttack = 0
@@ -201,6 +221,12 @@ func (a *App) attackTarget() bool {
 	if follow {
 		return a.followPlayer(e)
 	}
+	if a.basicAttackPaused() {
+		a.wv.autoRun = false
+		a.wv.approachTarget, a.wv.approachLoot = e.ID, false
+		a.wv.approachSkill = nil
+		return a.updateActionApproach(&platform.Input{})
+	}
 	if !a.faceRequestedTarget(e.ID) {
 		return false
 	}
@@ -210,7 +236,7 @@ func (a *App) attackTarget() bool {
 	}
 	delta := goal.Sub(a.wv.pos)
 	delta[1] = 0
-	if delta.Len() > a.attackReachTo(e) || a.clock < a.wv.attackMoveUntil {
+	if delta.Len() > a.attackReachTo(e) || a.basicAttackThrottled() {
 		a.wv.autoRun = false
 		a.wv.approachTarget, a.wv.approachLoot = e.ID, false
 		a.wv.approachSkill = nil

@@ -95,6 +95,7 @@ type Character struct {
 	weaponType           uint8
 	combatPoseLeft       float32
 	reactionID           uint64 // actionID of the running damage reaction
+	combatActionID       uint64 // actionID of the running basic attack or skill
 	eventAction          uint64 // actionID the frame-event window belongs to
 	eventPrev, eventCur  float32
 	eventClip            string
@@ -641,6 +642,7 @@ func (c *Character) PlayBasicAttack(weapon, variant uint8) bool {
 	if !c.PlayAction(AttackAction(weapon, variant), false) {
 		return false
 	}
+	c.combatActionID = c.actionID
 	c.combatPoseLeft = 10
 	return true
 }
@@ -827,6 +829,12 @@ func (c *Character) CancelCast() {
 }
 
 func (c *Character) ActionActive() bool { return c != nil && c.locked }
+
+// PlayingCombatAction reports whether a confirmed basic-attack, skill, or cast
+// animation is still running (player+0xf8 == 2).
+func (c *Character) PlayingCombatAction() bool {
+	return c != nil && c.locked && (c.combatActionID != 0 && c.combatActionID == c.actionID || c.castLeft > 0)
+}
 
 // ActionFinished reports that the current one-shot clip reached its last frame.
 func (c *Character) ActionFinished() bool {
@@ -1175,6 +1183,7 @@ func (c *Character) PlaySkillAction(id uint16, slot int) bool {
 	if !c.PlayAction(slot, false) {
 		return false
 	}
+	c.combatActionID = c.actionID
 	if id == 38 || id == 156 {
 		c.spinLeft = float32(skilltiming.SpinDuration.Seconds())
 	}

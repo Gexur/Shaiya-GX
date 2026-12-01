@@ -200,3 +200,34 @@ func TestMovementHandsSpinOverToLocomotion(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayingCombatActionTracksSwingAndSkillClips(t *testing.T) {
+	if (*Character)(nil).PlayingCombatAction() {
+		t.Fatal("nil character reported playing combat action")
+	}
+	gesture := &Character{locked: true, clip: poseTestClip(3)}
+	if gesture.PlayingCombatAction() {
+		t.Fatal("non-combat action reported as combat action")
+	}
+	skill := &Character{locked: true, actionID: 7, combatActionID: 7, clip: poseTestClip(3)}
+	if !skill.PlayingCombatAction() {
+		t.Fatal("skill action not reported by PlayingCombatAction")
+	}
+	c := &Character{
+		locked:         true,
+		actionID:       3,
+		combatActionID: 3,
+		clip:           &Clip{ani: &model.ANI{Start: 0, End: 45}},
+	}
+	if !c.PlayingCombatAction() {
+		t.Fatal("basic attack did not report active")
+	}
+	c.Update(.5)
+	if !c.PlayingCombatAction() {
+		t.Fatal("basic attack cleared before clip ended")
+	}
+	c.Update(1.1)
+	if c.PlayingCombatAction() {
+		t.Fatal("basic attack remained active after clip finished")
+	}
+}

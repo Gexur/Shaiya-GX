@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
@@ -333,5 +334,59 @@ func TestWorldActsOnPressAndSwallowsRelease(t *testing.T) {
 	hud := a.worldControls(&platform.Input{MouseX: 40, MouseY: 50, Pressed: true, MouseDown: true}, 1024, 768)
 	if hud.Clicked {
 		t.Fatal("a panel-owned press reached the world")
+	}
+}
+
+func TestCombatActionDoesNotTurnAwayWhilePausedOrQueued(t *testing.T) {
+	a := inputApp()
+	mob := &game.Entity{ID: 42, Kind: game.KindMob, Z: -1}
+	a.state.Entities[mob.ID], a.state.Target = mob, mob.ID
+	a.wv.facing = render.V3{0, 0, 1}
+	a.clock, a.wv.attackMoveUntil = 10.0, 10.2
+	a.frameDT = .05
+
+	// During the attack pause, attackTarget and updateActionApproach keep
+	// facing unchanged instead of turning away from the active swing/cast.
+	if !a.attackTarget() || a.wv.approachTarget != mob.ID || a.wv.travel {
+		t.Fatal("paused attack was dropped instead of queued", a.wv.approachTarget, a.wv.travel)
+	}
+	if a.wv.facing != (render.V3{0, 0, 1}) {
+		t.Fatal("paused attack turned away from active target", a.wv.facing)
+	}
+	a.clock = 10.05
+	a.updateActionApproach(&platform.Input{})
+	if a.wv.approachTarget != mob.ID || a.wv.facing != (render.V3{0, 0, 1}) {
+		t.Fatal("turned or fired during pause", a.wv.approachTarget, a.wv.facing)
+	}
+
+	// Once pause clears but within the 250 ms throttle (0x44af09 -> 0x44b337),
+	// attackTarget faces the target first and keeps it queued without sending.
+	a.clock, a.wv.attackMoveUntil, a.wv.engagedAt = 10.3, 10.2, 10.2
+	if !a.attackTarget() || a.wv.approachTarget != mob.ID || a.wv.facing[2] > -.99 {
+		t.Fatal("throttled attack did not face target before waiting", a.wv.approachTarget, a.wv.facing)
+	}
+
+	// autoAttackNearest with frameDT > 0 defers execution to the next frame (0x44723a).
+	a.wv.approachTarget = 0
+	if !a.autoAttackNearest() || a.wv.approachTarget != mob.ID || !a.wv.approachDefer {
+		t.Fatal("autoAttackNearest did not defer execution to next frame", a.wv.approachTarget, a.wv.approachDefer)
+	}
+	a.updateActionApproach(&platform.Input{})
+	if a.wv.approachDefer {
+		t.Fatal("approachDefer did not clear on the deferred frame")
+	}
+
+	// Queuing a skill during recovery must not turn the character toward the
+	// next target before the skill can actually execute.
+	a.wv.facing = render.V3{0, 0, 1}
+	a.state.Skills[1] = proto.LearnedSkill{Number: 1, ID: 50, Level: 1}
+	a.skillDefs[sdata.SkillKey{ID: 50, Level: 1}] = sdata.Skill{AttackRange: 5}
+	a.markCombatAction()
+	a.skills.actionFloor = 1.0
+	if a.approachSkillPacket(proto.UseSkillPacket(1, mob.ID, true)) {
+		t.Fatal("in-recovery skill started approach instead of deferring to queue")
+	}
+	if a.wv.facing != (render.V3{0, 0, 1}) {
+		t.Fatal("in-recovery skill turned away before casting", a.wv.facing)
 	}
 }

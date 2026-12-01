@@ -27,6 +27,11 @@ func (a *App) autoAttackNearest() bool {
 	if target == 0 {
 		return true
 	}
+	if target != a.state.Target && a.wv.engagedID != target {
+		if !a.abandonAttack() {
+			return false
+		}
+	}
 	if target != a.state.Target && a.state.Entities[target].Kind == game.KindMob {
 		if err := a.world.Send(proto.TargetMobPacket(target)); err != nil {
 			a.backToLoginID(12003)
@@ -41,6 +46,10 @@ func (a *App) autoAttackNearest() bool {
 	a.wv.approachSkill = nil
 	a.wv.approachNPC = false
 	a.wv.approachTarget, a.wv.approachLoot = target, false
+	if a.frameDT > 0 {
+		a.wv.approachDefer = true
+		return true
+	}
 	return a.updateActionApproach(&platform.Input{})
 }
 
@@ -57,6 +66,10 @@ func (a *App) approachLoot(id uint32) bool {
 func (a *App) updateActionApproach(in *platform.Input) bool {
 	v := a.wv
 	if v.approachTarget == 0 || in.SuppressAutoRun {
+		return true
+	}
+	if v.approachDefer {
+		v.approachDefer = false
 		return true
 	}
 	if in.Clicked {
@@ -141,12 +154,6 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 			return true
 		}
 	}
-	// An attack clicked during the previous swing's movement pause stays
-	// queued at the target until it can actually be requested.
-	if !v.approachNPC && !v.approachLoot && len(v.approachSkill) == 0 && a.clock < v.attackMoveUntil {
-		v.travel = false
-		return true
-	}
 	plain := !v.approachNPC && !v.approachLoot && len(v.approachSkill) == 0
 	if plain && v.engagedID == v.approachTarget {
 		// Already attacking: keep following (0x43bfa0 state 3 stays active
@@ -154,7 +161,16 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 		v.travel = false
 		return true
 	}
-	if plain && a.clock-v.engagedAt < .25 {
+	// An attack requested during the previous swing's animation or movement
+	// pause stays queued at the target until it can actually fire.
+	if plain && a.basicAttackPaused() {
+		v.travel = false
+		return true
+	}
+	if plain && a.basicAttackThrottled() {
+		if !a.faceRequestedTarget(v.approachTarget) {
+			return false
+		}
 		v.travel = false
 		return true
 	}
@@ -233,6 +249,11 @@ func (a *App) approachSkillPacket(packet []byte) bool {
 	number, target := r.U8(), r.U32()
 	if a.deferAirAction(target, packet) {
 		return true
+	}
+	if k, ok := a.state.Skills[number]; ok {
+		if def, exists := a.skillDefs[sdata.SkillKey{ID: k.ID, Level: k.Level}]; exists && !a.skillActionReady(k.ID, def) {
+			return false
+		}
 	}
 	// A new command replaces any queued approach, including when the new
 	// spell is already in range. Otherwise the old spell could fire later.
