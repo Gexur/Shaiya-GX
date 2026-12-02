@@ -44,7 +44,15 @@ resources are not included in the source repository or GitHub binary archives.
 
 Both executables can share the same folder and `data/` directory. Keep the included licenses and notices when redistributing. Start GX Server separately, then open the executable for your OS. The client defaults to login address 127.0.0.1:31000; use `-login IP:PORT` and `-world-port PORT` for another server. Fonts are external resources in `data/fonts/`, including lazy Unicode and colour-emoji fallbacks. Preserve that directory and its license files with the data pack. Vorbis decoding is built in. No launcher, Go installation or media tools are needed.
 
-Current Linux and Windows clients require a Vulkan 1.3-capable GPU and driver. Their shaders are embedded in the executable. Linux also needs ALSA and X11/Wayland runtime libraries. The published Linux build targets Ubuntu 24.04 (glibc 2.39); a local build may have different requirements. If extraction loses execute permissions, run `chmod +x 'Shaiya GX'`.
+The gx-v0.1.27 Drive client requires a Vulkan 1.3-capable GPU and driver.
+Starting with gx-v0.1.28, the GitHub clients try Vulkan 1.3 first and switch
+to OpenGL 3.3 Core if Vulkan fails to start. The graphics settings offer
+**Auto**, **Vulkan 1.3** and **OpenGL 3.3**. Save and restart to apply a change.
+To choose before launching, set `RENDERER=AUTO`, `RENDERER=VULKAN` or
+`RENDERER=OPENGL` under `[GX]` in the adjacent `CONFIG.INI`.
+Explicit modes use the selected API. `-renderer auto|vulkan|opengl` overrides
+the INI for one launch. The active API appears below the metrics.
+The executable includes its shaders. Linux also needs ALSA and X11/Wayland runtime libraries. The published Linux build targets Ubuntu 24.04 (glibc 2.39); a local build may have different requirements. If extraction loses execute permissions, run `chmod +x 'Shaiya GX'`.
 
 The executable discovers adjacent data independently of the working directory. For development, `-data PATH` or `SHAIYA_DATA` overrides it. Compatible data uses PNG interface images and cursors, Ogg Vorbis audio, and an EP5 `Character/Skill.SData`. Legacy SAH/SAF archives do not load directly.
 
