@@ -28,6 +28,7 @@ type SkinGroup struct {
 // passes. Reset starts a new store before subsequent draw calls use it.
 type CrowdPalettes struct {
 	Matrices []M4
+	atlas    vertexTexels
 	buffer   uint32
 	capacity int
 	uploaded int
@@ -42,6 +43,16 @@ func (p *CrowdPalettes) bind() int {
 	size := len(p.Matrices) * 64
 	if size == 0 {
 		return 0
+	}
+	if gl.Core33 {
+		if size == p.uploaded {
+			gl.BindTextureUnit(10, p.atlas.id)
+			return 0
+		}
+		gl.ActiveTexture(gl.TEXTURE0 + 10)
+		p.atlas.upload(false, size/vertexTexelSize, unsafe.Pointer(&p.Matrices[0]))
+		p.uploaded = size
+		return size
 	}
 	if p.buffer == 0 {
 		gl.CreateBuffers(1, &p.buffer)
@@ -70,6 +81,7 @@ func (p *CrowdPalettes) Delete() {
 		gl.DeleteBuffers(1, &p.buffer)
 		removeGPUBytes(uint64(p.capacity))
 	}
+	p.atlas.delete()
 	*p = CrowdPalettes{}
 }
 
@@ -90,7 +102,14 @@ func (k *Skinner) uploadCrowdBuffer(i int, size int, data unsafe.Pointer) {
 }
 
 func (k *Skinner) uploadCrowdInstances(instances []SkinInstance) {
-	k.uploadCrowdBuffer(0, len(instances)*int(unsafe.Sizeof(instances[0])), unsafe.Pointer(&instances[0]))
+	size := len(instances) * int(unsafe.Sizeof(instances[0]))
+	data := unsafe.Pointer(&instances[0])
+	if gl.Core33 {
+		gl.ActiveTexture(gl.TEXTURE0 + 9)
+		k.crowdAtlas.upload(true, size/vertexTexelSize, data)
+		return
+	}
+	k.uploadCrowdBuffer(0, size, data)
 }
 
 // DrawCrowd preserves independent skeletal palettes while sharing material and
@@ -137,6 +156,9 @@ func (s *Scene3D) RigidInstanceVisible(mesh *Mesh, world M4) bool {
 	return !s.meshOccluded(mesh, world)
 }
 
-func CrowdLimits() (paletteMatrices, instances int) {
+func (s *Scene3D) CrowdLimits() (paletteMatrices, instances int) {
+	if !s.UsesVulkan() && gl.Core33 {
+		return coreCrowdTexels / 4, coreCrowdTexels / 13
+	}
 	return 1 << 20, 1 << 14
 }

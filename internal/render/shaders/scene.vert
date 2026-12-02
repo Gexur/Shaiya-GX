@@ -26,6 +26,19 @@ layout(location=4) in mat4 instanceWorld;
 layout(location=8) in mat4 instanceWorldView;
 layout(location=12) in mat4 instanceWorldViewProj;
 #endif
+#ifdef GX_GL33_CLOTH
+uniform sampler2D clothPositionAtlas;
+uniform isampler2D clothPlacementAtlas;
+uniform int clothBase;
+uniform sampler2D instanceColorAtlas;
+uniform int instanceColorOffset;
+ivec2 clothTexel(int i) { return ivec2(i&1023, i>>10); }
+ivec4 clothPlacement(int i) { return texelFetch(clothPlacementAtlas,clothTexel(i),0); }
+mat4 clothMatrix(int i) {
+	return mat4(intBitsToFloat(clothPlacement(i)), intBitsToFloat(clothPlacement(i+1)),
+	            intBitsToFloat(clothPlacement(i+2)), intBitsToFloat(clothPlacement(i+3)));
+}
+#endif
 #ifdef SCENE_STORAGE
 layout(std430, binding=3) readonly buffer EffectColors { vec4 colors[]; };
 struct EffectKey { vec4 position; vec4 uv; };
@@ -138,6 +151,18 @@ void main() {
 	mat4 mvp = worldViewProj;
 #endif
 	vEffectColor = vec4(1.0);
+	#ifdef GX_GL33_CLOTH
+	if (instanceColorOffset != 0)
+		vEffectColor = texelFetch(instanceColorAtlas, clothTexel(gl_InstanceID), 0);
+	if (clothBase != 0) {
+		int placement = (clothBase-1+gl_InstanceID)*13;
+		int first = clothPlacement(placement+12).x;
+		local = vec4(texelFetch(clothPositionAtlas,clothTexel(first+gl_VertexID),0).xyz,1.0);
+		wm = clothMatrix(placement);
+		mv = clothMatrix(placement+4);
+		mvp = clothMatrix(placement+8);
+	}
+	#endif
 	#ifdef SCENE_STORAGE
 	if (clothBase != 0) {
 		ClothPlacement cloth = clothPlacements[clothBase-1+gl_InstanceID];

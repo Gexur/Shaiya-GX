@@ -284,8 +284,12 @@ func (w *World) DrawTranslucentVANI(s *render.Scene3D) {
 	if s.Shadow {
 		return
 	}
-	if w.stream != nil && s.UsesVulkan() && s.ClipPlane == [4]float32{} {
-		defer w.warmFieldMeshes(s)
+	if w.stream != nil && s.ClipPlane == [4]float32{} {
+		if s.UsesVulkan() {
+			defer w.warmFieldMeshes(s)
+		} else if s.UsesCoreMapBatch() {
+			defer w.warmCoreFieldMeshes(s)
+		}
 	}
 	if len(w.blendedVani) != 0 {
 		f := render.ViewFrustum(s.View, s.VisibilityProjection())

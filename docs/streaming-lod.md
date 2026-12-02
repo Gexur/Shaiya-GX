@@ -48,15 +48,16 @@ a single OpenGL operation cannot be preempted. Generating missing mipmaps for
 some 1024×1024 DXT3 lightmaps still takes about 20 ms during initial loading.
 No authored mip levels are replaced or discarded to hide this cost.
 
-In Vulkan fields, static model parts and vertex-animation poses are uploaded
+In Vulkan and OpenGL 3.3 fields, static model parts and vertex-animation poses are uploaded
 over successive frames. A cell's model becomes eligible for drawing after
 its whole asset is ready. The renderer can also retire unused field resources
 over successive frames while queued draws keep their Vulkan references.
 Texture workers prepare the mip chain before handing it to the render thread.
-After the main field draw, Vulkan uses any remaining mesh-packing budget to
-prepare resident static geometry outside the frustum. This lets the next view
-reuse the same pages when the camera turns, including for blended ground
-cover.
+After the main field draw, both renderers prepare resident static geometry
+outside the frustum. Vulkan retains geometry in streamed pages. The GL 3.3
+path uses bounded map buffers with stable offsets and ordered direct
+multi-draw. Geometry awaiting a cache slot still draws in order. A budget
+limits how much new geometry GL copies at a time.
 
 Camera-cell changes invalidate stale requests by generation. Map close cancels
 workers and waits for them before the archive/resources can be released.
@@ -84,13 +85,16 @@ A stationary map-1 frame benchmark measured 0.718 → 0.495 ms at 640×360 with
 159 draw calls in both cases. These local RTX 3050 measurements are not universal
 FPS guarantees or isolated GPU timings.
 
-## Remote players in Vulkan
+## Remote players
 
 Appearance data for remote players is decoded by CPU workers. The render thread
 admits up to four prepared characters per frame, with a soft time budget for
 uploads. This applies to players and bots entering visibility while the client
 is already in the world. An existing character keeps its old appearance while
-new equipment is being prepared.
+new equipment is being prepared. OpenGL 3.3 uses 2D textures for skinning
+palettes, cloak poses and per-instance effect colors. These batches use core
+instancing. The asset loader retires unused actor resources over successive
+frames.
 
 A confirmed local teleport plays the EP5.4 departure pose before applying
 the destination. The client resolves the destination height on its own floor

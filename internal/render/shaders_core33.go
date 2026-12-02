@@ -43,7 +43,7 @@ func core33Shaders(name, vertex, fragment string) (string, string, []shaderSampl
 	// For world passes, preserve reverse-depth precision at long distances.
 	var depth string
 	switch name {
-	case "3D scene", "skinned meshes", "personal terrain light", "character shadow", "debug lines":
+	case "3D scene", "skinned meshes", "personal terrain light", "packed map", "packed translucent map", "character shadow", "debug lines":
 		depth = "gxNativeDepth = gl_Position.zw;"
 		header, body, _ := strings.Cut(vertex, "\n")
 		vertex = header + "\nout vec2 gxNativeDepth;\n" + body

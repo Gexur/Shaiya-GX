@@ -18,6 +18,7 @@ const (
 // MapBatch retains immutable geometry and placements for one map. Each camera
 // uploads only its ordered draw commands, materials and placement IDs.
 type MapBatch struct {
+	packed     packedMap
 	Transforms []M4
 
 	vao                                     uint32
@@ -296,11 +297,13 @@ func (b *MapBatch) Draw(s *Scene3D) {
 	p := s.mapPrograms()
 	if s.UsesVulkan() && !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, false)
-	} else if s.Shadow || (p.draw == 0 && p.bound == 0) || len(b.draws) < 4 || !b.prepare(p.draw != 0, p.materialAttribute) {
-		b.drawSerial(s, b.draws)
-	} else {
-		b.drawIndirect(s, p, false)
-		b.drawSerial(s, b.serialDraws)
+	} else if !b.drawPacked(s, false) {
+		if s.Shadow || (p.draw == 0 && p.bound == 0) || len(b.draws) < 4 || !b.prepare(p.draw != 0, p.materialAttribute) {
+			b.drawSerial(s, b.draws)
+		} else {
+			b.drawIndirect(s, p, false)
+			b.drawSerial(s, b.serialDraws)
+		}
 	}
 	clear(b.draws)
 	clear(b.serialDraws)
@@ -323,12 +326,14 @@ func (b *MapBatch) DrawTranslucent(s *Scene3D) {
 	p := s.mapPrograms()
 	if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, true)
-	} else if (p.draw == 0 && p.bound == 0) || len(b.draws) < 2 || !b.prepareMode(p.draw != 0, p.materialAttribute, true) {
-		for _, d := range b.draws {
-			b.drawSerialTranslucentOne(s, d)
+	} else if !b.drawPacked(s, true) {
+		if (p.draw == 0 && p.bound == 0) || len(b.draws) < 2 || !b.prepareMode(p.draw != 0, p.materialAttribute, true) {
+			for _, d := range b.draws {
+				b.drawSerialTranslucentOne(s, d)
+			}
+		} else {
+			b.drawIndirect(s, p, true)
 		}
-	} else {
-		b.drawIndirect(s, p, true)
 	}
 	s.EndTranslucentWorldModels()
 	clear(b.draws)
@@ -479,6 +484,7 @@ func (b *MapBatch) EnableFieldStreaming() {
 // Reclaim dead meshes on residency changes. Retain packed copies of surviving
 // resources until the discarded space is worth rebuilding.
 func (b *MapBatch) Trim() {
+	b.packed.trim()
 	if b.vulkanStream != nil {
 		b.vulkanStream.Trim()
 	} else {
@@ -506,6 +512,7 @@ func (b *MapBatch) releaseGeometry() {
 }
 
 func (b *MapBatch) Delete() {
+	b.packed.close()
 	b.vulkanGeometry.Close()
 	if b.vulkanStream != nil {
 		b.vulkanStream.Close()

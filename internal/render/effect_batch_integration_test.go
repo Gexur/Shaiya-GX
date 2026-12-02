@@ -17,14 +17,19 @@ func TestEffectBatchPreservesBlendingGL(t *testing.T) {
 	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
 		t.Skip("requires GL")
 	}
+	t.Run("reference", func(t *testing.T) { testEffectBatchPreservesBlending(t, false) })
+	t.Run("compatibility", func(t *testing.T) { testEffectBatchPreservesBlending(t, true) })
+}
+
+func testEffectBatchPreservesBlending(t *testing.T, compatibility bool) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	window, err := platform.Open(platform.Config{Title: "effect batch", Width: 64, Height: 64, Hidden: true, Debug: true})
+	window, err := platform.Open(platform.Config{Title: "effect batch", Width: 64, Height: 64, Hidden: true, Debug: true, OpenGL33: compatibility})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer window.Close()
-	if err := Init(true); err != nil {
+	if err := InitWithOptions(InitOptions{Debug: true, Core33: compatibility}); err != nil {
 		t.Fatal(err)
 	}
 	s, err := NewScene3D()

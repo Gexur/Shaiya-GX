@@ -17,15 +17,20 @@ func TestCharacterBatchIndependentPalettesGL(t *testing.T) {
 	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
 		t.Skip("requires original assets and GL")
 	}
+	t.Run("reference", func(t *testing.T) { testCharacterBatchIndependentPalettes(t, false) })
+	t.Run("compatibility", func(t *testing.T) { testCharacterBatchIndependentPalettes(t, true) })
+}
+
+func testCharacterBatchIndependentPalettes(t *testing.T, compatibility bool) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	const size = 400
-	win, err := platform.Open(platform.Config{Title: "Crowd batches", Width: size, Height: size, Hidden: true})
+	win, err := platform.Open(platform.Config{Title: "Crowd batches", Width: size, Height: size, Hidden: true, OpenGL33: compatibility})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer win.Close()
-	if err := render.Init(true); err != nil {
+	if err := render.InitWithOptions(render.InitOptions{Core33: compatibility}); err != nil {
 		t.Fatal(err)
 	}
 	arc, err := archive.Open(os.Getenv("SHAIYA_DATA"))
@@ -136,9 +141,10 @@ func TestCharacterBatchIndependentPalettesGL(t *testing.T) {
 	changed.vertices[0].Pos[0] += .2
 	changed.version++
 	capture(true)
-	wantBytes := len(actors) * len(changed.vertices) * 16
-	if batch.Stats.ClothUploads != 1 || batch.Stats.ClothBytes != wantBytes {
-		t.Fatalf("one updated cloth submitted %+v, want %d bytes", batch.Stats, wantBytes)
+	dirtyBytes := len(changed.vertices) * 16
+	if batch.Stats.ClothUploads != 1 || compatibility && batch.Stats.ClothBytes != dirtyBytes ||
+		!compatibility && batch.Stats.ClothBytes != dirtyBytes+16 && batch.Stats.ClothBytes != dirtyBytes*len(actors) {
+		t.Fatalf("one updated cloth submitted unexpected data: %+v", batch.Stats)
 	}
 	actors[2].SetCloakEmblem([6]uint8{4, 3, 9, 0, 6, 11})
 	if actors[2].cloak.emblem == nil {

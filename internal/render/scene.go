@@ -27,6 +27,7 @@ type Scene3D struct {
 	cameraView                                                M4
 	cameraEye                                                 V3
 	cameraValid                                               bool
+	effectColorAtlas                                          vertexTexels
 	instanceBuffer                                            uint32
 	instanceBytes                                             uint64
 	instanceCount                                             int
@@ -44,6 +45,7 @@ type Scene3D struct {
 	effectQueue                                               effectQueue
 	effectPipeline                                            effectPipeline
 	mapPipeline                                               mapPipeline
+	packedMapProgram, packedTranslucentMapProgram             packedMapShader
 	prog                                                      uint32
 	uWorld, uViewProj, uView, uLight, uAmb, uLit, uMode, uRef int32
 	uFogColor, uFogRange, uTile, uTint, uUVOff                int32
@@ -85,12 +87,19 @@ func NewScene3D() (*Scene3D, error) {
 	vertex := shaders.SceneVertex
 	if sceneStorageSupported {
 		vertex = strings.Replace(vertex, "#version 450 core\n", "#version 450 core\n#define SCENE_STORAGE\n", 1)
+	} else if gl.Core33 && coreCrowdTexels != 0 {
+		vertex = strings.Replace(vertex, "#version 450 core\n", "#version 450 core\n#define GX_GL33_CLOTH\n", 1)
 	}
 	p, err := Program("3D scene", vertex, shaders.SceneFragment)
 	if err != nil {
 		return nil, err
 	}
 	u := func(n string) int32 { return gl.GetUniformLocation(p, gl.Str(n+"\x00")) }
+	if gl.Core33 && coreCrowdTexels != 0 {
+		gl.ProgramUniform1i(p, u("clothPositionAtlas"), 11)
+		gl.ProgramUniform1i(p, u("clothPlacementAtlas"), 12)
+		gl.ProgramUniform1i(p, u("instanceColorAtlas"), 13)
+	}
 	return &Scene3D{prog: p, uClothBase: u("clothBase"), uInstanced: u("instanced"), uInstanceColorOffset: u("instanceColorOffset"), uEffectPoseOffset: u("effectPoseOffset"), uTerrainLight: u("hasTerrainLight"), uTerrainLayerBit: u("terrainLayerBit"), uWorld: u("world"), uViewProj: u("worldViewProj"), uView: u("worldView"), uLight: u("lightDir"),
 		uAmb: u("ambient"), uLit: u("lit"), uMode: u("mode"), uRef: u("alphaRef"), uFogColor: u("fogColor"), uFogRange: u("fogRange"), uTile: u("tileSize"), uTint: u("tint"), uUVOff: u("uvOffset"), uClipPlane: u("clipPlane"), uWaterReflection: u("hasWaterReflection"), uWaterViewport: u("waterViewport"), uWaterNormals: u("hasWaterNormals"), uWaterTime: u("waterTime"), uWaterBelow: u("waterBelow"),
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255}, nil

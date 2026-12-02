@@ -144,6 +144,14 @@ func (w *World) EnableAsyncStreaming() {
 		var prepareTexture func(img.Texture) (img.Texture, error)
 		if graphics := w.stream.assets.vulkan; graphics != nil {
 			prepareTexture = graphics.prepareWorldTexture
+		} else {
+			prepareTexture = func(source img.Texture) (img.Texture, error) {
+				chain, err := img.CompleteMipChain(source)
+				if err != nil {
+					return source, nil // Keep the driver's ordinary upload fallback.
+				}
+				return chain, nil
+			}
 		}
 		w.stream.loader = newFieldLoader(w.stream.assets.Arc, w, prepareTexture)
 	}
@@ -218,7 +226,7 @@ func (s *fieldStream) pollAssets(deadline time.Time) {
 							graphics.err = err
 						}
 					} else {
-						tex = s.assets.uploadTexture(result.texture, true)
+						tex = render.UploadWorld(result.mipChain)
 					}
 					if d := time.Since(t); d > l.slowestUpload {
 						l.slowestUpload = d
@@ -291,7 +299,7 @@ func (s *fieldStream) ensureModel(o cellObject, deadline time.Time) bool {
 	}
 	started := time.Now()
 	finished := true
-	if o.vani && s.assets.vulkan != nil {
+	if o.vani {
 		if state.vaniUpload == nil {
 			state.vaniUpload = newVANIUpload(o.file, r.vani)
 		}
@@ -300,9 +308,7 @@ func (s *fieldStream) ensureModel(o cellObject, deadline time.Time) bool {
 			s.vanis[key.file] = state.vaniUpload.asset
 			state.vaniUpload = nil
 		}
-	} else if o.vani {
-		s.vanis[key.file], _ = uploadVani(s.assets, o.file, r.vani)
-	} else if s.assets.vulkan != nil {
+	} else {
 		if state.smodUpload == nil {
 			state.smodUpload = newSMODUpload(key.file, r.smod, r.lods, r.cullBack)
 		}
@@ -310,8 +316,6 @@ func (s *fieldStream) ensureModel(o cellObject, deadline time.Time) bool {
 		if finished {
 			state.smodUpload = nil
 		}
-	} else {
-		s.assets.models[key.file], _ = s.assets.uploadSMOD(key.file, r.smod, r.lods, r.cullBack)
 	}
 	if d := time.Since(started); d > s.loader.slowestUpload {
 		s.loader.slowestUpload = d

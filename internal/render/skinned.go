@@ -129,6 +129,7 @@ type Skinner struct {
 	uCorpseFade                                        int32
 	opacity                                            float32
 	uCrowdBase                                         int32
+	crowdAtlas                                         vertexTexels
 	crowdBuffers                                       [2]uint32 // instance and material buffers
 	crowdBytes                                         [2]uint64
 	indirect                                           *Skinner
@@ -140,7 +141,11 @@ func NewSkinner() (*Skinner, error) {
 	vertex := shaders.SkinVertex
 	name := "skinned meshes"
 	if skinCrowdSupported {
-		vertex = strings.Replace(vertex, "#version 450 core\n", "#version 450 core\n#define SKIN_CROWD\n", 1)
+		define := "SKIN_CROWD"
+		if gl.Core33 {
+			define = "GX_GL33_CROWD"
+		}
+		vertex = strings.Replace(vertex, "#version 450 core\n", "#version 450 core\n#define "+define+"\n", 1)
 		name = "skinned instancing"
 	}
 	p, err := Program(name, vertex, shaders.SceneFragment)
@@ -152,6 +157,10 @@ func NewSkinner() (*Skinner, error) {
 	gl.NamedBufferStorage(palette, MaxBones*64, nil, gl.DYNAMIC_STORAGE_BIT)
 	addGPUBytes(MaxBones * 64)
 	k := skinProgram(p, palette)
+	if gl.Core33 && skinCrowdSupported {
+		gl.ProgramUniform1i(p, gl.GetUniformLocation(p, gl.Str("crowdInstances\x00")), 9)
+		gl.ProgramUniform1i(p, gl.GetUniformLocation(p, gl.Str("crowdPalette\x00")), 10)
+	}
 	if skinMultidrawSupported {
 		vertex := strings.Replace(vertex, "#version 450 core\n", "#version 450 core\n#extension GL_ARB_shader_draw_parameters : require\n#define SKIN_INDIRECT\n", 1)
 		if skinIndirectSupported {
@@ -276,6 +285,7 @@ func (k *Skinner) Delete() {
 			removeGPUBytes(k.crowdBytes[i])
 		}
 	}
+	k.crowdAtlas.delete()
 	removeGPUBytes(MaxBones * 64)
 	k.palette, k.prog = 0, 0
 }

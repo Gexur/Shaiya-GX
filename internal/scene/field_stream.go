@@ -109,6 +109,7 @@ type fieldStream struct {
 	drawEntries                        []fieldDrawEntry
 	warmGeometry                       []fieldWarmMesh
 	warmNext                           int
+	coreWarmEntry, coreWarmPart        int
 	visibility                         []fieldVisibility
 	modelBatches                       []*fieldModelBatch
 	batches                            map[modelBatchKey]*fieldModelBatch

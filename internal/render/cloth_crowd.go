@@ -51,6 +51,7 @@ type ClothCrowd struct {
 	vulkanInstances    []vulkan.MeshInstance
 	slots              map[uint64]clothSlot
 	positions          [][4]float32
+	atlases            [2]vertexTexels
 	dirty              []clothSpan
 	groups             []clothGroup
 	materials          map[clothMaterial]int
@@ -78,7 +79,7 @@ func (b *ClothCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, id, version
 	if s.UsesVulkan() {
 		return b.queueVulkan(s, mesh, texture, vertices, world)
 	}
-	if !sceneStorageSupported {
+	if !sceneStorageSupported && !(gl.Core33 && s.uClothBase >= 0) {
 		return false
 	}
 	if mesh.Count == 0 || len(vertices) == 0 {
@@ -89,7 +90,11 @@ func (b *ClothCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, id, version
 	}
 	slot, cached := b.slots[id]
 	if !cached {
-		if len(b.positions)+len(vertices) > maxClothPositions {
+		limit := maxClothPositions
+		if gl.Core33 {
+			limit = coreCrowdTexels
+		}
+		if len(b.positions)+len(vertices) > limit {
 			b.resetSlots = true
 			return false
 		}
@@ -267,6 +272,32 @@ func (b *ClothCrowd) prepareScatter() bool {
 	return !b.scatterUnavailable
 }
 
+func (b *ClothCrowd) uploadCorePositions() {
+	gl.ActiveTexture(gl.TEXTURE0 + 11)
+	atlas := &b.atlases[0]
+	if len(b.dirty) == 0 {
+		gl.BindTexture(gl.TEXTURE_2D, atlas.id)
+		return
+	}
+	positions := len(b.positions)
+	dirty := 0
+	for _, span := range b.dirty {
+		dirty += span.end - span.start
+	}
+	if vertexTexelRows(positions) > atlas.rows || len(b.dirty) > 8 || dirty >= positions/2 {
+		atlas.upload(false, positions, unsafe.Pointer(&b.positions[0]))
+		dirty = positions
+	} else {
+		gl.BindTexture(gl.TEXTURE_2D, atlas.id)
+		for _, span := range b.dirty {
+			atlas.uploadFloatRange(span.start, span.end-span.start, unsafe.Pointer(&b.positions[span.start]))
+		}
+	}
+	b.Uploaded += dirty * vertexTexelSize
+	b.UploadOps++
+	b.dirty = b.dirty[:0]
+}
+
 func (b *ClothCrowd) Draw(s *Scene3D) {
 	count := len(b.materials)
 	if count == 0 {
@@ -276,14 +307,22 @@ func (b *ClothCrowd) Draw(s *Scene3D) {
 		b.drawVulkan(s)
 		return
 	}
-	b.uploadPositions(s)
 	b.packed = b.packed[:0]
 	for _, group := range b.groups[:count] {
 		b.packed = append(b.packed, group.placements...)
 	}
-	b.bufferData(1, len(b.packed)*int(unsafe.Sizeof(b.packed[0])), unsafe.Pointer(&b.packed[0]))
-	gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, 6, b.buffers[0])
-	gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, 7, b.buffers[1])
+	placementBytes := len(b.packed) * int(unsafe.Sizeof(b.packed[0]))
+	placements := unsafe.Pointer(&b.packed[0])
+	if gl.Core33 {
+		b.uploadCorePositions()
+		gl.ActiveTexture(gl.TEXTURE0 + 12)
+		b.atlases[1].upload(true, placementBytes/vertexTexelSize, placements)
+	} else {
+		b.uploadPositions(s)
+		b.bufferData(1, placementBytes, placements)
+		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, 6, b.buffers[0])
+		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, 7, b.buffers[1])
+	}
 	gl.Uniform1i(s.uMode, 0)
 	gl.Uniform1i(s.uLit, 0)
 	gl.Uniform1f(s.uRef, .5)
@@ -316,6 +355,9 @@ func (b *ClothCrowd) Delete() {
 			gl.DeleteBuffers(1, &b.buffers[i])
 			removeGPUBytes(uint64(b.bytes[i]))
 		}
+	}
+	for i := range b.atlases {
+		b.atlases[i].delete()
 	}
 	*b = ClothCrowd{}
 }

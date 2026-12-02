@@ -150,7 +150,7 @@ func (a *App) prepareRemotePlayers() {
 		cached := v.actors[id]
 		newEntity := cached == nil || cached.entity != e
 		needsAppearance := newEntity || cached.shape != sh || cached.hideCloak != hideCloak || cached.hideHelmet != hideHelmet
-		deferredRemote := needsAppearance && a.world != nil && a.world.Packets != nil && a.cfg.VulkanFrame != nil
+		deferredRemote := needsAppearance && a.world != nil && a.world.Packets != nil
 		if deferredRemote {
 			if v.remoteAssets == nil {
 				v.remoteAssets = scene.NewRemoteAssetLoader(a.arc)

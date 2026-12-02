@@ -113,7 +113,7 @@ func (s *Scene3D) drawEffectBatch(m *Mesh, t *Texture, worlds []M4, colors [][4]
 		t.repeat = previous
 		return
 	}
-	if !sceneStorageSupported {
+	if !s.supportsInstanceColors(len(worlds)) {
 		for i, world := range worlds {
 			s.drawEffect(m, t, world, colors[i], source, destination, clamp, true)
 		}
@@ -157,7 +157,7 @@ func (s *Scene3D) DrawGroundItems(m *Mesh, t *Texture, worlds []M4, colors [][4]
 	s.blend(false)
 	gl.DepthMask(true)
 	bindDiffuse(t)
-	if !sceneStorageSupported {
+	if !s.supportsInstanceColors(len(worlds)) {
 		for i, world := range worlds {
 			s.setWorld(world)
 			gl.Uniform4fv(s.uTint, 1, &colors[i][0])

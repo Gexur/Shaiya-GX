@@ -21,7 +21,7 @@ type preparedRemoteItem struct {
 	err      error
 }
 
-// PreparedRemoteAppearance contains CPU data only. Vulkan objects are created
+// PreparedRemoteAppearance contains CPU data only. graphics objects are created
 // from it on the render thread.
 type PreparedRemoteAppearance struct {
 	appearance Appearance
@@ -47,7 +47,7 @@ type remoteAssetResult struct {
 }
 
 // RemoteAssetLoader owns the bounded queue for newly visible player models.
-// The workers never access the main Assets cache or create Vulkan objects.
+// The workers never access the main Assets cache or create graphics objects.
 type RemoteAssetLoader struct {
 	arc     *archive.Archive
 	warming bool
@@ -225,7 +225,7 @@ func (p *PreparedRemoteAppearance) prepareTexture(s *Assets, file string) {
 }
 
 // BuildPreparedRemote installs only this appearance's CPU data while assembling
-// the actor. The ordinary live asset cache still owns the Vulkan resources.
+// the actor. The ordinary live asset cache still owns the GPU resources.
 func (s *Assets) BuildPreparedRemote(p *PreparedRemoteAppearance, clip string) (*Character, error) {
 	for file := range p.missing {
 		s.Missing[file] = true

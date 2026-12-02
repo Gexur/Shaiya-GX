@@ -20,6 +20,7 @@ func (s *Scene3D) Delete() {
 		return
 	}
 	if s.instanceBuffer != 0 {
+		s.effectColorAtlas.delete()
 		gl.DeleteBuffers(1, &s.instanceBuffer)
 		removeGPUBytes(s.instanceBytes)
 		s.instanceBuffer, s.instanceBytes = 0, 0
@@ -28,7 +29,7 @@ func (s *Scene3D) Delete() {
 		s.effectStream.Delete()
 	}
 	s.effectPipeline.delete()
-	for _, program := range [...]uint32{s.mapPipeline.draw, s.mapPipeline.bound, s.mapPipeline.compute, s.terrainOverlay.prog, s.terrainHalo.program} {
+	for _, program := range [...]uint32{s.mapPipeline.draw, s.mapPipeline.bound, s.mapPipeline.compute, s.terrainOverlay.prog, s.terrainHalo.program, s.packedMapProgram.program, s.packedTranslucentMapProgram.program} {
 		if program != 0 {
 			gl.DeleteProgram(program)
 		}
@@ -38,6 +39,11 @@ func (s *Scene3D) Delete() {
 	if s.terrainIndirect != 0 {
 		gl.DeleteBuffers(1, &s.terrainIndirect)
 		removeGPUBytes(s.terrainIndirectBytes)
+	}
+	var active int32
+	gl.GetIntegerv(gl.CURRENT_PROGRAM, &active)
+	if uint32(active) == s.prog {
+		gl.UseProgram(0)
 	}
 	gl.DeleteProgram(s.prog)
 	s.prog = 0
@@ -52,6 +58,10 @@ func (s *Scene3D) SetInstances(worlds []M4) {
 		return
 	}
 	s.uploadInstances(worlds, nil)
+}
+
+func (s *Scene3D) supportsInstanceColors(count int) bool {
+	return sceneStorageSupported || gl.Core33 && s.uInstanceColorOffset >= 0 && count <= coreCrowdTexels
 }
 
 func (s *Scene3D) uploadInstances(worlds []M4, colors [][4]float32) {
@@ -77,8 +87,10 @@ func (s *Scene3D) uploadInstanceData(worlds []M4, colors [][4]float32, poses []E
 	// The VAO reads the matrix prefix. The shader reads the optional vec4
 	// colors at the end of the same upload through its storage binding.
 	colorOffset := len(s.instanceData) / 4
-	for _, color := range colors {
-		s.instanceData = append(s.instanceData, color[:]...)
+	if !gl.Core33 {
+		for _, color := range colors {
+			s.instanceData = append(s.instanceData, color[:]...)
+		}
 	}
 	poseOffset := int32(len(s.instanceData) / 4)
 	for _, pose := range poses {
@@ -89,7 +101,11 @@ func (s *Scene3D) uploadInstanceData(worlds []M4, colors [][4]float32, poses []E
 	removeGPUBytes(s.instanceBytes)
 	s.instanceBytes = bytes
 	addGPUBytes(bytes)
-	if len(colors) != 0 {
+	if len(colors) != 0 && gl.Core33 {
+		gl.ActiveTexture(gl.TEXTURE0 + 13)
+		s.effectColorAtlas.upload(false, len(colors), unsafe.Pointer(&colors[0]))
+		gl.Uniform1i(s.uInstanceColorOffset, 1)
+	} else if len(colors) != 0 {
 		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, 3, s.instanceBuffer)
 		gl.Uniform1i(s.uInstanceColorOffset, int32(colorOffset))
 	}

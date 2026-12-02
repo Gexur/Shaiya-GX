@@ -93,6 +93,7 @@ package gl
 // typedef void  (APIENTRYP GPCOMPILESHADER)(GLuint  shader);
 // typedef void  (APIENTRYP GPCOMPRESSEDTEXIMAGE2D)(GLenum  target, GLint  level, GLenum  internalformat, GLsizei  width, GLsizei  height, GLint  border, GLsizei  imageSize, const void * data);
 // typedef void  (APIENTRYP GPCOMPRESSEDTEXTURESUBIMAGE2D)(GLuint  texture, GLint  level, GLint  xoffset, GLint  yoffset, GLsizei  width, GLsizei  height, GLenum  format, GLsizei  imageSize, const void * data);
+// typedef void  (APIENTRYP GPCOPYBUFFERSUBDATA)(GLenum  readTarget, GLenum  writeTarget, GLintptr  readOffset, GLintptr  writeOffset, GLsizeiptr  size);
 // typedef void  (APIENTRYP GPCOPYNAMEDBUFFERSUBDATA)(GLuint  readBuffer, GLuint  writeBuffer, GLintptr  readOffset, GLintptr  writeOffset, GLsizeiptr  size);
 // typedef void  (APIENTRYP GPCOPYTEXSUBIMAGE2D)(GLenum  target, GLint  level, GLint  xoffset, GLint  yoffset, GLint  x, GLint  y, GLsizei  width, GLsizei  height);
 // typedef void  (APIENTRYP GPCOPYTEXTURESUBIMAGE2D)(GLuint  texture, GLint  level, GLint  xoffset, GLint  yoffset, GLint  x, GLint  y, GLsizei  width, GLsizei  height);
@@ -177,6 +178,7 @@ package gl
 // typedef void  (APIENTRYP GPMAKETEXTUREHANDLERESIDENTARB)(GLuint64  handle);
 // typedef void  (APIENTRYP GPMEMORYBARRIER)(GLbitfield  barriers);
 // typedef void  (APIENTRYP GPMULTIDRAWELEMENTS)(GLenum  mode, const GLsizei * count, GLenum  type, const void *const* indices, GLsizei  drawcount);
+// typedef void  (APIENTRYP GPMULTIDRAWELEMENTSBASEVERTEX)(GLenum  mode, const GLsizei * count, GLenum  type, const void *const* indices, GLsizei  drawcount, const GLint * basevertex);
 // typedef void  (APIENTRYP GPMULTIDRAWELEMENTSINDIRECT)(GLenum  mode, GLenum  type, const void * indirect, GLsizei  drawcount, GLsizei  stride);
 // typedef void  (APIENTRYP GPNAMEDBUFFERDATA)(GLuint  buffer, GLsizeiptr  size, const void * data, GLenum  usage);
 // typedef void  (APIENTRYP GPNAMEDBUFFERSTORAGE)(GLuint  buffer, GLsizeiptr  size, const void * data, GLbitfield  flags);
@@ -205,6 +207,7 @@ package gl
 // typedef void  (APIENTRYP GPUNIFORM1F)(GLint  location, GLfloat  v0);
 // typedef void  (APIENTRYP GPUNIFORM1FV)(GLint  location, GLsizei  count, const GLfloat * value);
 // typedef void  (APIENTRYP GPUNIFORM1I)(GLint  location, GLint  v0);
+// typedef void  (APIENTRYP GPUNIFORM1IV)(GLint  location, GLsizei  count, const GLint * value);
 // typedef void  (APIENTRYP GPUNIFORM1UI)(GLint  location, GLuint  v0);
 // typedef void  (APIENTRYP GPUNIFORM1UIV)(GLint  location, GLsizei  count, const GLuint * value);
 // typedef void  (APIENTRYP GPUNIFORM2F)(GLint  location, GLfloat  v0, GLfloat  v1);
@@ -313,6 +316,9 @@ package gl
 // }
 // static void  glowCompressedTextureSubImage2D(GPCOMPRESSEDTEXTURESUBIMAGE2D fnptr, GLuint  texture, GLint  level, GLint  xoffset, GLint  yoffset, GLsizei  width, GLsizei  height, GLenum  format, GLsizei  imageSize, const void * data) {
 //   (*fnptr)(texture, level, xoffset, yoffset, width, height, format, imageSize, data);
+// }
+// static void  glowCopyBufferSubData(GPCOPYBUFFERSUBDATA fnptr, GLenum  readTarget, GLenum  writeTarget, GLintptr  readOffset, GLintptr  writeOffset, GLsizeiptr  size) {
+//   (*fnptr)(readTarget, writeTarget, readOffset, writeOffset, size);
 // }
 // static void  glowCopyNamedBufferSubData(GPCOPYNAMEDBUFFERSUBDATA fnptr, GLuint  readBuffer, GLuint  writeBuffer, GLintptr  readOffset, GLintptr  writeOffset, GLsizeiptr  size) {
 //   (*fnptr)(readBuffer, writeBuffer, readOffset, writeOffset, size);
@@ -572,6 +578,12 @@ package gl
 // static void  glowMultiDrawElementsWithOffsets(GPMULTIDRAWELEMENTS fnptr, GLenum  mode, const GLsizei * count, GLenum  type, const uintptr_t * indices, GLsizei  drawcount) {
 //   (*fnptr)(mode, count, type, (const void *const*)(indices), drawcount);
 // }
+// static void  glowMultiDrawElementsBaseVertex(GPMULTIDRAWELEMENTSBASEVERTEX fnptr, GLenum  mode, const GLsizei * count, GLenum  type, const void *const* indices, GLsizei  drawcount, const GLint * basevertex) {
+//   (*fnptr)(mode, count, type, indices, drawcount, basevertex);
+// }
+// static void  glowMultiDrawElementsBaseVertexWithOffsets(GPMULTIDRAWELEMENTSBASEVERTEX fnptr, GLenum  mode, const GLsizei * count, GLenum  type, const uintptr_t * indices, GLsizei  drawcount, const GLint * basevertex) {
+//   (*fnptr)(mode, count, type, (const void *const*)(indices), drawcount, basevertex);
+// }
 // static void  glowMultiDrawElementsIndirect(GPMULTIDRAWELEMENTSINDIRECT fnptr, GLenum  mode, GLenum  type, const void * indirect, GLsizei  drawcount, GLsizei  stride) {
 //   (*fnptr)(mode, type, indirect, drawcount, stride);
 // }
@@ -658,6 +670,9 @@ package gl
 // }
 // static void  glowUniform1i(GPUNIFORM1I fnptr, GLint  location, GLint  v0) {
 //   (*fnptr)(location, v0);
+// }
+// static void  glowUniform1iv(GPUNIFORM1IV fnptr, GLint  location, GLsizei  count, const GLint * value) {
+//   (*fnptr)(location, count, value);
 // }
 // static void  glowUniform1ui(GPUNIFORM1UI fnptr, GLint  location, GLuint  v0) {
 //   (*fnptr)(location, v0);
@@ -796,6 +811,7 @@ const (
 	FUNC_REVERSE_SUBTRACT              = 0x800B
 	GEQUAL                             = 0x0206
 	INFO_LOG_LENGTH                    = 0x8B84
+	INT                                = 0x1404
 	INTERNALFORMAT_SUPPORTED           = 0x826F
 	LEQUAL                             = 0x0203
 	LESS                               = 0x0201
@@ -808,6 +824,7 @@ const (
 	MAJOR_VERSION                      = 0x821B
 	MAX_FRAGMENT_SHADER_STORAGE_BLOCKS = 0x90DA
 	MAX_SAMPLES                        = 0x8D57
+	MAX_TEXTURE_SIZE                   = 0x0D33
 	MAX_VERTEX_SHADER_STORAGE_BLOCKS   = 0x90D6
 	MINOR_VERSION                      = 0x821C
 	NEAREST                            = 0x2600
@@ -835,7 +852,11 @@ const (
 	RENDERER                           = 0x1F01
 	REPEAT                             = 0x2901
 	RGBA                               = 0x1908
+	RGBA32F                            = 0x8814
+	RGBA32I                            = 0x8D82
+	RGBA32UI                           = 0x8D70
 	RGBA8                              = 0x8058
+	RGBA_INTEGER                       = 0x8D99
 	SAMPLES                            = 0x80A9
 	SCISSOR_BOX                        = 0x0C10
 	SCISSOR_TEST                       = 0x0C11
@@ -910,6 +931,7 @@ var (
 	gpCompileShader                       C.GPCOMPILESHADER
 	gpCompressedTexImage2D                C.GPCOMPRESSEDTEXIMAGE2D
 	gpCompressedTextureSubImage2D         C.GPCOMPRESSEDTEXTURESUBIMAGE2D
+	gpCopyBufferSubData                   C.GPCOPYBUFFERSUBDATA
 	gpCopyNamedBufferSubData              C.GPCOPYNAMEDBUFFERSUBDATA
 	gpCopyTexSubImage2D                   C.GPCOPYTEXSUBIMAGE2D
 	gpCopyTextureSubImage2D               C.GPCOPYTEXTURESUBIMAGE2D
@@ -994,6 +1016,7 @@ var (
 	gpMakeTextureHandleResidentARB        C.GPMAKETEXTUREHANDLERESIDENTARB
 	gpMemoryBarrier                       C.GPMEMORYBARRIER
 	gpMultiDrawElements                   C.GPMULTIDRAWELEMENTS
+	gpMultiDrawElementsBaseVertex         C.GPMULTIDRAWELEMENTSBASEVERTEX
 	gpMultiDrawElementsIndirect           C.GPMULTIDRAWELEMENTSINDIRECT
 	gpNamedBufferData                     C.GPNAMEDBUFFERDATA
 	gpNamedBufferStorage                  C.GPNAMEDBUFFERSTORAGE
@@ -1022,6 +1045,7 @@ var (
 	gpUniform1f                           C.GPUNIFORM1F
 	gpUniform1fv                          C.GPUNIFORM1FV
 	gpUniform1i                           C.GPUNIFORM1I
+	gpUniform1iv                          C.GPUNIFORM1IV
 	gpUniform1ui                          C.GPUNIFORM1UI
 	gpUniform1uiv                         C.GPUNIFORM1UIV
 	gpUniform2f                           C.GPUNIFORM2F
@@ -1198,6 +1222,11 @@ func CompressedTexImage2D(target uint32, level int32, internalformat uint32, wid
 // specify a two-dimensional texture subimage in a compressed format
 func CompressedTextureSubImage2D(texture uint32, level int32, xoffset int32, yoffset int32, width int32, height int32, format uint32, imageSize int32, data unsafe.Pointer) {
 	C.glowCompressedTextureSubImage2D(gpCompressedTextureSubImage2D, (C.GLuint)(texture), (C.GLint)(level), (C.GLint)(xoffset), (C.GLint)(yoffset), (C.GLsizei)(width), (C.GLsizei)(height), (C.GLenum)(format), (C.GLsizei)(imageSize), data)
+}
+
+// copy all or part of the data store of a buffer object to the data store of another buffer object
+func CopyBufferSubData(readTarget uint32, writeTarget uint32, readOffset int, writeOffset int, size int) {
+	C.glowCopyBufferSubData(gpCopyBufferSubData, (C.GLenum)(readTarget), (C.GLenum)(writeTarget), (C.GLintptr)(readOffset), (C.GLintptr)(writeOffset), (C.GLsizeiptr)(size))
 }
 
 // copy all or part of the data store of a buffer object to the data store of another buffer object
@@ -1608,6 +1637,14 @@ func MultiDrawElementsWithOffsets(mode uint32, count *int32, xtype uint32, indic
 	C.glowMultiDrawElementsWithOffsets(gpMultiDrawElements, (C.GLenum)(mode), (*C.GLsizei)(unsafe.Pointer(count)), (C.GLenum)(xtype), (*C.uintptr_t)(unsafe.Pointer(indices)), (C.GLsizei)(drawcount))
 }
 
+// render multiple sets of primitives by specifying indices of array data elements and an index to apply to each index
+func MultiDrawElementsBaseVertex(mode uint32, count *int32, xtype uint32, indices *unsafe.Pointer, drawcount int32, basevertex *int32) {
+	C.glowMultiDrawElementsBaseVertex(gpMultiDrawElementsBaseVertex, (C.GLenum)(mode), (*C.GLsizei)(unsafe.Pointer(count)), (C.GLenum)(xtype), indices, (C.GLsizei)(drawcount), (*C.GLint)(unsafe.Pointer(basevertex)))
+}
+func MultiDrawElementsBaseVertexWithOffsets(mode uint32, count *int32, xtype uint32, indices *uintptr, drawcount int32, basevertex *int32) {
+	C.glowMultiDrawElementsBaseVertexWithOffsets(gpMultiDrawElementsBaseVertex, (C.GLenum)(mode), (*C.GLsizei)(unsafe.Pointer(count)), (C.GLenum)(xtype), (*C.uintptr_t)(unsafe.Pointer(indices)), (C.GLsizei)(drawcount), (*C.GLint)(unsafe.Pointer(basevertex)))
+}
+
 // render indexed primitives from array data, taking parameters from memory
 func MultiDrawElementsIndirect(mode uint32, xtype uint32, indirect unsafe.Pointer, drawcount int32, stride int32) {
 	C.glowMultiDrawElementsIndirect(gpMultiDrawElementsIndirect, (C.GLenum)(mode), (C.GLenum)(xtype), indirect, (C.GLsizei)(drawcount), (C.GLsizei)(stride))
@@ -1743,6 +1780,11 @@ func Uniform1fv(location int32, count int32, value *float32) {
 // Specify the value of a uniform variable for the current program object
 func Uniform1i(location int32, v0 int32) {
 	C.glowUniform1i(gpUniform1i, (C.GLint)(location), (C.GLint)(v0))
+}
+
+// Specify the value of a uniform variable for the current program object
+func Uniform1iv(location int32, count int32, value *int32) {
+	C.glowUniform1iv(gpUniform1iv, (C.GLint)(location), (C.GLsizei)(count), (*C.GLint)(unsafe.Pointer(value)))
 }
 
 // Specify the value of a uniform variable for the current program object
@@ -1979,6 +2021,10 @@ func InitWithProcAddrFunc(getProcAddr func(name string) unsafe.Pointer) error {
 	}
 	if !Core33 && gpCompressedTextureSubImage2D == nil {
 		return errors.New("glCompressedTextureSubImage2D")
+	}
+	gpCopyBufferSubData = (C.GPCOPYBUFFERSUBDATA)(getProcAddr("glCopyBufferSubData"))
+	if gpCopyBufferSubData == nil {
+		return errors.New("glCopyBufferSubData")
 	}
 	gpCopyNamedBufferSubData = nil
 	if !Core33 {
@@ -2379,6 +2425,10 @@ func InitWithProcAddrFunc(getProcAddr func(name string) unsafe.Pointer) error {
 	if gpMultiDrawElements == nil {
 		return errors.New("glMultiDrawElements")
 	}
+	gpMultiDrawElementsBaseVertex = (C.GPMULTIDRAWELEMENTSBASEVERTEX)(getProcAddr("glMultiDrawElementsBaseVertex"))
+	if gpMultiDrawElementsBaseVertex == nil {
+		return errors.New("glMultiDrawElementsBaseVertex")
+	}
 	gpMultiDrawElementsIndirect = nil
 	if !Core33 {
 		gpMultiDrawElementsIndirect = (C.GPMULTIDRAWELEMENTSINDIRECT)(getProcAddr("glMultiDrawElementsIndirect"))
@@ -2529,6 +2579,10 @@ func InitWithProcAddrFunc(getProcAddr func(name string) unsafe.Pointer) error {
 	gpUniform1i = (C.GPUNIFORM1I)(getProcAddr("glUniform1i"))
 	if gpUniform1i == nil {
 		return errors.New("glUniform1i")
+	}
+	gpUniform1iv = (C.GPUNIFORM1IV)(getProcAddr("glUniform1iv"))
+	if gpUniform1iv == nil {
+		return errors.New("glUniform1iv")
 	}
 	gpUniform1ui = (C.GPUNIFORM1UI)(getProcAddr("glUniform1ui"))
 	if gpUniform1ui == nil {

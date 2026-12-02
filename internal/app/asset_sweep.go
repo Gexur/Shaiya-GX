@@ -32,7 +32,7 @@ func (a *App) updateActorSweep() {
 	if a.assets == nil {
 		return
 	}
-	if a.wv == nil || a.cfg.VulkanFrame == nil {
+	if a.wv == nil || a.cfg.VulkanFrame == nil && (a.scene3d == nil || !a.scene3d.UsesCoreMapBatch()) {
 		if a.clock >= a.nextActorSweep {
 			a.sweepActorAssets(false)
 		}
@@ -42,7 +42,7 @@ func (a *App) updateActorSweep() {
 		a.assets.ScheduleActorSweep()
 		a.nextActorSweep = a.clock + actorSweepInterval
 	}
-	if a.assets.RetireActorResources() {
+	if a.assets.RetireActorResources() && a.cfg.VulkanFrame != nil {
 		a.wv.crowdBatch.TrimVulkanGeometry()
 	}
 }

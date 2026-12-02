@@ -125,7 +125,7 @@ func (b *CharacterBatch) draw(k *render.Skinner, s *render.Scene3D, actors []*Ch
 			draw.instance = s.CrowdSkinInstance(c.World)
 		}
 	})
-	maxMatrices, maxInstances := render.CrowdLimits()
+	maxMatrices, maxInstances := s.CrowdLimits()
 	if s.UsesVulkan() {
 		// Queue opaque capes for the whole camera pass before skin palettes or
 		// serial attachments split the crowd into smaller submissions.

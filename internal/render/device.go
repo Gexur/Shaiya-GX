@@ -18,6 +18,7 @@ var mapIndirectSupported bool
 var drawParametersSupported bool
 var sceneStorageSupported bool
 var skinCrowdSupported bool
+var coreCrowdTexels int
 
 func configureDrawPaths(bindless, drawParameters bool, vertexBlocks, fragmentBlocks int32) {
 	drawParametersSupported = drawParameters
@@ -145,6 +146,16 @@ func initDevice(options InitOptions, resolve func(string) unsafe.Pointer) error 
 		log.Printf("OpenGL bindless unavailable: missing commands %s", strings.Join(missingBindless, ", "))
 	}
 	configureDrawPaths(bindless && !options.DisableBindless && len(missingBindless) == 0, drawParameters && !options.DisableDrawParameters, vertexBlocks, fragmentBlocks)
+	coreCrowdTexels = 0
+	if gl.Core33 {
+		// A 2D atlas also works on drivers with limited buffer textures.
+		var size int32
+		gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &size)
+		if size >= vertexTextureWidth {
+			coreCrowdTexels = vertexTextureWidth * min(int(size), vertexTextureWidth)
+			skinCrowdSupported = true
+		}
+	}
 	configureTextureFormats(s3tc, dxt1)
 	log.Printf("OpenGL paths: bindless_indirect=%t bindless_advertised=%t bindless_disabled=%t draw_parameters=%t draw_parameters_advertised=%t draw_parameters_disabled=%t terrain_multidraw=%t scene_storage=%t skin_instancing=%t vertex_ssbo_limit=%d fragment_ssbo_limit=%d compressed_dds(DXT1,DXT3,DXT5)=%v",
 		skinIndirectSupported, bindless, options.DisableBindless, drawParametersSupported, drawParameters, options.DisableDrawParameters, drawParametersSupported, sceneStorageSupported, skinCrowdSupported, vertexBlocks, fragmentBlocks, compressedDDS[1:])

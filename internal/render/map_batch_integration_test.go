@@ -17,21 +17,22 @@ func TestBoundMapBatchPreservesMaterialsAndOrderGL(t *testing.T) {
 	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
 		t.Skip("requires GL")
 	}
-	t.Run("automatic", func(t *testing.T) { testBoundMapBatchPreservesMaterialsAndOrderGL(t, false) })
-	t.Run("core", func(t *testing.T) { testBoundMapBatchPreservesMaterialsAndOrderGL(t, true) })
+	t.Run("automatic", func(t *testing.T) { testBoundMapBatchPreservesMaterialsAndOrderGL(t, false, false) })
+	t.Run("core", func(t *testing.T) { testBoundMapBatchPreservesMaterialsAndOrderGL(t, true, false) })
+	t.Run("compatibility", func(t *testing.T) { testBoundMapBatchPreservesMaterialsAndOrderGL(t, false, true) })
 }
 
-func testBoundMapBatchPreservesMaterialsAndOrderGL(t *testing.T, core bool) {
+func testBoundMapBatchPreservesMaterialsAndOrderGL(t *testing.T, core, compatibility bool) {
 	t.Helper()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	const width, height = 128, 32
-	win, err := platform.Open(platform.Config{Width: width, Height: height, Hidden: true, Debug: true})
+	win, err := platform.Open(platform.Config{Width: width, Height: height, Hidden: true, Debug: true, OpenGL33: compatibility})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer win.Close()
-	if err := InitWithOptions(InitOptions{DisableBindless: true, DisableDrawParameters: core, Debug: true}); err != nil {
+	if err := InitWithOptions(InitOptions{DisableBindless: true, DisableDrawParameters: core, Debug: true, Core33: compatibility}); err != nil {
 		t.Fatal(err)
 	}
 	s, err := NewScene3D()
@@ -39,10 +40,10 @@ func testBoundMapBatchPreservesMaterialsAndOrderGL(t *testing.T, core bool) {
 		t.Fatal(err)
 	}
 	defer s.Delete()
-	if !mapIndirectSupported {
+	if !compatibility && !mapIndirectSupported {
 		t.Skip("requires shader storage blocks")
 	}
-	if s.mapPrograms().bound == 0 {
+	if !compatibility && s.mapPrograms().bound == 0 {
 		t.Fatal("bound map program failed to link")
 	}
 	if core && !s.mapPrograms().materialAttribute {
@@ -306,16 +307,18 @@ func TestMapBatchTranslucentPixelParityGL(t *testing.T) {
 		name            string
 		disableBindless bool
 		disableDrawParm bool
+		compatibility   bool
 	}{
-		{"bindless", false, false},
-		{"bound", true, false},
-		{"core", true, true},
+		{"bindless", false, false, false},
+		{"bound", true, false, false},
+		{"core", true, true, false},
+		{"compatibility", true, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runtime.LockOSThread()
 			defer runtime.UnlockOSThread()
 			const width, height = 96, 96
-			win, err := platform.Open(platform.Config{Width: width, Height: height, Hidden: true, Debug: true})
+			win, err := platform.Open(platform.Config{Width: width, Height: height, Hidden: true, Debug: true, OpenGL33: tc.compatibility})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -324,6 +327,7 @@ func TestMapBatchTranslucentPixelParityGL(t *testing.T) {
 				DisableBindless:       tc.disableBindless,
 				DisableDrawParameters: tc.disableDrawParm,
 				Debug:                 true,
+				Core33:                tc.compatibility,
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -332,14 +336,14 @@ func TestMapBatchTranslucentPixelParityGL(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Delete()
-			if !mapIndirectSupported {
+			if !tc.compatibility && !mapIndirectSupported {
 				t.Skip("requires shader storage blocks")
 			}
 			p := s.mapPrograms()
-			if p.draw == 0 && p.bound == 0 {
+			if !tc.compatibility && p.draw == 0 && p.bound == 0 {
 				t.Fatal("map indirect program failed to link")
 			}
-			if tc.disableDrawParm && !p.materialAttribute {
+			if tc.disableDrawParm && !tc.compatibility && !p.materialAttribute {
 				t.Fatal("expected core material attribute path")
 			}
 			s.View = Identity()

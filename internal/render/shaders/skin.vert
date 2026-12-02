@@ -26,6 +26,25 @@ uniform int boneCount;
 #endif
 #ifdef GX_SKIN_CROWD
 mat4 skinBone(int i, int base) { return crowdBones[base+i]; }
+#elif defined(GX_GL33_CROWD)
+uniform isampler2D crowdInstances;
+uniform sampler2D crowdPalette;
+uniform int crowdBase;
+ivec2 crowdTexel(int i) { return ivec2(i&1023, i>>10); }
+mat4 instanceMatrix(int first) {
+	return mat4(intBitsToFloat(texelFetch(crowdInstances,crowdTexel(first),0)),
+	            intBitsToFloat(texelFetch(crowdInstances,crowdTexel(first+1),0)),
+	            intBitsToFloat(texelFetch(crowdInstances,crowdTexel(first+2),0)),
+	            intBitsToFloat(texelFetch(crowdInstances,crowdTexel(first+3),0)));
+}
+mat4 skinBone(int i, int base) {
+	if (crowdBase == 0) return bones[i];
+	int first = (base+i)*4;
+	return mat4(texelFetch(crowdPalette,crowdTexel(first),0),
+	            texelFetch(crowdPalette,crowdTexel(first+1),0),
+	            texelFetch(crowdPalette,crowdTexel(first+2),0),
+	            texelFetch(crowdPalette,crowdTexel(first+3),0));
+}
 #elif defined(SKIN_CROWD)
 layout(std430, binding=4) readonly buffer CrowdInstances { CrowdInstance instances[]; };
 layout(std430, binding=5) readonly buffer CrowdPalettes { mat4 crowdBones[]; };
@@ -94,6 +113,18 @@ void main() {
 	int base = 0;
 	float instanceFade = 0.0;
 	mat4 model = world, mv = worldView, mvp = worldViewProj;
+	#ifdef GX_GL33_CROWD
+	if (crowdBase != 0) {
+		int placement = (crowdBase-1+gl_InstanceID)*13;
+		ivec4 palette = texelFetch(crowdInstances,crowdTexel(placement+12),0);
+		count = palette.y;
+		base = palette.x;
+		instanceFade = intBitsToFloat(palette.z);
+		model = instanceMatrix(placement);
+		mv = instanceMatrix(placement+4);
+		mvp = instanceMatrix(placement+8);
+	}
+	#endif
 	#ifdef SKIN_CROWD
 	#ifdef SKIN_INDIRECT
 	SkinMaterial material = materials[drawOffset+gl_DrawIDARB];
