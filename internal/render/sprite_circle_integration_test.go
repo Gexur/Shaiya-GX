@@ -3,6 +3,7 @@
 package render
 
 import (
+	"bytes"
 	"os"
 	"runtime"
 	"testing"
@@ -61,4 +62,57 @@ func TestCircleMaskFollowsUIScale(t *testing.T) {
 		}
 	}
 	SetUIScale(1)
+}
+
+func TestCore33SpritesBatchTexturesInOrder(t *testing.T) {
+	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
+		t.Skip("requires GL")
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	window, err := platform.Open(platform.Config{Title: "sprite batches", Width: 64, Height: 64, Hidden: true, OpenGL33: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer window.Close()
+	if err := InitWithOptions(InitOptions{Core33: true}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSprites(24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Delete()
+	var textures [9]*Texture
+	for i := range textures {
+		textures[i] = Upload(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{uint8(26 * i), uint8(215 - 17*i), 120, 154}}})
+		defer textures[i].Delete()
+	}
+	draw := func(batch bool) ([]byte, int) {
+		gl.Viewport(0, 0, 64, 64)
+		gl.ClearColor(.12, .2, .3, 1)
+		gl.Clear(gl.COLOR_BUFFER_BIT)
+		s.Begin(64, 64)
+		ResetDrawCalls()
+		for _, i := range []int{0, 1, 0, 2, 3, 4, 5, 6, 7, 8, 0} {
+			s.DrawImage(textures[i], 0, 0)
+			s.Draw(textures[i], float32(i), 0, 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 1})
+			if !batch {
+				s.Flush()
+			}
+		}
+		s.DrawMasked(textures[3], textures[6], 2, 3)
+		s.End()
+		pixels := make([]byte, 64*64*4)
+		gl.ReadPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(&pixels[0]))
+		return pixels, DrawCalls()
+	}
+	want, before := draw(false)
+	got, after := draw(true)
+	if !bytes.Equal(want, got) || before != 12 || after != 3 {
+		t.Fatalf("ordered sprite pixels match=%v, draw calls %d -> %d", bytes.Equal(want, got), before, after)
+	}
+	if code := gl.GetError(); code != gl.NO_ERROR {
+		t.Fatalf("GL error %#x", code)
+	}
 }

@@ -1,6 +1,9 @@
 package render
 
 import (
+	"fmt"
+	"slices"
+	"strings"
 	"unsafe"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/render/gl"
@@ -31,6 +34,8 @@ type Sprites struct {
 	hoverDepth                 hoverDepthReadback
 	verts                      []spriteVertex
 	tex                        *Texture
+	coreTextures               [8]*Texture
+	coreTextureCount           int
 	cap                        int
 	vulkanFrame                *vulkan.Frame
 	vulkanHoverPrevious        *vulkan.Frame
@@ -58,7 +63,14 @@ func NewVulkanSprites(maxQuads int, frame *vulkan.Frame) *Sprites {
 }
 
 func NewSprites(maxQuads int) (*Sprites, error) {
-	p, err := Program("UI sprites", shaders.SpriteVertex, shaders.SpriteFragment)
+	vertexSource, fragmentSource := shaders.SpriteVertex, shaders.SpriteFragment
+	if gl.Core33 {
+		const version = "#version 450 core"
+		const header = version + "\n#define GX_GL33_SPRITE"
+		vertexSource = strings.Replace(vertexSource, version, header, 1)
+		fragmentSource = strings.Replace(fragmentSource, version, header, 1)
+	}
+	p, err := Program("UI sprites", vertexSource, fragmentSource)
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +89,16 @@ func NewSprites(maxQuads int) (*Sprites, error) {
 		gl.EnableVertexArrayAttrib(s.vao, uint32(i))
 		gl.VertexArrayAttribFormat(s.vao, uint32(i), n, gl.FLOAT, false, uint32(offsets[i]))
 		gl.VertexArrayAttribBinding(s.vao, uint32(i), 0)
+	}
+	if gl.Core33 {
+		gl.EnableVertexArrayAttrib(s.vao, 4)
+		gl.VertexArrayAttribIFormat(s.vao, 4, 1, gl.UNSIGNED_INT, uint32(unsafe.Offsetof(vertex.TextureSlot)))
+		gl.VertexArrayAttribBinding(s.vao, 4, 0)
+		// Units 1 and 2 belong to the portrait mask and world depth.
+		for slot := range s.coreTextures {
+			name := fmt.Sprintf("spriteTextures[%d]\x00", slot)
+			gl.ProgramUniform1i(p, gl.GetUniformLocation(p, gl.Str(name)), int32(coreSpriteUnit(slot)))
+		}
 	}
 	return s, nil
 }
@@ -144,10 +166,10 @@ func (s *Sprites) draw(t *Texture, x, y, w, h, u0, v0, u1, v1 float32, rgba [4]f
 		v0, v1 = v0+dv*(top-y)/h, v0+dv*(bottom-y)/h
 		x, y, w, h = left, top, right-left, bottom-top
 	}
-	s.reserve(t, 6)
+	slot := s.reserve(t, 6)
 	v := func(px, py, u, vv float32) {
 		s.verts = append(s.verts, spriteVertex{
-			Position: [2]float32{px, py}, UV: [2]float32{u, vv}, Color: rgba, Label: [2]float32{s.nameDepth, flat},
+			Position: [2]float32{px, py}, UV: [2]float32{u, vv}, Color: rgba, Label: [2]float32{s.nameDepth, flat}, TextureSlot: slot,
 		})
 	}
 	v(x, y, u0, v0)
@@ -158,11 +180,28 @@ func (s *Sprites) draw(t *Texture, x, y, w, h, u0, v0, u1, v1 float32, rgba [4]f
 	v(x, y+h, u0, v1)
 }
 
-func (s *Sprites) reserve(t *Texture, vertices int) {
+func (s *Sprites) reserve(t *Texture, vertices int) uint32 {
+	if gl.Core33 && s.vulkanFrame == nil && s.prog != 0 && t != nil {
+		if len(s.verts)+vertices > s.cap*6 || s.tex == nil && len(s.verts) != 0 {
+			s.Flush()
+		}
+		slot := slices.Index(s.coreTextures[:s.coreTextureCount], t)
+		if slot < 0 {
+			if s.coreTextureCount == len(s.coreTextures) {
+				s.Flush()
+			}
+			slot = s.coreTextureCount
+			s.coreTextures[slot] = t
+			s.coreTextureCount++
+		}
+		s.tex = t
+		return uint32(slot)
+	}
 	if s.tex != t || len(s.verts)+vertices > s.cap*6 {
 		s.Flush()
 		s.tex = t
 	}
+	return 0
 }
 
 // DrawImage draws a whole texture at its pixel size.
@@ -200,6 +239,13 @@ func (s *Sprites) setMask(mode int32, mask *Texture) {
 	}
 }
 
+func coreSpriteUnit(slot int) uint32 {
+	if slot == 0 {
+		return 0
+	}
+	return uint32(slot + 2)
+}
+
 func (s *Sprites) Flush() {
 	if len(s.verts) == 0 || s.tex == nil {
 		s.verts = s.verts[:0]
@@ -213,7 +259,19 @@ func (s *Sprites) Flush() {
 		}
 	} else {
 		gl.NamedBufferSubData(s.vbo, 0, len(s.verts)*spriteVertexBytes, unsafe.Pointer(&s.verts[0]))
-		gl.BindTextureUnit(0, s.tex.ID)
+		if gl.Core33 {
+			var previous int32
+			gl.GetIntegerv(gl.ACTIVE_TEXTURE, &previous)
+			for slot, texture := range s.coreTextures[:s.coreTextureCount] {
+				gl.ActiveTexture(gl.TEXTURE0 + coreSpriteUnit(slot))
+				gl.BindTexture(gl.TEXTURE_2D, texture.ID)
+			}
+			gl.ActiveTexture(uint32(previous))
+			clear(s.coreTextures[:s.coreTextureCount])
+			s.coreTextureCount = 0
+		} else {
+			gl.BindTextureUnit(0, s.tex.ID)
+		}
 		gl.DrawArrays(gl.TRIANGLES, 0, int32(len(s.verts)))
 		drawCalls++
 	}

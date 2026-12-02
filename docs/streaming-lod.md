@@ -99,8 +99,10 @@ effects interpolate on the GPU, sharing uploads across ordered draws with a
 soft budget for new keyframes. Compatible opaque capes are collected before
 skin batches split, and weapons and shields share a placement upload. Runs
 of distinct equipment with one wearer per mesh use direct multi-draw;
-repeated equipment keeps instancing. Remote
-actor shadows share one draw and reuse their quad index buffer when the
+repeated equipment keeps instancing. GL 3.3 batches ordered sprite quads
+across eight textures for player names, rank icons and other HUD elements.
+Portrait masks, name depth and blend state keep their existing behavior.
+Remote actor shadows share one draw and reuse their quad index buffer when the
 visible count fits. The asset loader retires unused actor resources over
 successive frames.
 

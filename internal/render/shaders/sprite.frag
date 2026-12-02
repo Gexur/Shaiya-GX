@@ -17,6 +17,10 @@ layout(push_constant, std430) uniform SpriteParameters {
 #endif
 #ifdef GX_VULKAN
 layout(binding=0) uniform sampler2D spriteTextures[8];
+#elif defined(GX_GL33_SPRITE)
+uniform sampler2D spriteTextures[8];
+#endif
+#if defined(GX_VULKAN) || defined(GX_GL33_SPRITE)
 layout(location=3) flat in uint vTextureSlot;
 #define tex spriteTextures[0]
 
@@ -51,7 +55,7 @@ layout(location=1) in vec4 vColor;
 layout(location=2) flat in vec2 vLabelState;
 layout(location=0) out vec4 frag;
 void main() {
-#ifdef GX_VULKAN
+#if defined(GX_VULKAN) || defined(GX_GL33_SPRITE)
 	vec2 spriteDX = dFdx(vUV), spriteDY = dFdy(vUV);
 #endif
 	// Phoenix classic_overlay.gdshader, adapted from reverse Z to GL ZERO_TO_ONE.
@@ -78,7 +82,7 @@ void main() {
 		if (masked == 1) frag.a *= texture(mask, vUV).a;
  else frag.a *= 1.0-smoothstep(0.88,0.96,length((vUV-vec2(0.5))*2.0));
 	} else {
-		#ifdef GX_VULKAN
+		#if defined(GX_VULKAN) || defined(GX_GL33_SPRITE)
 		frag = sampleSprite(uv, spriteDX, spriteDY) * vColor;
 		#else
 		frag = texture(tex, uv) * vColor;

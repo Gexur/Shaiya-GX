@@ -25,12 +25,12 @@ uniform vec2 screen;
 layout(location=0) out vec2 vUV;
 layout(location=1) out vec4 vColor;
 layout(location=2) flat out vec2 vLabelState;
-#ifdef GX_VULKAN
+#if defined(GX_VULKAN) || defined(GX_GL33_SPRITE)
 layout(location=4) in uint textureSlot;
 layout(location=3) flat out uint vTextureSlot;
 #endif
 void main() {
-#ifdef GX_VULKAN
+#if defined(GX_VULKAN) || defined(GX_GL33_SPRITE)
 	vTextureSlot = textureSlot;
 #endif
 	vUV = uv;

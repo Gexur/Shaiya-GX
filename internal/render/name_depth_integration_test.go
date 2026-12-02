@@ -19,14 +19,20 @@ func TestNameDepthOccludesLabelsAndPreservesHUD(t *testing.T) {
 	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
 		t.Skip("requires local GL context")
 	}
+	t.Run("reference", func(t *testing.T) { testNameDepthOccludesLabelsAndPreservesHUD(t, false) })
+	t.Run("compatibility", func(t *testing.T) { testNameDepthOccludesLabelsAndPreservesHUD(t, true) })
+}
+
+func testNameDepthOccludesLabelsAndPreservesHUD(t *testing.T, compatibility bool) {
+	t.Helper()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	w, err := platform.Open(platform.Config{Title: "name depth probe", Width: 64, Height: 64, Hidden: true})
+	w, err := platform.Open(platform.Config{Title: "name depth probe", Width: 64, Height: 64, Hidden: true, OpenGL33: compatibility})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	if err := render.Init(true); err != nil {
+	if err := render.InitWithOptions(render.InitOptions{Debug: true, Core33: compatibility}); err != nil {
 		t.Fatal(err)
 	}
 	s, err := render.NewSprites(16)
