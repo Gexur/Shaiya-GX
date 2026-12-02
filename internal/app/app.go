@@ -1015,7 +1015,7 @@ func (a *App) submitLogin() {
 	if id == "" || pw == "" || a.login.Busy {
 		return
 	}
-	a.login.Busy, a.login.Message = true, a.tr(326)
+	a.login.Busy, a.login.Message = true, ""
 	a.saveID()
 	attempt := a.beginConnection()
 	address := a.cfg.LoginAddr
