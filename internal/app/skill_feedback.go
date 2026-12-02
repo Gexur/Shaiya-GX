@@ -97,7 +97,7 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 	default:
 		return
 	}
-	if source != a.state.SelfID && target != a.state.SelfID && target != a.state.Target {
+	if !a.showsNumber(source, target) {
 		return
 	}
 	if label != lblMiss && value == 0 {

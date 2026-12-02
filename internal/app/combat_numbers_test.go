@@ -26,10 +26,10 @@ func TestCombatNumbersDetachExpireAndStayBounded(t *testing.T) {
 	if a.combatNumbers[0].Point[0] != 4 {
 		t.Fatal("confirmed number followed the moving target")
 	}
-	for range 150 {
+	for range combatNumberLimit + 20 {
 		a.showCombatNumber(2, 12, false, false, combatDamage)
 	}
-	if len(a.combatNumbers) != 128 {
+	if len(a.combatNumbers) != combatNumberLimit {
 		t.Fatal("unbounded queue", len(a.combatNumbers))
 	}
 	a.clock = 1
@@ -94,5 +94,14 @@ func TestCombatNumbersUseNativeUserAndCreatureAnchors(t *testing.T) {
 	a.showCombatNumber(2, 10, false, false, combatDamage)
 	if math.Abs(float64(a.combatNumbers[1].Point[1]-3.2)) > .0001 {
 		t.Fatal("MON zero-height anchor overwritten by generic +1.2", a.combatNumbers)
+	}
+}
+
+func TestBotOutcomesShowNumbersWithoutSelection(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	bot := proto.BotIDBase + 1
+	if !a.showsNumber(bot+1, bot) || a.showsNumber(3, 2) {
+		t.Fatal("bot filter")
 	}
 }

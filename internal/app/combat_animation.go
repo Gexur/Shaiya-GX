@@ -317,7 +317,7 @@ func (a *App) presentMobAttack(impact mobAttackImpact) {
 }
 
 func (a *App) showsAttackResult(r proto.AttackResult) bool {
-	return r.Source == a.state.SelfID || r.Target == a.state.SelfID || r.Target == a.state.Target
+	return a.showsNumber(r.Source, r.Target)
 }
 
 func (a *App) reactToMobHit(m *mobActor) {

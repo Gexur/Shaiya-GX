@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
@@ -42,6 +43,17 @@ func (a *App) showCombatNumberAmount(target, amount uint32, critical, missed boo
 	a.emitCombatNumberAt(point, amount, critical, missed, kind)
 }
 
+// showsNumber keeps the original's filter: the player's own outcomes and those
+// on the selected target. GM test bots (/bots) always show theirs, so a crowd
+// costs what the same numbers would on real characters.
+func (a *App) showsNumber(source, target uint32) bool {
+	return source == a.state.SelfID || target == a.state.SelfID || target == a.state.Target || proto.IsBotID(target)
+}
+
+// combatNumberLimit bounds the live numbers; it holds a 1000-bot battle's
+// one-second window.
+const combatNumberLimit = 1024
+
 func (a *App) showDrainRecovery(source uint32, hp, sp, mp uint16, critical bool) {
 	if a.wv == nil || hp|sp|mp == 0 {
 		return
@@ -74,9 +86,9 @@ func (a *App) emitCombatNumberAt(point render.V3, amount uint32, critical, misse
 		}
 	}
 	a.expireCombatNumbers()
-	if len(a.combatNumbers) >= 128 {
+	if len(a.combatNumbers) >= combatNumberLimit {
 		copy(a.combatNumbers, a.combatNumbers[1:])
-		a.combatNumbers = a.combatNumbers[:127]
+		a.combatNumbers = a.combatNumbers[:combatNumberLimit-1]
 	}
 	a.combatNumbers = append(a.combatNumbers, combatNumber{point, a.clock, amount, critical && !missed, missed, kind})
 }
