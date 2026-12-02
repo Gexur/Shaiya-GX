@@ -64,7 +64,13 @@ func testBoundMapBatchPreservesMaterialsAndOrderGL(t *testing.T, core, compatibi
 			{Pos: V3{x + .05, -.75, .5}, Normal: V3{0, 1, 0}},
 			{Pos: V3{x, .75, .5}, Normal: V3{0, 1, 0}},
 		}
-		mesh := NewMesh(vertices, []uint32{0, 1, 2})
+		indices := []uint32{0, 1, 2}
+		if compatibility && i%4 == 1 {
+			// A culled placement alternates with two-sided placements.
+			indices = append(indices, 2, 1, 0)
+		}
+		mesh := NewMesh(vertices, indices)
+		mesh.CullBack = len(indices) == 6
 		defer mesh.Delete()
 		pixels := []byte{byte(10 + 11*i), 96, 160, 255}
 		if i == drawTextureLimit+1 {

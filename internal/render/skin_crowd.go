@@ -133,21 +133,40 @@ func (k *Skinner) DrawCrowd(s *Scene3D, groups []SkinGroup, instances []SkinInst
 	written := palettes.bind()
 	gl.FrontFace(gl.CW)
 	gl.CullFace(gl.BACK)
-	for _, group := range groups {
+	alpha, light := float32(0), ambient
+	twoSided := true // Begin disables face culling.
+	var texture *Texture
+	var mesh *SkinMesh
+	for i, group := range groups {
 		gl.Uniform1i(k.uCrowdBase, int32(group.First+1))
-		gl.Uniform1f(k.uRef, group.AlphaRef)
-		light := ambient
+		if i == 0 || alpha != group.AlphaRef {
+			alpha = group.AlphaRef
+			gl.Uniform1f(k.uRef, alpha)
+		}
+		nextLight := ambient
 		if group.Unlit {
-			light = 1
+			nextLight = 1
 		}
-		k.SetAmbient(light)
-		if group.TwoSided {
-			gl.Disable(gl.CULL_FACE)
-		} else {
-			gl.Enable(gl.CULL_FACE)
+		if light != nextLight {
+			light = nextLight
+			k.SetAmbient(light)
 		}
-		bindDiffuse(group.Texture)
-		gl.BindVertexArray(group.Mesh.vao)
+		if twoSided != group.TwoSided {
+			twoSided = group.TwoSided
+			if twoSided {
+				gl.Disable(gl.CULL_FACE)
+			} else {
+				gl.Enable(gl.CULL_FACE)
+			}
+		}
+		if i == 0 || texture != group.Texture {
+			texture = group.Texture
+			bindDiffuse(texture)
+		}
+		if mesh != group.Mesh {
+			mesh = group.Mesh
+			gl.BindVertexArray(mesh.vao)
+		}
 		gl.DrawElementsInstanced(gl.TRIANGLES, group.Mesh.Count, group.Mesh.indexType, nil, int32(group.Count))
 		drawCalls++
 	}

@@ -18,8 +18,9 @@ const (
 // MapBatch retains immutable geometry and placements for one map. Each camera
 // uploads only its ordered draw commands, materials and placement IDs.
 type MapBatch struct {
-	packed     packedMap
-	Transforms []M4
+	packed          packedMap
+	packedEquipment bool
+	Transforms      []M4
 
 	vao                                     uint32
 	boundVertexCapacity, boundIndexCapacity int

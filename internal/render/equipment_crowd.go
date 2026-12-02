@@ -21,6 +21,7 @@ type EquipmentCrowd struct {
 	instances  []vulkan.MeshInstance
 	coreWorlds []M4
 	coreRanges []equipmentRange
+	coreBatch  MapBatch
 }
 
 func (b *EquipmentCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, worlds []M4, alphaRef float32) bool {
@@ -64,20 +65,7 @@ func (b *EquipmentCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, worlds 
 
 func (b *EquipmentCrowd) Draw(s *Scene3D) {
 	if len(b.coreRanges) > 0 {
-		s.SetInstances(b.coreWorlds)
-		gl.Uniform1i(s.uInstanced, 1)
-		gl.Uniform1i(s.uMode, 0)
-		gl.Uniform1i(s.uLit, 1)
-		s.blend(false)
-		beginModelFaces(true)
-		for _, draw := range b.coreRanges {
-			gl.Uniform1f(s.uRef, draw.alphaRef)
-			bindDiffuse(draw.texture)
-			s.drawInstanceRange(draw.mesh, draw.first, draw.count)
-		}
-		endModelFaces(true)
-		clear(b.coreRanges)
-		b.coreWorlds, b.coreRanges = b.coreWorlds[:0], b.coreRanges[:0]
+		b.drawCore(s)
 	}
 	if len(b.draws) == 0 {
 		return
@@ -92,7 +80,75 @@ func (b *EquipmentCrowd) Draw(s *Scene3D) {
 	b.draws, b.instances = b.draws[:0], b.instances[:0]
 }
 
+// Keep instancing for repeated gear. A run of distinct items worn by
+// one actor each can share an indexed multi-draw without expanding instances.
+func (b *EquipmentCrowd) drawCore(s *Scene3D) {
+	packed := &b.coreBatch
+	packed.packedEquipment = true
+	if packed.packed.vertices.used > 3<<20 {
+		packed.packed.trim()
+	}
+	packed.Transforms = b.coreWorlds
+	uploaded := false
+	for start := 0; start < len(b.coreRanges); {
+		end := start
+		for end < len(b.coreRanges) && b.coreRanges[end].count == 1 {
+			end++
+		}
+		if end-start >= 4 {
+			for _, item := range b.coreRanges[start:end] {
+				first := len(packed.visible)
+				packed.visible = append(packed.visible, uint32(item.first))
+				packed.Add(item.mesh, item.texture, nil, item.alphaRef, first, 1)
+			}
+			drawn := packed.drawPacked(s, false)
+			clear(packed.draws)
+			packed.draws, packed.visible = packed.draws[:0], packed.visible[:0]
+			if drawn {
+				start = end
+				continue
+			}
+		}
+		end = max(end, start+1)
+		for end < len(b.coreRanges) && !equipmentCanPack(b.coreRanges[end:]) {
+			end++
+		}
+		if !uploaded {
+			s.SetInstances(b.coreWorlds)
+			uploaded = true
+		}
+		gl.Uniform1i(s.uInstanced, 1)
+		gl.Uniform1i(s.uMode, 0)
+		gl.Uniform1i(s.uLit, 1)
+		s.blend(false)
+		beginModelFaces(true)
+		var alpha float32
+		var texture *Texture
+		for i, draw := range b.coreRanges[start:end] {
+			if i == 0 || alpha != draw.alphaRef {
+				alpha = draw.alphaRef
+				gl.Uniform1f(s.uRef, alpha)
+			}
+			if i == 0 || texture != draw.texture {
+				texture = draw.texture
+				bindDiffuse(texture)
+			}
+			s.drawInstanceRange(draw.mesh, draw.first, draw.count)
+		}
+		endModelFaces(true)
+		start = end
+	}
+	packed.Transforms = nil
+	clear(b.coreRanges)
+	b.coreWorlds, b.coreRanges = b.coreWorlds[:0], b.coreRanges[:0]
+}
+
+func equipmentCanPack(items []equipmentRange) bool {
+	return len(items) >= 4 && items[0].count == 1 && items[1].count == 1 && items[2].count == 1 && items[3].count == 1
+}
+
 func (b *EquipmentCrowd) Delete() {
+	b.coreBatch.Delete()
 	b.geometry.Close()
 	*b = EquipmentCrowd{}
 }

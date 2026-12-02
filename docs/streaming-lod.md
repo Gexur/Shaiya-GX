@@ -56,7 +56,9 @@ Texture workers prepare the mip chain before handing it to the render thread.
 After the main field draw, both renderers prepare resident static geometry
 outside the frustum. Vulkan retains geometry in streamed pages. The GL 3.3
 path uses bounded map buffers with stable offsets and ordered direct
-multi-draw. Geometry awaiting a cache slot still draws in order. A budget
+multi-draw. Clockwise-only and two-sided parts can share a submission while
+retaining their own facing rules. Geometry awaiting a cache slot still draws
+in order. A budget
 limits how much new geometry GL copies at a time.
 
 Camera-cell changes invalidate stale requests by generation. Map close cancels
@@ -95,7 +97,9 @@ new equipment is being prepared. OpenGL 3.3 uses 2D textures for skinning
 palettes, cloak poses, effect keyframes and per-instance effect data. Animated
 effects interpolate on the GPU, sharing uploads across ordered draws with a
 soft budget for new keyframes. Compatible opaque capes are collected before
-skin batches split, and weapons and shields share a placement upload. Remote
+skin batches split, and weapons and shields share a placement upload. Runs
+of distinct equipment with one wearer per mesh use direct multi-draw;
+repeated equipment keeps instancing. Remote
 actor shadows share one draw and reuse their quad index buffer when the
 visible count fits. The asset loader retires unused actor resources over
 successive frames.

@@ -38,7 +38,7 @@ uniform vec3 lightDir;
 uniform float ambient;
 out vec2 vUV, vUV2;
 out float vDepth, vDiffuse;
-flat out vec3 vMaterial;
+flat out vec4 vMaterial;
 int imageSlot(uint id) {
 	for (int slot=0; slot<imageCount; slot++) {
 		if (imageIDs[slot]==id) return slot;
@@ -63,6 +63,8 @@ void main() {
 	gl_Position=projection*eyeSpace;
 	vDepth=eyeSpace.z;
 	float lighting=uintBitsToFloat(material.w);
+	bool cull=lighting>0.0;
+	if (cull) lighting-=4.0;
 	bool clipped=any(notEqual(clipPlane,vec4(0.0)));
 	vDiffuse=1.0;
 	if (clipped || lighting==-1.0) {
@@ -72,7 +74,7 @@ void main() {
 			vDiffuse=clamp(ambient+max(0.0,dot(n,-normalize(lightDir))),0.0,1.0);
 		}
 	}
-	vMaterial=vec3(imageSlot(material.x), lighting, uintBitsToFloat(material.z));
+	vMaterial=vec4(imageSlot(material.x), lighting, uintBitsToFloat(material.z), cull ? 1.0 : 0.0);
 	if (lighting==0.0) vMaterial.y=float(imageSlot(material.y));
 	vUV=uv; vUV2=uv2;
 }
@@ -84,7 +86,7 @@ uniform vec3 fogColor;
 uniform vec2 fogRange;
 in vec2 vUV, vUV2;
 in float vDepth, vDiffuse;
-flat in vec3 vMaterial;
+flat in vec4 vMaterial;
 out vec4 frag;
 vec4 sampleMaterial(int slot, vec2 uv, vec2 dx, vec2 dy) {
 	switch(slot) {
@@ -108,6 +110,8 @@ vec4 sampleMaterial(int slot, vec2 uv, vec2 dx, vec2 dy) {
 }
 void main() {
 	vec2 dx=dFdx(vUV), dy=dFdy(vUV), dx2=dFdx(vUV2), dy2=dFdy(vUV2);
+	// The packed pass uses CCW as its reference; native culled parts keep CW.
+	if (vMaterial.w != 0.0 && gl_FrontFacing) discard;
 	vec4 color=sampleMaterial(int(vMaterial.x),vUV,dx,dy);
 	if (color.a <= vMaterial.z) discard;
 	if (vMaterial.y >= 0.0)
@@ -171,7 +175,7 @@ func (p *packedMapShader) init(translucent bool) error {
 type packedMapMaterial struct {
 	mesh              *Mesh
 	texture, lightmap *Texture
-	unlit             bool
+	unlit, cull       bool
 	alpha             float32
 }
 
@@ -218,7 +222,6 @@ type packedMapRun struct {
 	serial       mapDraw
 	start        int
 	kind         uint32
-	cull         bool
 	textures     [packedMapTextureCount]*Texture
 	textureCount int
 }
@@ -250,6 +253,7 @@ type packedMap struct {
 	locations                     map[packedMapMaterial]map[uint32]packedMapLocation
 	locationCount                 int
 	newBytes                      int
+	vertexLimit, indexLimit       int
 	packUntil                     time.Time
 	indexOffsets                  map[*Mesh]int
 	attributeData                 []uint32
@@ -323,6 +327,10 @@ func (p *packedMapPoses) set(record int, world *M4, key *packedMapKey) {
 	} else if key.unlit {
 		data[15] = -2
 	}
+	if key.cull {
+		// Keep the face rule in the material record so mixed runs retain order.
+		data[15] += 4
+	}
 }
 
 func (p *packedMapPoses) bind(maxRows int) {
@@ -373,17 +381,17 @@ func (p *packedMap) location(key packedMapKey, locations map[uint32]packedMapLoc
 	indexBytes := int(m.Count) * int(m.indexBytes)
 	vertexBytes := int(m.bytes) - indexBytes
 	if !m.immutable || vertexBytes <= 0 || vertexBytes%vertexSize != 0 || indexBytes <= 0 || p.locationCount >= maxRecords ||
-		p.vertices.used+vertexBytes > coreMapVertexBytes || !p.canPack() {
+		p.vertices.used+vertexBytes > p.vertexLimit || !p.canPack() {
 		return packedMapLocation{}, false
 	}
 	indexOffset, resident := p.indexOffsets[m]
 	if !resident {
 		indexOffset = (p.indices.used + 3) &^ 3
-		if indexOffset+indexBytes > coreMapIndexBytes {
+		if indexOffset+indexBytes > p.indexLimit {
 			return packedMapLocation{}, false
 		}
 		if p.indices.id == 0 {
-			p.indices.allocate(coreMapIndexBytes)
+			p.indices.allocate(p.indexLimit)
 		}
 		copyMapBuffer(m.ebo, p.indices.id, 0, indexOffset, indexBytes)
 		p.indices.used = indexOffset + indexBytes
@@ -396,8 +404,8 @@ func (p *packedMap) location(key packedMapKey, locations map[uint32]packedMapLoc
 	vertexCount := vertexBytes / vertexSize
 	attrBytes := vertexCount * 4
 	if p.vertices.id == 0 {
-		p.vertices.allocate(coreMapVertexBytes)
-		p.attributes.allocate(coreMapVertexBytes / vertexSize * 4)
+		p.vertices.allocate(p.vertexLimit)
+		p.attributes.allocate(p.vertexLimit / vertexSize * 4)
 	}
 	copyMapBuffer(m.vbo, p.vertices.id, 0, p.vertices.used, vertexBytes)
 	if cap(p.attributeData) < vertexCount {
@@ -425,7 +433,16 @@ func (p *packedMap) canPack() bool {
 	return p.newBytes < 32<<10 || p.newBytes < coreMapUploadBytes && time.Now().Before(p.packUntil)
 }
 
-func (b *MapBatch) BeginCoreMapWarmup() { b.packed.beginUpload() }
+func (b *MapBatch) beginPackedMapUpload() {
+	if b.packedEquipment {
+		b.packed.vertexLimit, b.packed.indexLimit = 4<<20, 1<<20
+	} else {
+		b.packed.vertexLimit, b.packed.indexLimit = coreMapVertexBytes, coreMapIndexBytes
+	}
+	b.packed.beginUpload()
+}
+
+func (b *MapBatch) BeginCoreMapWarmup() { b.beginPackedMapUpload() }
 
 // WarmCoreMapPlacement caches an opaque resident placement without submitting it.
 func (b *MapBatch) WarmCoreMapPlacement(s *Scene3D, mesh *Mesh, texture *Texture, placement uint32, alpha float32) bool {
@@ -440,7 +457,7 @@ func (b *MapBatch) WarmCoreMapPlacement(s *Scene3D, mesh *Mesh, texture *Texture
 	if !p.canPack() {
 		return false
 	}
-	material := packedMapMaterial{mesh: mesh, texture: texture, alpha: alpha}
+	material := packedMapMaterial{mesh: mesh, texture: texture, cull: mesh.CullBack, alpha: alpha}
 	loc, ok := p.materialLocation(packedMapKey{material, placement}, shader.recordLimit)
 	if ok {
 		p.poses.set(int(loc.record), &b.Transforms[placement], &packedMapKey{material, placement})
@@ -484,7 +501,7 @@ func (b *MapBatch) drawPacked(s *Scene3D, translucent bool) bool {
 	if shader.program == 0 {
 		return false
 	}
-	p.beginUpload()
+	b.beginPackedMapUpload()
 	if !pass.complete || pass.translucent != translucent || !slices.Equal(pass.draws, b.draws) || !slices.Equal(pass.ids, b.visible) {
 		clear(pass.draws)
 		pass.draws, pass.ids = pass.draws[:0], pass.ids[:0]
@@ -542,15 +559,19 @@ func (b *MapBatch) drawPacked(s *Scene3D, translucent bool) bool {
 	var bound [packedMapTextureCount]*Texture
 	gl.FrontFace(gl.CCW)
 	gl.Disable(gl.CULL_FACE)
-	var cull bool
 	for i, run := range pass.runs {
 		if run.serial.count != 0 {
-			endModelFaces(cull)
-			cull = false
 			gl.UseProgram(s.prog)
 			s.worldUniformsValid = false
 			if translucent {
 				b.drawSerialTranslucentOne(s, run.serial)
+			} else if b.packedEquipment {
+				d := run.serial
+				for _, id := range b.visible[d.first : d.first+d.count] {
+					beginModelFaces(true)
+					s.drawVisibleModel(d.mesh, d.tex, b.Transforms[id], d.alpha, false, true)
+					endModelFaces(true)
+				}
 			} else {
 				b.drawSerial(s, []mapDraw{run.serial})
 			}
@@ -573,18 +594,9 @@ func (b *MapBatch) drawPacked(s *Scene3D, translucent bool) bool {
 		if i+1 < len(pass.runs) {
 			end = pass.runs[i+1].start
 		}
-		if cull != run.cull {
-			if run.cull {
-				beginModelFaces(true)
-			} else {
-				endModelFaces(true)
-			}
-			cull = run.cull
-		}
 		gl.MultiDrawElementsBaseVertexWithOffsets(gl.TRIANGLES, &pass.counts[run.start], run.kind, &pass.offsets[run.start], int32(end-run.start), &pass.bases[run.start])
 		drawCalls++
 	}
-	endModelFaces(cull)
 	gl.UseProgram(s.prog)
 	s.worldUniformsValid = false
 	return true
@@ -598,13 +610,13 @@ func (b *MapBatch) preparePacked(pass *packedMapPass, translucent bool, maxRecor
 	}
 	pass.complete = true
 	for _, draw := range b.draws {
-		material := packedMapMaterial{draw.mesh, draw.tex, draw.lightmap, draw.unlit, draw.alpha}
+		material := packedMapMaterial{draw.mesh, draw.tex, draw.lightmap, draw.unlit, !translucent && draw.lightmap == nil && (draw.mesh.CullBack || b.packedEquipment), draw.alpha}
 		locations := p.locations[material]
 		if locations == nil {
 			locations = make(map[uint32]packedMapLocation)
 			p.locations[material] = locations
 		}
-		kind, cull := draw.mesh.indexType, !translucent && draw.lightmap == nil && draw.mesh.CullBack
+		kind := draw.mesh.indexType
 		texture := diffuseTexture(draw.tex)
 		for i := draw.first; i < draw.first+draw.count; i++ {
 			key := packedMapKey{material, b.visible[i]}
@@ -626,8 +638,8 @@ func (b *MapBatch) preparePacked(pass *packedMapPass, translucent bool, maxRecor
 				continue
 			}
 			if len(pass.runs) == 0 || pass.runs[len(pass.runs)-1].serial.count != 0 ||
-				pass.runs[len(pass.runs)-1].kind != kind || pass.runs[len(pass.runs)-1].cull != cull {
-				pass.runs = append(pass.runs, packedMapRun{start: len(pass.counts), kind: kind, cull: cull})
+				pass.runs[len(pass.runs)-1].kind != kind {
+				pass.runs = append(pass.runs, packedMapRun{start: len(pass.counts), kind: kind})
 			}
 			run := &pass.runs[len(pass.runs)-1]
 			oldCount := run.textureCount
@@ -635,7 +647,7 @@ func (b *MapBatch) preparePacked(pass *packedMapPass, translucent bool, maxRecor
 			_, lOK := run.texture(draw.lightmap)
 			if !dOK || !lOK {
 				run.textureCount = oldCount
-				pass.runs = append(pass.runs, packedMapRun{start: len(pass.counts), kind: kind, cull: cull})
+				pass.runs = append(pass.runs, packedMapRun{start: len(pass.counts), kind: kind})
 				run = &pass.runs[len(pass.runs)-1]
 				run.texture(texture)
 				run.texture(draw.lightmap)
@@ -657,7 +669,7 @@ func (p *packedMap) trim() {
 			dead++
 		}
 	}
-	if dead != 0 && (dead*4 >= len(p.indexOffsets) || p.vertices.used > coreMapVertexBytes*3/4) {
+	if dead != 0 && (dead*4 >= len(p.indexOffsets) || p.vertices.used > p.vertexLimit*3/4) {
 		p.close()
 	}
 }
