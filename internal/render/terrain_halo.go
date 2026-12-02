@@ -9,11 +9,12 @@ import (
 )
 
 type terrainHalo struct {
-	texture   *Texture
-	center    V3
-	projector M4
-	program   uint32
-	tried     bool
+	texture                                                    *Texture
+	center                                                     V3
+	projector                                                  M4
+	program                                                    uint32
+	uViewProj, uProjector, uView, uClipPlane, uArea, uFogRange int32
+	tried                                                      bool
 }
 
 // SetTerrainHalo projects the original light texture from the fixed EP5.4
@@ -30,6 +31,10 @@ func (s *Scene3D) SetTerrainHalo(texture *Texture, feet V3) {
 		h.program, err = Program("personal terrain light", terrainHaloVS, terrainHaloFS)
 		if err != nil {
 			log.Printf("personal terrain light: %v", err)
+		} else {
+			uniform := func(name string) int32 { return gl.GetUniformLocation(h.program, gl.Str(name+"\x00")) }
+			h.uViewProj, h.uProjector, h.uView = uniform("viewProj"), uniform("projector"), uniform("view")
+			h.uClipPlane, h.uArea, h.uFogRange = uniform("clipPlane"), uniform("area"), uniform("fogRange")
 		}
 	}
 	h.center = feet
@@ -43,10 +48,10 @@ func (s *Scene3D) HasTerrainHalo() bool {
 
 const terrainHaloVS = `#version 450 core
 layout(location=0) in vec3 pos;
-layout(location=0) uniform mat4 viewProj;
-layout(location=4) uniform mat4 projector;
-layout(location=8) uniform mat4 view;
-layout(location=12) uniform vec4 clipPlane;
+uniform mat4 viewProj;
+uniform mat4 projector;
+uniform mat4 view;
+uniform vec4 clipPlane;
 out vec4 projected;
 out vec2 groundXZ;
 out float depth;
@@ -61,8 +66,8 @@ void main() {
 
 const terrainHaloFS = `#version 450 core
 layout(binding=0) uniform sampler2D image;
-layout(location=13) uniform vec4 area;
-layout(location=14) uniform vec2 fogRange;
+uniform vec4 area;
+uniform vec2 fogRange;
 in vec4 projected;
 in vec2 groundXZ;
 in float depth;
@@ -102,12 +107,12 @@ func (s *Scene3D) drawTerrainHalo(m *Mesh, ranges int) {
 	gl.UseProgram(h.program)
 	view := s.modelView(Identity())
 	vp := view.Mul(s.projection)
-	gl.UniformMatrix4fv(0, 1, false, &vp[0])
-	gl.UniformMatrix4fv(4, 1, false, &h.projector[0])
-	gl.UniformMatrix4fv(8, 1, false, &view[0])
-	gl.Uniform4fv(12, 1, &s.ClipPlane[0])
-	gl.Uniform4f(13, x, z, reach, reach)
-	gl.Uniform2f(14, s.FogStart, s.FogEnd)
+	gl.UniformMatrix4fv(h.uViewProj, 1, false, &vp[0])
+	gl.UniformMatrix4fv(h.uProjector, 1, false, &h.projector[0])
+	gl.UniformMatrix4fv(h.uView, 1, false, &view[0])
+	gl.Uniform4fv(h.uClipPlane, 1, &s.ClipPlane[0])
+	gl.Uniform4f(h.uArea, x, z, reach, reach)
+	gl.Uniform2f(h.uFogRange, s.FogStart, s.FogEnd)
 	gl.BindTextureUnit(0, h.texture.ID)
 	gl.DepthMask(false)
 	gl.DepthFunc(gl.EQUAL)
@@ -116,11 +121,7 @@ func (s *Scene3D) drawTerrainHalo(m *Mesh, ranges int) {
 	if ranges == 0 {
 		m.Draw()
 	} else {
-		gl.BindVertexArray(m.vao)
-		gl.BindBuffer(gl.DRAW_INDIRECT_BUFFER, s.terrainIndirect)
-		gl.MultiDrawElementsIndirect(gl.TRIANGLES, m.indexType, nil, int32(ranges), 0)
-		gl.BindBuffer(gl.DRAW_INDIRECT_BUFFER, 0)
-		drawCalls++
+		s.drawPreparedTerrain(m, ranges)
 	}
 	gl.Disable(gl.BLEND)
 	gl.DepthMask(true)

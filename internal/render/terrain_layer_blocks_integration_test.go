@@ -16,15 +16,20 @@ func TestTerrainLayerBlocksKeepLogicalSlotsGL(t *testing.T) {
 	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
 		t.Skip("requires a local OpenGL context")
 	}
+	t.Run("reference", func(t *testing.T) { testTerrainLayerBlocks(t, false) })
+	t.Run("compatibility", func(t *testing.T) { testTerrainLayerBlocks(t, true) })
+}
+
+func testTerrainLayerBlocks(t *testing.T, compatibility bool) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	const size = 96
-	window, err := platform.Open(platform.Config{Width: size, Height: size, Hidden: true})
+	window, err := platform.Open(platform.Config{Width: size, Height: size, Hidden: true, OpenGL33: compatibility})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer window.Close()
-	if err = Init(true); err != nil {
+	if err = InitWithOptions(InitOptions{Debug: true, Core33: compatibility}); err != nil {
 		t.Fatal(err)
 	}
 	scene, err := NewScene3D()

@@ -176,6 +176,7 @@ package gl
 // typedef void  (APIENTRYP GPMAKETEXTUREHANDLENONRESIDENTARB)(GLuint64  handle);
 // typedef void  (APIENTRYP GPMAKETEXTUREHANDLERESIDENTARB)(GLuint64  handle);
 // typedef void  (APIENTRYP GPMEMORYBARRIER)(GLbitfield  barriers);
+// typedef void  (APIENTRYP GPMULTIDRAWELEMENTS)(GLenum  mode, const GLsizei * count, GLenum  type, const void *const* indices, GLsizei  drawcount);
 // typedef void  (APIENTRYP GPMULTIDRAWELEMENTSINDIRECT)(GLenum  mode, GLenum  type, const void * indirect, GLsizei  drawcount, GLsizei  stride);
 // typedef void  (APIENTRYP GPNAMEDBUFFERDATA)(GLuint  buffer, GLsizeiptr  size, const void * data, GLenum  usage);
 // typedef void  (APIENTRYP GPNAMEDBUFFERSTORAGE)(GLuint  buffer, GLsizeiptr  size, const void * data, GLbitfield  flags);
@@ -564,6 +565,12 @@ package gl
 // }
 // static void  glowMemoryBarrier(GPMEMORYBARRIER fnptr, GLbitfield  barriers) {
 //   (*fnptr)(barriers);
+// }
+// static void  glowMultiDrawElements(GPMULTIDRAWELEMENTS fnptr, GLenum  mode, const GLsizei * count, GLenum  type, const void *const* indices, GLsizei  drawcount) {
+//   (*fnptr)(mode, count, type, indices, drawcount);
+// }
+// static void  glowMultiDrawElementsWithOffsets(GPMULTIDRAWELEMENTS fnptr, GLenum  mode, const GLsizei * count, GLenum  type, const uintptr_t * indices, GLsizei  drawcount) {
+//   (*fnptr)(mode, count, type, (const void *const*)(indices), drawcount);
 // }
 // static void  glowMultiDrawElementsIndirect(GPMULTIDRAWELEMENTSINDIRECT fnptr, GLenum  mode, GLenum  type, const void * indirect, GLsizei  drawcount, GLsizei  stride) {
 //   (*fnptr)(mode, type, indirect, drawcount, stride);
@@ -986,6 +993,7 @@ var (
 	gpMakeTextureHandleNonResidentARB     C.GPMAKETEXTUREHANDLENONRESIDENTARB
 	gpMakeTextureHandleResidentARB        C.GPMAKETEXTUREHANDLERESIDENTARB
 	gpMemoryBarrier                       C.GPMEMORYBARRIER
+	gpMultiDrawElements                   C.GPMULTIDRAWELEMENTS
 	gpMultiDrawElementsIndirect           C.GPMULTIDRAWELEMENTSINDIRECT
 	gpNamedBufferData                     C.GPNAMEDBUFFERDATA
 	gpNamedBufferStorage                  C.GPNAMEDBUFFERSTORAGE
@@ -1590,6 +1598,14 @@ func MakeTextureHandleResidentARB(handle uint64) {
 // defines a barrier ordering memory transactions
 func MemoryBarrier(barriers uint32) {
 	C.glowMemoryBarrier(gpMemoryBarrier, (C.GLbitfield)(barriers))
+}
+
+// render multiple sets of primitives by specifying indices of array data elements
+func MultiDrawElements(mode uint32, count *int32, xtype uint32, indices *unsafe.Pointer, drawcount int32) {
+	C.glowMultiDrawElements(gpMultiDrawElements, (C.GLenum)(mode), (*C.GLsizei)(unsafe.Pointer(count)), (C.GLenum)(xtype), indices, (C.GLsizei)(drawcount))
+}
+func MultiDrawElementsWithOffsets(mode uint32, count *int32, xtype uint32, indices *uintptr, drawcount int32) {
+	C.glowMultiDrawElementsWithOffsets(gpMultiDrawElements, (C.GLenum)(mode), (*C.GLsizei)(unsafe.Pointer(count)), (C.GLenum)(xtype), (*C.uintptr_t)(unsafe.Pointer(indices)), (C.GLsizei)(drawcount))
 }
 
 // render indexed primitives from array data, taking parameters from memory
@@ -2358,6 +2374,10 @@ func InitWithProcAddrFunc(getProcAddr func(name string) unsafe.Pointer) error {
 	}
 	if !Core33 && gpMemoryBarrier == nil {
 		return errors.New("glMemoryBarrier")
+	}
+	gpMultiDrawElements = (C.GPMULTIDRAWELEMENTS)(getProcAddr("glMultiDrawElements"))
+	if gpMultiDrawElements == nil {
+		return errors.New("glMultiDrawElements")
 	}
 	gpMultiDrawElementsIndirect = nil
 	if !Core33 {

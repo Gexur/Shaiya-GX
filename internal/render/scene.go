@@ -54,6 +54,8 @@ type Scene3D struct {
 	terrainIndirect                                           uint32
 	terrainIndirectBytes                                      uint64
 	terrainCommands                                           []terrainCommand
+	terrainCounts                                             []int32
+	terrainOffsets                                            []uintptr
 	terrainOverlay                                            terrainOverlay
 	terrainHalo                                               terrainHalo
 	View, Proj, SkyProj                                       M4
