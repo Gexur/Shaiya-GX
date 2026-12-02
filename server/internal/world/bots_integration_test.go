@@ -3,10 +3,12 @@
 package world
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/mapgeometry"
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 )
 
@@ -26,19 +28,40 @@ func TestWorldBotsSixHundred(t *testing.T) {
 	}
 	t.Logf("spawned in %s", time.Since(start))
 	var counts [2]int
-	var weapons, skilled int
+	var roles [2][6]int
+	var skilled int
 	for i := range a.bots {
 		b := &a.bots[i]
 		counts[b.faction]++
-		if equippedItem(b.items, weaponSlot) != nil {
-			weapons++
+		roles[b.faction][b.char.Class]++
+		shape, err := proto.DecodeUserShape(buildCharacterShapeGuild(&b.char, b.faction, b.items, 0, "")[2:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		helmet := shape.Equipment[0]
+		for slot, offset := range [...]uint8{0, 1, 2, 4, 5} {
+			armor := shape.Equipment[slot]
+			if helmet[0] != 16+15*b.faction || armor[0] != helmet[0]+offset || armor[1] == 0 || armor[1] != helmet[1] {
+				t.Fatalf("bot %d has mismatched armor: %v", b.char.ID, shape.Equipment)
+			}
+		}
+		weapon := shape.Equipment[weaponSlot]
+		def := db.MustDefs().Items[db.ItemKey{Type: weapon[0], TypeID: weapon[1]}]
+		if weapon[2] != 10 || !slices.Contains(botWeaponFamilies[b.faction][b.char.Class], realType(weapon[0])) ||
+			!canEquip(&b.char, def, weaponSlot, b.items) {
+			t.Fatalf("bot %d has an invalid weapon for its class: %v", b.char.ID, weapon)
 		}
 		if len(b.skills) > 0 {
 			skilled++
 		}
 	}
-	if counts != [2]int{300, 300} || weapons != 600 || skilled < 500 {
-		t.Fatalf("invalid composition: factions %v, weapons %d, skills %d", counts, weapons, skilled)
+	if counts != [2]int{300, 300} || skilled < 500 {
+		t.Fatalf("invalid composition: factions %v, skills %d", counts, skilled)
+	}
+	for _, jobs := range roles {
+		if slices.Contains(jobs[:], 0) {
+			t.Fatalf("missing bot class: %v", roles)
+		}
 	}
 	start = time.Now()
 	const ticks = 400

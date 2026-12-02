@@ -79,8 +79,10 @@ replaces the current group with the requested number of bots around the GM.
 The count is split between Light and Fury, with at most one extra Light bot
 for an odd count. Opposing bots deploy in nearby pairs, keep a short distance
 in melee and stay within five world units of their spawn point when chasing.
-Allies can heal one another. Bots use class-appropriate gear and skills and
-revive near their original position.
+Allies can heal one another. Bots wear matching five-piece armor sets for
+their faction and class. Their class-appropriate weapons carry a +10 enchant,
+so the normal weapon effects can be measured in a crowd. Bots also use skills
+for their class and revive near their original position.
 
 Nearby players receive normal World updates. Large groups appear in batches over several ticks. Combat targets
 are limited to bots, and the bots have no accounts or persistent characters.

@@ -73,7 +73,7 @@ func (s *Session) gmBots(args []string) error {
 	}
 	defer listener.Close()
 	listener.SetDeadline(time.Now().Add(30 * time.Second))
-	gear := botEquipment(defs)
+	gear := newBotEquipment(defs)
 	worldBots.Lock()
 	defer worldBots.Unlock()
 	homes := make([]mapgeometry.Position, 0, int(n[0]))
@@ -114,14 +114,15 @@ func (s *Session) gmBots(args []string) error {
 			Gender: uint8(rand.IntN(2)), Face: uint8(rand.IntN(3)), Hair: uint8(rand.IntN(3)), Level: defs.LevelCap,
 			MaxHP: botHealth, CurrentHP: botHealth, MaxMP: 3000, CurrentMP: 3000, MaxSP: 3000, CurrentSP: 3000,
 		}}
-		b.wire, err = openBotWire(listener)
+		if err = b.equip(defs, gear); err == nil {
+			b.wire, err = openBotWire(listener)
+		}
 		if err != nil {
 			for j := range a.bots {
 				a.bots[j].wire.close()
 			}
 			return err
 		}
-		b.equip(defs, gear)
 		a.bots = append(a.bots, b)
 	}
 	clearWorldBots()
@@ -157,36 +158,23 @@ func separatedBotHome(x, y, z float32, homes []mapgeometry.Position) (mapgeometr
 	return mapgeometry.Position{}, false
 }
 
-func botEquipment(defs *db.Defs) (bySlot [8][]*db.ItemDef) {
-	for _, item := range defs.Items {
-		if item.TypeID == 0 {
-			continue
-		}
-		rt := realType(item.Type)
-		for slot := range bySlot {
-			if slot == weaponSlot && isWeaponReal(rt) || slot != weaponSlot && int(rt) == equipSlotRealType[uint8(slot)] {
-				bySlot[slot] = append(bySlot[slot], item)
-				break
-			}
-		}
+func (b *worldBot) equip(defs *db.Defs, gear *botEquipment) error {
+	loadout := gear.forCharacter(defs, &b.char, b.faction)
+	if len(loadout.armor) == 0 || len(loadout.weapons) == 0 {
+		return fmt.Errorf("no complete PvP bot outfit for race %d, class %d", b.char.Race, b.char.Class)
 	}
-	return
-}
-
-func (b *worldBot) equip(defs *db.Defs, gear [8][]*db.ItemDef) {
-	for slot, options := range gear {
-		// Choose a random starting point, then check each candidate at most once.
-		if len(options) == 0 {
-			continue
-		}
-		start := rand.IntN(len(options))
-		for offset := range options {
-			item := options[(start+offset)%len(options)]
-			if canEquip(&b.char, item, uint8(slot), b.items) {
-				b.items = append(b.items, db.Item{Type: item.Type, TypeID: item.TypeID, Slot: uint8(slot), Count: 1})
-				break
-			}
-		}
+	armor := loadout.armor[rand.IntN(len(loadout.armor))]
+	weapon := loadout.weapons[rand.IntN(len(loadout.weapons))]
+	for slot, item := range armor {
+		b.items = append(b.items, botItem(item, uint8(slot)))
+	}
+	b.items = append(b.items, botItem(weapon, weaponSlot))
+	b.items[len(b.items)-1].CraftName = craftString([10]uint32{9: 10})
+	if canEquip(&b.char, loadout.shield, 6, b.items) {
+		b.items = append(b.items, botItem(loadout.shield, 6))
+	}
+	if len(loadout.cloaks) != 0 {
+		b.items = append(b.items, botItem(loadout.cloaks[rand.IntN(len(loadout.cloaks))], 7))
 	}
 	for _, skill := range defs.Skills {
 		if skill.SkillLevel == 1 && skill.ClassEligible[b.char.Class] && skill.ReqLevel <= b.char.Level &&
@@ -197,6 +185,7 @@ func (b *worldBot) equip(defs *db.Defs, gear [8][]*db.ItemDef) {
 	}
 	slices.SortFunc(b.skills, func(a, b *db.SkillDef) int { return int(a.SkillID) - int(b.SkillID) })
 	b.skills = b.skills[:min(len(b.skills), 255)]
+	return nil
 }
 
 func (a *worldBotArena) advance(i int, now time.Time) {
