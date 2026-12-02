@@ -23,6 +23,13 @@ type LoginError struct{ Code uint8 }
 
 func (e LoginError) Error() string { return fmt.Sprintf("login rejected (code %d)", e.Code) }
 
+// ServerError carries a refused 0xA202 world selection.
+type ServerError struct{ ID, Status uint8 }
+
+func (e ServerError) Error() string {
+	return fmt.Sprintf("server %d unavailable (status %d)", e.ID, e.Status)
+}
+
 // Login is an authenticated login-server connection.
 type Login struct {
 	conn     *netx.Conn
@@ -142,7 +149,7 @@ func (l *Login) SelectServer(id uint8, version uint32) (net.IP, error) {
 		return nil, err
 	}
 	if r.Status != 0 {
-		return nil, fmt.Errorf("server %d unavailable (status %d)", id, r.Status)
+		return nil, ServerError{id, r.Status}
 	}
 	return net.IPv4(r.IPv4[0], r.IPv4[1], r.IPv4[2], r.IPv4[3]), nil
 }

@@ -746,6 +746,9 @@ func (a *App) Update(in *platform.Input, w, h int, dt float64) {
 	}
 	switch a.screen {
 	case screenLogin:
+		if a.updateAccountMessage(in, w, h) {
+			break
+		}
 		switch a.login.Update(in, w, h, dt) {
 		case ui.LoginSubmit:
 			a.playUISound("ui_login001.ogg") // native 0x4bc4a0: submitting the login
@@ -1024,7 +1027,7 @@ func (a *App) submitLogin() {
 				if _, rejected := err.(session.LoginError); !rejected {
 					clientlog.Warnf("Login connection failed: %v", err)
 				}
-				a.login.Message = a.loginMessage(err)
+				a.showLoginError(a.loginMessage(err))
 				return
 			}
 			a.sess = l
@@ -1041,14 +1044,6 @@ func (a *App) submitLogin() {
 			}
 		})
 	}()
-}
-
-// NO VERIFICADO: the original maps each 0xA102 code to its own message.
-func (a *App) loginMessage(err error) string {
-	if le, ok := err.(session.LoginError); ok {
-		return a.msg.Format(12277, map[string]string{"v": fmt.Sprint(le.Code)})
-	}
-	return a.tr(10019)
 }
 
 // backToLoginID is backToLogin with a SysMsg id (see tr).
@@ -1174,7 +1169,8 @@ func (a *App) connectWorld() {
 			a.servers.Busy = false
 			if err != nil {
 				clientlog.Warnf("World connection failed: %v", err)
-				a.backToLoginID(12007)
+				a.backToLogin("")
+				a.showLoginError(a.worldMessage(err))
 				return
 			}
 			a.playUISound("ui_login001.ogg") // native 0x4eb3c7: connected to the game server

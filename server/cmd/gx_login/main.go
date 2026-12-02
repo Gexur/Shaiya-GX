@@ -242,6 +242,9 @@ func (c *client) frame(frame []byte, remote string) error {
 			}
 		}
 		if !loginByIP.Allow(remote) || !loginByAccount.Allow(strings.ToLower(username)) {
+			if err := c.write(loginReply(authwire.ResultRateLimited, 0, 11, [16]byte{}), "0xA102 login failed"); err != nil {
+				return err
+			}
 			return fmt.Errorf("login rate exceeded")
 		}
 		password := secret // never logged
@@ -250,12 +253,16 @@ func (c *client) frame(frame []byte, remote string) error {
 		login, err := db.TryGameLogin(username, password, c.sessionID, remote)
 		if err != nil {
 			c.log.Printf("GX Server Login database error: %v", err)
-			return c.write(loginReply(1, 0, 11, [16]byte{}), "0xA102 login failed")
+			return c.write(loginReply(authwire.ResultStorageError, 0, 11, [16]byte{}), "0xA102 login failed")
 		}
 		result, permission := db.LoginDecision(login)
 		if login.Status == -1 {
 			result = 1
 		} // same public failure as an unknown account
+		// The password matched: a block state without its own code is still a block.
+		if login.Status >= 3 && login.Status <= 5 {
+			result = 4
+		}
 		if result != 0 {
 			c.log.Printf("GX Server Login rejected username=%q status=%d result=%d", username, login.Status, result)
 			return c.write(loginReply(result, 0, permission, [16]byte{}), "0xA102 login failed")

@@ -15,7 +15,7 @@ const MaxPassword = 128
 
 func Validate(user, password string) error {
 	if len(user) < 1 || len(user) > MaxUser || len(password) < 1 || len(password) > MaxPassword || !utf8.ValidString(user) || !utf8.ValidString(password) || strings.ContainsRune(user, 0) || strings.ContainsRune(password, 0) {
-		return errors.New("credentials exceed UTF-8 byte limits (18/128) or contain invalid text")
+		return ErrCredentials
 	}
 	return nil
 }
