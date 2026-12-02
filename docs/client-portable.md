@@ -1,8 +1,8 @@
 # Shaiya GX portable client and server
 
-## [Download the complete portable — Client + Server + Data](https://drive.google.com/file/d/10ZgxV9vWPsF_ycMKqsgvjCD7K5m0o6q4/view?usp=sharing)
+## [Download the complete portable — Client + Server + Data](https://drive.google.com/file/d/1BzxHvysS4D5HOQ7WSs2NRHuAHzOrPQMF/view?usp=sharing)
 
-**gx-v0.1.27 for Windows and Linux.** This
+**gx-v0.1.28 for Windows and Linux.** This
 Google Drive package includes the clients, GX Server, GX Studio, client game
 data, fonts and the development database.
 **Everything is included; no separate data download is needed.**
@@ -45,8 +45,7 @@ resources are not included in the source repository or GitHub binary archives.
 
 Both executables can share the same folder and `data/` directory. Keep the included licenses and notices when redistributing. Start GX Server separately, then open the executable for your OS. The client defaults to login address 127.0.0.1:31000; use `-login IP:PORT` and `-world-port PORT` for another server. Fonts are external resources in `data/fonts/`, including lazy Unicode and colour-emoji fallbacks. Preserve that directory and its license files with the data pack. Vorbis decoding is built in. No launcher, Go installation or media tools are needed.
 
-The gx-v0.1.27 Drive client requires a Vulkan 1.3-capable GPU and driver.
-Starting with gx-v0.1.28, the GitHub clients try Vulkan 1.3 first and switch
+The gx-v0.1.28 clients on Drive and GitHub try Vulkan 1.3 first and switch
 to OpenGL 3.3 Core if Vulkan fails to start. The graphics settings offer
 **Auto**, **Vulkan 1.3** and **OpenGL 3.3**. Save and restart to apply a change.
 To choose before launching, set `RENDERER=AUTO`, `RENDERER=VULKAN` or
