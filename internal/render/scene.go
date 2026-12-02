@@ -103,7 +103,9 @@ func (s *Scene3D) Begin() {
 		s.vulkanRaster = vulkan.MeshRaster{DepthTest: true, DepthWrite: true, ReverseZ: s.ReverseDepth && !s.Shadow}
 		return
 	}
-	gl.ClipControl(gl.LOWER_LEFT, gl.ZERO_TO_ONE)
+	if nativeClipDepth {
+		gl.ClipControl(gl.LOWER_LEFT, gl.ZERO_TO_ONE)
+	}
 	gl.Enable(gl.DEPTH_TEST)
 	s.applyDepthMode()
 	gl.DepthMask(true)

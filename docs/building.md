@@ -32,8 +32,8 @@ The script builds `build/client/Shaiya GX.exe`, the client utilities in
 
 ## Graphics and runtime requirements
 
-The game client uses native Vulkan 1.3 on Linux and Windows. Install a
-Vulkan 1.3-capable GPU driver for your platform. The client embeds its SPIR-V
+The game client prioritizes native Vulkan 1.3 on Linux and Windows. An
+OpenGL 3.3 Core driver can run the compatibility renderer. The client embeds its SPIR-V
 shaders. Regenerate them after shader changes with
 `go generate ./internal/render/shaders` and `glslc` on PATH.
 
@@ -96,7 +96,7 @@ Rebuilding does not take a new snapshot from a personal runtime. Refresh deliber
 
 ## Prepare a private client folder (Linux)
 
-`python3 tools/package.py --source /path/to/converted/data --output /path/to/play-folder` builds a private Vulkan client with the executable and adjacent `data/` directory. It installs the versioned external fonts into `data/fonts/`; no launcher or development tools are needed. `--update` updates the Vulkan client and preserves the installed game data and refreshes the external font resources. Start GX Server separately, then run the client directly. Windows uses the same converted data directory and its own `Shaiya GX.exe`; the Linux binary does not run on Windows. Keep source documentation/licenses in the repository and game archives out of Git.
+`python3 tools/package.py --source /path/to/converted/data --output /path/to/play-folder` builds a private client with the executable and adjacent `data/` directory. It installs the versioned external fonts into `data/fonts/`; no launcher or development tools are needed. `--update` updates the client and preserves the installed game data and refreshes the external font resources. Start GX Server separately, then run the client directly. Windows uses the same converted data directory and its own `Shaiya GX.exe`; the Linux binary does not run on Windows. Keep source documentation/licenses in the repository and game archives out of Git.
 
 ## External typography and UTF-8
 

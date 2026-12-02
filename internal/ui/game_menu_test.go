@@ -205,3 +205,22 @@ func TestSoundOptionCheckboxes(t *testing.T) {
 		t.Fatal("Reset did not restore the sound options")
 	}
 }
+
+func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
+	menu, _ := NewGameMenu(marketTextures{})
+	menu.Open(MenuGraphics)
+	x, y := menu.Origin(1024, 768)
+	click := func(dx, dy int) int {
+		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
+		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
+	}
+	for _, api := range []platform.RendererPreference{platform.RendererVulkan, platform.RendererOpenGL} {
+		click(menu.rendererButton.OffX+5, menu.rendererButton.OffY+5)
+		if menu.Settings.Renderer != api || menu.SavedSettings().Renderer != platform.RendererAuto {
+			t.Fatalf("render selection was not pending until confirmation: %v", menu.Settings.Renderer)
+		}
+	}
+	if result := click(menu.ok.OffX+5, menu.ok.OffY+5); result != MenuSave || menu.SavedSettings().Renderer != platform.RendererOpenGL {
+		t.Fatalf("confirm did not save OpenGL: result=%d renderer=%v", result, menu.SavedSettings().Renderer)
+	}
+}

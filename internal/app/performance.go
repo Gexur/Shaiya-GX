@@ -122,7 +122,6 @@ func (a *App) drawPerformance(w int) {
 		{ram, performanceMemoryColor(p.ram, p.ramTotal)}, {" / VRAM~", performanceNeutral},
 		{fmt.Sprintf("%.0f", float64(p.vram)/1048576), performanceMemoryColor(p.vram, p.vramTotal)}, {" MiB | DC ", performanceNeutral},
 		{fmt.Sprint(p.calls), performanceCallsColor(p.calls)},
-		{" | " + a.graphicsAPI(), performanceNeutral},
 	}
 	width := 0
 	for _, span := range spans {

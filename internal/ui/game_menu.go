@@ -26,6 +26,7 @@ const MenuNone, MenuClose, MenuCharacters, MenuExit, MenuChanged, MenuSave = 0, 
 // controls. These coordinates take precedence over Phoenix's compact menu.
 type GameMenu struct {
 	displayButton              Button
+	rendererButton             Button
 	displayScroll              panelScroll
 	displayHover               int
 	displayOpen                bool
@@ -56,6 +57,7 @@ type GameMenu struct {
 // remain visible in their original art until their subsystems are implemented.
 type ClientSettings struct {
 	DisplayMode                               platform.DisplayMode
+	Renderer                                  platform.RendererPreference
 	ChatRows                                  [2]int
 	ChatFilters                               uint8 `json:",omitempty"`
 	ChatTransparent                           bool  `json:",omitempty"`
@@ -134,6 +136,8 @@ func NewGameMenu(t Textures) (*GameMenu, error) {
 	for i, state := range []int{0, 1, 2, 2, 3} {
 		m.displayButton.UV[i] = UV{float32(state) / 4, 0, float32(state+1) / 4, 1}
 	}
+	m.rendererButton = m.displayButton
+	m.rendererButton.OffX, m.rendererButton.OffY = 251, 590
 	m.slider, m.check = ld.get("option_graphic_slider.png"), ld.get("chat_check.png")
 	return m, ld.err
 }
@@ -175,6 +179,7 @@ func (m *GameMenu) Open(page MenuPage) {
 	m.displayOpen = false
 	m.displayHeld = -1
 	m.displayButton.held = false
+	m.rendererButton.held = false
 	m.displayHover = -1
 	m.displayScroll.dragging = false
 	for i := range m.displayScroll.arrows {
@@ -230,6 +235,7 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 	}
 	m.displayButton.OriginX, m.displayButton.OriginY = x, y
 	m.displayButton.Disabled = len(m.DisplayModes) < 2
+	m.rendererButton.OriginX, m.rendererButton.OriginY = x, y
 	for i := range m.buttons {
 		m.buttons[i].OriginX, m.buttons[i].OriginY = x, y
 		m.buttons[i].OffX, m.buttons[i].OffY = 64, 77+32*i
@@ -248,6 +254,10 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 	if m.Page == MenuGraphics {
 		if handled, result := m.updateDisplayModes(in, w, h, x, y); handled {
 			return result
+		}
+		if m.rendererButton.Update(in) {
+			m.Settings.Renderer = m.Settings.Renderer.Next()
+			return MenuChanged
 		}
 	}
 	if in.Pressed {
@@ -337,6 +347,7 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 			m.Settings.AntiAliasing, m.Settings.MobEffects = defaults.AntiAliasing, defaults.MobEffects
 			m.Settings.Spare = defaults.Spare
 			m.Settings.VSync = defaults.VSync
+			m.Settings.Renderer = defaults.Renderer
 		}
 		return MenuChanged
 	}
@@ -506,6 +517,9 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 		}
 		f.Draw(s, modeLabel, x+74, y+87, white, 65)
 		m.displayButton.Draw(s)
+		f.Draw(s, "Renderer (restart)", x+35, y+596, white, 125)
+		f.Draw(s, m.Settings.Renderer.Label(), x+164, y+596, white, 85)
+		m.rendererButton.Draw(s)
 		if m.DisplayError != "" {
 			f.Draw(s, m.DisplayError, x+16, y+110, RGBColor(0xffa080), 275)
 		}

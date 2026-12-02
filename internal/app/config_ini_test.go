@@ -6,11 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 	s := ui.DefaultClientSettings()
+	s.Renderer = platform.RendererOpenGL
 	s.DisplayMode.Width, s.DisplayMode.Height = 1360, 768
 	s.Music, s.Effects, s.Ambient = .25, .5, 0
 	s.Details, s.VisualDistance, s.Glow = 0, 1, 2
@@ -19,7 +21,7 @@ func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 	s.Spare[3] = true
 	s.Bindings[4] = 65
 	raw := encodeConfigINI(s)
-	for _, want := range []string{"[VIDEO]\r\nSIZE_X=1360", "TEXTURE=LOW", "RANGE=MIDDLE", "CLOAK=FALSE", "VOL_BGM=25", "INV_MOUSE=TRUE", "[KEYS]"} {
+	for _, want := range []string{"[VIDEO]\r\nSIZE_X=1360", "TEXTURE=LOW", "RANGE=MIDDLE", "CLOAK=FALSE", "VOL_BGM=25", "INV_MOUSE=TRUE", "RENDERER=OPENGL", "[KEYS]"} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("missing %q in\n%s", want, raw)
 		}
@@ -72,5 +74,20 @@ func TestConfigINIIgnoresLegacyGraphicsAPI(t *testing.T) {
 	}
 	if encoded := string(encodeConfigINI(settings)); strings.Contains(encoded, "\r\nAPI=") || strings.Contains(encoded, "\r\nGRAPHICS_API=") {
 		t.Fatal("saving settings kept the retired API selector")
+	}
+}
+
+func TestStartupRendererReadsOnlyGraphicsPreference(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GX_CONFIG_DIR", dir)
+	if renderer, err := StartupRenderer(); renderer != platform.RendererAuto || err != nil {
+		t.Fatalf("missing CONFIG.INI: renderer=%v error=%v", renderer, err)
+	}
+	raw := []byte("[VIDEO]\nSIZE_X=invalid\n[gx]\nrenderer=opengl\n")
+	if err := os.WriteFile(filepath.Join(dir, "CONFIG.INI"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if renderer, err := StartupRenderer(); renderer != platform.RendererOpenGL || err != nil {
+		t.Fatalf("saved renderer=%v error=%v", renderer, err)
 	}
 }

@@ -216,6 +216,22 @@ func (f *FXAA) Delete() {
 // SupportedMSAASamples intersects the exact colour and depth format counts;
 // GL_MAX_SAMPLES alone need not describe DEPTH_COMPONENT32F support.
 func SupportedMSAASamples() []int {
+	if gl.Core33 {
+		// The 3.3 API exposes a global limit. Probe the format pair actually used.
+		var limit int32
+		gl.GetIntegerv(gl.MAX_SAMPLES, &limit)
+		var supported []int
+		for _, n := range []int{2, 4, 8, 16} {
+			if n > int(limit) {
+				break
+			}
+			if target, err := NewMSAATarget(8, 8, n); err == nil {
+				supported = append(supported, n)
+				target.Delete()
+			}
+		}
+		return supported
+	}
 	counts := func(format uint32) map[int]bool {
 		var n int32
 		gl.GetInternalformativ(gl.RENDERBUFFER, format, gl.NUM_SAMPLE_COUNTS, 1, &n)

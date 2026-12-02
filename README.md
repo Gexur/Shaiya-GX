@@ -5,8 +5,8 @@ development tools inspired by Shaiya 5.4. It provides a foundation for
 building MMORPGs.
 
 GX is written in Go for its readable syntax and straightforward development
-workflow. The client uses Vulkan 1.3 for cross-platform graphics, and the
-server uses SQLite as its embedded database. GX runs natively on Linux and
+workflow. The client prioritizes Vulkan 1.3 and can use OpenGL 3.3 for
+compatibility. The server uses SQLite as its embedded database. GX runs natively on Linux and
 Windows, with Linux as the primary development platform.
 
 See the [build guide](docs/building.md) to get started. GX Studio is the

@@ -23,20 +23,20 @@ func runVulkanScreenshot(dataDir string, cfg app.Config, width, height int, outp
 	defer arc.Close()
 	device, err := vulkan.Open(validation)
 	if err != nil {
-		return err
+		return graphicsStartupError{err}
 	}
 	defer device.Close()
 	device.EnableTextureBatches()
 	frame, err := device.NewFrame(uint32(width), uint32(height), false)
 	if err != nil {
-		return err
+		return graphicsStartupError{err}
 	}
 	defer frame.Close()
 	cfg.Volume = 0
 	cfg.VulkanFrame = frame
 	client, err := app.New(cfg, arc)
 	if err != nil {
-		return err
+		return graphicsStartupError{fmt.Errorf("initialize client resources: %w", err)}
 	}
 	defer client.Close()
 	if err := client.Preview(screen); err != nil {
@@ -49,7 +49,7 @@ func runVulkanScreenshot(dataDir string, cfg app.Config, width, height int, outp
 		client.Update(&platform.Input{}, width, height, 0)
 		client.Draw(width, height)
 		if err := frame.Render(vulkanClear); err != nil {
-			return err
+			return graphicsStartupError{err}
 		}
 	}
 	for i := range 3 {
@@ -57,15 +57,15 @@ func runVulkanScreenshot(dataDir string, cfg app.Config, width, height int, outp
 		client.Draw(width, height)
 		if i < 2 {
 			if err := frame.Render(vulkanClear); err != nil {
-				return err
+				return graphicsStartupError{err}
 			}
 		}
 	}
 	image, err := frame.Capture(vulkanClear)
 	if err != nil {
-		return err
+		return graphicsStartupError{err}
 	}
-	if err := saveVulkanPNG(output, image); err != nil {
+	if err := saveCapturePNG(output, image); err != nil {
 		return err
 	}
 	fmt.Println("saved", output)
@@ -74,7 +74,7 @@ func runVulkanScreenshot(dataDir string, cfg app.Config, width, height int, outp
 
 var vulkanClear = [4]float32{0, 0, 0, 1}
 
-func saveVulkanPNG(output string, image image.Image) error {
+func saveCapturePNG(output string, image image.Image) error {
 	f, err := os.Create(output)
 	if err != nil {
 		return err

@@ -1,6 +1,4 @@
-// Package render draws with OpenGL 4.5 core (DSA, GLSL 450). One renderer
-// per pass; states mirror the original D3D9 ones documented in
-// docs/apariencia.md.
+// Package render implements the GX render passes for Vulkan and OpenGL.
 package render
 
 import (
@@ -32,9 +30,15 @@ func configureDrawPaths(bindless, drawParameters bool, vertexBlocks, fragmentBlo
 
 // Init loads GL entry points; debug installs a KHR_debug logger.
 var gpuRenderer, gpuVendor string
+var nativeClipDepth bool
 
 func GPUName() (string, string) { return gpuRenderer, gpuVendor }
-func GraphicsAPILabel() string  { return "OpenGL 4.5" }
+func GraphicsAPILabel() string {
+	if gl.Core33 {
+		return "OpenGL 3.3"
+	}
+	return "OpenGL 4.5"
+}
 
 func Init(debug bool) error {
 	return InitWithOptions(InitOptions{Debug: debug})
@@ -42,6 +46,7 @@ func Init(debug bool) error {
 
 // InitOptions controls diagnostics and optional OpenGL extensions.
 type InitOptions struct {
+	Core33                bool
 	Debug                 bool
 	DisableBindless       bool
 	DisableDrawParameters bool
@@ -53,6 +58,7 @@ func InitWithOptions(options InitOptions) error {
 }
 
 func initDevice(options InitOptions, resolve func(string) unsafe.Pointer) error {
+	gl.Core33 = options.Core33
 	var missingBindless []string
 	err := gl.InitWithProcAddrFunc(func(name string) unsafe.Pointer {
 		bindless := false
@@ -85,8 +91,12 @@ func initDevice(options InitOptions, resolve func(string) unsafe.Pointer) error 
 	log.Printf("OpenGL %s, %s (vendor=%q GLSL=%q)",
 		gl.GoStr(gl.GetString(gl.VERSION)), gl.GoStr(gl.GetString(gl.RENDERER)),
 		gl.GoStr(gl.GetString(gl.VENDOR)), gl.GoStr(gl.GetString(gl.SHADING_LANGUAGE_VERSION)))
-	if major < 4 || (major == 4 && minor < 5) {
-		return fmt.Errorf("OpenGL 4.5 is required, the driver offers %d.%d", major, minor)
+	needMajor, needMinor := int32(4), int32(5)
+	if gl.Core33 {
+		needMajor, needMinor = 3, 3
+	}
+	if major < needMajor || major == needMajor && minor < needMinor {
+		return fmt.Errorf("OpenGL %d.%d Core is required, the driver offers %d.%d", needMajor, needMinor, major, minor)
 	}
 	var profile, flags int32
 	gl.GetIntegerv(gl.CONTEXT_PROFILE_MASK, &profile)
@@ -95,10 +105,15 @@ func initDevice(options InitOptions, resolve func(string) unsafe.Pointer) error 
 	gpuBytes, drawCalls = 0, 0
 	gpuCapacity = 0
 	bindless, drawParameters, s3tc, dxt1 := false, false, false, false
+	clipControl, debugOutput := !gl.Core33, !gl.Core33
 	var extensionCount int32
 	gl.GetIntegerv(gl.NUM_EXTENSIONS, &extensionCount)
 	for i := int32(0); i < extensionCount; i++ {
 		switch gl.GoStr(gl.GetStringi(gl.EXTENSIONS, uint32(i))) {
+		case "GL_ARB_clip_control":
+			clipControl = true
+		case "GL_KHR_debug":
+			debugOutput = true
 		case "GL_ARB_bindless_texture":
 			bindless = true
 		case "GL_ARB_shader_draw_parameters":
@@ -116,8 +131,16 @@ func initDevice(options InitOptions, resolve func(string) unsafe.Pointer) error 
 		}
 	}
 	var vertexBlocks, fragmentBlocks int32
-	gl.GetIntegerv(gl.MAX_VERTEX_SHADER_STORAGE_BLOCKS, &vertexBlocks)
-	gl.GetIntegerv(gl.MAX_FRAGMENT_SHADER_STORAGE_BLOCKS, &fragmentBlocks)
+	if gl.Core33 {
+		bindless, drawParameters = false, false
+	} else {
+		gl.GetIntegerv(gl.MAX_VERTEX_SHADER_STORAGE_BLOCKS, &vertexBlocks)
+		gl.GetIntegerv(gl.MAX_FRAGMENT_SHADER_STORAGE_BLOCKS, &fragmentBlocks)
+	}
+	nativeClipDepth = clipControl && gl.HasClipControl()
+	if gl.Core33 {
+		log.Printf("OpenGL 3.3 compatibility: native zero-to-one clip depth=%t", nativeClipDepth)
+	}
 	if bindless && len(missingBindless) > 0 {
 		log.Printf("OpenGL bindless unavailable: missing commands %s", strings.Join(missingBindless, ", "))
 	}
@@ -126,7 +149,7 @@ func initDevice(options InitOptions, resolve func(string) unsafe.Pointer) error 
 	log.Printf("OpenGL paths: bindless_indirect=%t bindless_advertised=%t bindless_disabled=%t draw_parameters=%t draw_parameters_advertised=%t draw_parameters_disabled=%t terrain_multidraw=%t scene_storage=%t skin_instancing=%t vertex_ssbo_limit=%d fragment_ssbo_limit=%d compressed_dds(DXT1,DXT3,DXT5)=%v",
 		skinIndirectSupported, bindless, options.DisableBindless, drawParametersSupported, drawParameters, options.DisableDrawParameters, drawParametersSupported, sceneStorageSupported, skinCrowdSupported, vertexBlocks, fragmentBlocks, compressedDDS[1:])
 	fallbackDiffuse = nil
-	if options.Debug {
+	if options.Debug && debugOutput && gl.HasDebugOutput() {
 		gl.Enable(gl.DEBUG_OUTPUT)
 		gl.Enable(gl.DEBUG_OUTPUT_SYNCHRONOUS)
 		gl.DebugMessageCallback(func(source, gltype, id, severity uint32, length int32, message string, _ unsafe.Pointer) {
@@ -161,6 +184,10 @@ func compile(name, stage string, kind uint32, src string) (uint32, error) {
 
 // Program compiles and links a named vertex and fragment program.
 func Program(name, vs, fs string) (uint32, error) {
+	var samplers []shaderSampler
+	if gl.Core33 {
+		vs, fs, samplers = core33Shaders(name, vs, fs)
+	}
 	v, err := compile(name, "vertex", gl.VERTEX_SHADER, vs)
 	if err != nil {
 		return 0, err
@@ -171,7 +198,11 @@ func Program(name, vs, fs string) (uint32, error) {
 		return 0, err
 	}
 	defer gl.DeleteShader(f)
-	return link(name, v, f)
+	program, err := link(name, v, f)
+	if err == nil {
+		bindShaderSamplers(program, samplers)
+	}
+	return program, err
 }
 
 func computeProgram(name, src string) (uint32, error) {

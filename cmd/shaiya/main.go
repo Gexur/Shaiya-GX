@@ -22,7 +22,7 @@ import (
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
-	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
 func init() { platform.LockMainThread() }
@@ -48,6 +48,7 @@ func clientMain() (code int) {
 	volume := flag.Float64("volume", 0.6, "master audio volume (0..1; screenshots are silent)")
 	verbose := flag.Bool("verbose", false, "include detailed client diagnostics")
 	vkCheck := flag.Bool("vk-check", false, "check Vulkan 1.3 device and sprite drawing without game data and exit")
+	rendererOption := flag.String("renderer", "", "graphics API for this launch: auto, vulkan, or opengl")
 	vkValidation := flag.Bool("vk-validation", false, "enable the Vulkan validation layer")
 	shot := flag.String("screenshot", "", "render offscreen to this PNG and exit")
 	shotScreen := flag.String("screenshot-screen", "login", "offscreen scene: login | servers | chars | create | faction | world-*")
@@ -118,21 +119,32 @@ func clientMain() (code int) {
 		LoginAddr: *login, WorldPort: *worldPort, Version: proto.ClientVersion,
 		Volume: *volume, ParityCapture: *shotParity, WorldMips: img.MipReference(*worldMips),
 	}
-	if *shot != "" && *autoplay == "" {
-		if err := runVulkanScreenshot(*dataDir, cfg, *width, *height, *shot, *shotScreen, *vkValidation); err != nil {
-			diagnostics.fail(err, false, nil)
+	preference, err := app.StartupRenderer()
+	if err != nil {
+		log.Printf("Renderer setting: %v", err)
+	}
+	if *rendererOption != "" {
+		var ok bool
+		preference, ok = platform.ParseRenderer(*rendererOption)
+		if !ok {
+			diagnostics.fail(fmt.Errorf("invalid -renderer %q: use auto, vulkan, or opengl", *rendererOption), interactive, nil)
 			return 1
 		}
-		return 0
 	}
-	if err := run(*dataDir, cfg, *width, *height, *vkValidation, *shot, *shotScreen, *autoplay, *autoSelect, *autoCast); err != nil {
+	err = tryClientRenderer(preference, func(api platform.RendererPreference) error {
+		if *shot != "" && *autoplay == "" && api == platform.RendererVulkan {
+			return runVulkanScreenshot(*dataDir, cfg, *width, *height, *shot, *shotScreen, *vkValidation)
+		}
+		return run(*dataDir, cfg, *width, *height, api, *vkValidation, *shot, *shotScreen, *autoplay, *autoSelect, *autoCast)
+	})
+	if err != nil {
 		diagnostics.fail(err, interactive, nil)
 		return 1
 	}
 	return 0
 }
 
-func run(dataDir string, cfg app.Config, w, h int, validation bool, shot, shotScreen, autoUser string, autoSelect, autoCast int) error {
+func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreference, validation bool, shot, shotScreen, autoUser string, autoSelect, autoCast int) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	arc, err := archive.OpenDirectory(dataDir)
@@ -151,71 +163,49 @@ func run(dataDir string, cfg app.Config, w, h int, validation bool, shot, shotSc
 			restoreSize = false
 		}
 	})
-	win, err := platform.OpenVulkanWindow(platform.Config{
-		Title: "Shaiya GX", IconDir: filepath.Join(dataDir, "icon"), Width: w, Height: h, Hidden: autoUser != "",
-		RememberSize: true, RestoreSize: restoreSize,
-	})
+	windowConfig := platform.Config{
+		Title: "Shaiya GX", IconDir: filepath.Join(dataDir, "icon"), Width: w, Height: h,
+		Hidden: autoUser != "" || shot != "", RememberSize: true, RestoreSize: restoreSize,
+	}
+	var win *platform.Window
+	var graphics clientGraphics
+	if api == platform.RendererOpenGL {
+		win, graphics, err = openGLClient(windowConfig, &cfg)
+	} else {
+		win, graphics, err = openVulkanClient(windowConfig, &cfg, validation)
+	}
 	if err != nil {
-		return err
+		return graphicsStartupError{err}
 	}
 	defer win.Close()
-	var presentation *vulkan.Window
-	var device *vulkan.Device
-	if autoUser != "" {
-		device, err = vulkan.Open(validation)
-		if err != nil {
-			return err
-		}
-		defer device.Close()
-	} else {
-		presentation, err = vulkan.OpenWindow(win.Window, validation)
-		if err != nil {
-			return err
-		}
-		defer presentation.Close()
-		device = presentation.Device()
-		cfg.SetVSync = presentation.SetVSync
-	}
-	device.EnableTextureBatches()
+	defer graphics.close()
 	fw, fh := win.GetFramebufferSize()
 	if fw <= 0 || fh <= 0 {
 		fw, fh = w, h
 	}
-	firstFrame, err := device.NewFrame(uint32(fw), uint32(fh), false)
-	if err != nil {
-		return err
-	}
-	defer firstFrame.Close()
-	var frames [vulkan.FramesInFlight]*vulkan.Frame
-	frames[0] = firstFrame
-	defer func() {
-		for _, extra := range frames[1:] {
-			if extra != nil {
-				extra.Close()
-			}
-		}
-	}()
-	cfg.VulkanFrame = firstFrame
-	if autoUser != "" {
+	if windowConfig.Hidden {
 		cfg.Volume = 0
 	}
-	cfg.RememberLayout = autoUser == ""
+	cfg.RememberLayout = !windowConfig.Hidden
 	cfg.DisplayModes, cfg.ApplyDisplayMode = win.DisplayModes, win.ApplyDisplayMode
 	cfg.CurrentDisplayMode = win.CurrentDisplayMode
 	cfg.OverrideDisplay = !restoreSize
 	a, err := app.New(cfg, arc)
 	if err != nil {
-		return fmt.Errorf("initialize client resources: %w", err)
+		return graphicsStartupError{fmt.Errorf("initialize client resources: %w", err)}
 	}
 	defer a.Close()
-	if presentation != nil {
-		defer func() { _ = presentation.Drain() }()
-	}
+	defer graphics.drain()
 	cursors := a.LoadCursors(win)
 	defer cursors.Close()
 	queue := win.InstallInput()
 	queue.SetSwapMouse(a.MouseButtonsSwapped())
-	log.Printf("Client ready Vulkan 1.3 GPU=%q framebuffer=%dx%d", device.Name(), fw, fh)
+	gpu := ""
+	if cfg.VulkanFrame != nil {
+		gpu = cfg.VulkanFrame.Device().Name()
+	} else {
+		gpu, _ = render.GPUName()
+	}
 	var auto *app.Autoplay
 	inWorld := false
 	if autoUser != "" {
@@ -224,7 +214,7 @@ func run(dataDir string, cfg app.Config, w, h int, validation bool, shot, shotSc
 	screenshots := gameScreenshots{}
 	defer screenshots.close()
 	lastWidth, lastHeight := fw, fh
-	slot := 0
+	started := false
 	frame := func(dt float64, finalCapture bool) error {
 		screenshots.poll(a)
 		fw, fh := win.GetFramebufferSize()
@@ -246,44 +236,46 @@ func run(dataDir string, cfg app.Config, w, h int, validation bool, shot, shotSc
 			fw, fh = lastWidth, lastHeight
 		}
 		cursors.Set(a.CursorIndex(fw, fh))
-		if presentation != nil {
-			if err := presentation.WaitForSlot(slot); err != nil {
-				return err
-			}
-		}
-		if frames[slot] == nil {
-			next, err := device.NewFrame(uint32(fw), uint32(fh), false)
-			if err != nil {
-				return err
-			}
-			frames[slot] = next
-		}
-		vkFrame := frames[slot]
-		a.SetVulkanFrame(vkFrame, slot)
-		if err := vkFrame.Resize(fw, fh); err != nil {
-			return err
-		}
-		a.Draw(fw, fh)
-		if presentation == nil {
-			if finalCapture && shot != "" {
-				pixels, err := vkFrame.Capture(vulkanClear)
-				if err != nil {
-					return err
-				}
-				return saveVulkanPNG(shot, pixels)
-			}
-			return vkFrame.Render(vulkanClear)
-		}
-		if in.HasKey(platform.KeyScreenshot) && a.InWorld() && screenshots.writing == nil {
-			pixels, err := presentation.PresentCapture(fw, fh, vkFrame, vulkanClear)
-			if err == nil && pixels != nil {
-				screenshots.write(pixels, time.Now())
+		saveOffline := finalCapture && shot != ""
+		saveInGame := !windowConfig.Hidden && in.HasKey(platform.KeyScreenshot) && a.InWorld() && screenshots.writing == nil
+		pixels, err := graphics.draw(a, fw, fh, saveOffline || saveInGame)
+		if err != nil {
+			if !started {
+				return graphicsStartupError{err}
 			}
 			return err
 		}
-		_, err := presentation.PresentAsync(fw, fh, slot, vkFrame, vulkanClear)
-		slot = (slot + 1) % len(frames)
-		return err
+		if !started {
+			started = true
+			log.Printf("Client ready %s GPU=%q framebuffer=%dx%d", api.Label(), gpu, fw, fh)
+		}
+		if saveOffline {
+			return saveCapturePNG(shot, pixels)
+		}
+		if saveInGame && pixels != nil {
+			screenshots.write(pixels, time.Now())
+		}
+		return nil
+	}
+	if shot != "" && auto == nil {
+		if err := a.Preview(shotScreen); err != nil {
+			return err
+		}
+		for i := 0; !a.SceneReady(); i++ {
+			if i >= 240 {
+				return fmt.Errorf("preview scene did not finish streaming")
+			}
+			if err := frame(0, false); err != nil {
+				return err
+			}
+		}
+		for i := range 3 {
+			if err := frame(.25, i == 2); err != nil {
+				return err
+			}
+		}
+		fmt.Println("saved", shot)
+		return nil
 	}
 	if auto != nil {
 		last := platform.Time()
