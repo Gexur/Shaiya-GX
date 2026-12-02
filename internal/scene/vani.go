@@ -287,7 +287,7 @@ func (w *World) DrawTranslucentVANI(s *render.Scene3D) {
 	if w.stream != nil && s.ClipPlane == [4]float32{} {
 		if s.UsesVulkan() {
 			defer w.warmFieldMeshes(s)
-		} else if s.UsesCoreMapBatch() {
+		} else if s.UsesOpenGL33() {
 			defer w.warmCoreFieldMeshes(s)
 		}
 	}

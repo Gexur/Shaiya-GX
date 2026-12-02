@@ -592,7 +592,7 @@ func (x *Effect) submitDraw(s *render.Scene3D) {
 			if s.UsesVulkan() {
 				cached = x.geometryCache.VulkanGeometry(s, g.id, g.vertices, g.indices, len(g.vertices)*len(g.source.Frames), g.keyVertexData)
 			} else {
-				cached = x.geometryCache.Geometry(g.id, g.vertices, g.indices, len(g.vertices)*len(g.source.Frames), g.keyVertexData)
+				cached = x.geometryCache.GLGeometry(s, g.id, g.vertices, g.indices, len(g.vertices)*len(g.source.Frames), g.keyVertexData)
 			}
 			if cached != nil {
 				poses := x.batchPoses[draw.poses : draw.poses+len(worlds)]

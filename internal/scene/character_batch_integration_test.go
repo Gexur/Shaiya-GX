@@ -55,6 +55,9 @@ func testCharacterBatchIndependentPalettes(t *testing.T, compatibility bool) {
 	actors := make([]*Character, MinCrowdActors)
 	for i := range actors {
 		look := Appearance{Race: 0, Job: 0, Helmet: -1, WeaponType: 1, CloakType: 24}
+		if i%2 == 0 {
+			look.ShieldType = 19
+		}
 		actor, err := BuildCharacter(assets, look, "002_run")
 		if err != nil || !actor.HasCloak() || len(actor.attachments) == 0 {
 			t.Fatalf("incomplete actor fixture: %v", err)
@@ -157,6 +160,16 @@ func testCharacterBatchIndependentPalettes(t *testing.T, compatibility bool) {
 		t.Fatalf("cape emblem changed in the crowd pass, stats %+v", batch.Stats)
 	}
 	actors[2].SetCloakEmblem([6]uint8{})
+	if compatibility {
+		actors[len(actors)/2].Concealed = true
+		serial, _ := capture(false)
+		batched, _ := capture(true)
+		checkPackedCharacterPixels(t, serial, batched)
+		if batch.Stats.Fallback == 0 || batch.Stats.Cloth != 1 {
+			t.Fatalf("serial actor split the opaque cape batch: %+v", batch.Stats)
+		}
+		actors[len(actors)/2].Concealed = false
+	}
 	for i, actor := range actors {
 		actor.enchantTime = 1.0 + float64(i)*.01
 		actor.attachments[0].enchant = actor.newWeaponEnchant(1, 10)

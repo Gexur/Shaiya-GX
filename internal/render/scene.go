@@ -10,7 +10,8 @@ import (
 
 // Scene3D holds the shared 3D program and per-frame camera state.
 type Scene3D struct {
-	LimitCrowdUploads bool
+	LimitCrowdUploads     bool
+	coreEffectUploadBytes int
 
 	HideMapEffects                                            bool
 	TemporalJitter                                            [2]float32
@@ -27,7 +28,7 @@ type Scene3D struct {
 	cameraView                                                M4
 	cameraEye                                                 V3
 	cameraValid                                               bool
-	effectColorAtlas                                          vertexTexels
+	effectPoseAtlas, effectColorAtlas                         vertexTexels
 	instanceBuffer                                            uint32
 	instanceBytes                                             uint64
 	instanceCount                                             int
@@ -99,11 +100,19 @@ func NewScene3D() (*Scene3D, error) {
 		gl.ProgramUniform1i(p, u("clothPositionAtlas"), 11)
 		gl.ProgramUniform1i(p, u("clothPlacementAtlas"), 12)
 		gl.ProgramUniform1i(p, u("instanceColorAtlas"), 13)
+		gl.ProgramUniform1i(p, u("effectKeyAtlas"), 14)
+		gl.ProgramUniform1i(p, u("effectPoseAtlas"), 15)
 	}
 	return &Scene3D{prog: p, uClothBase: u("clothBase"), uInstanced: u("instanced"), uInstanceColorOffset: u("instanceColorOffset"), uEffectPoseOffset: u("effectPoseOffset"), uTerrainLight: u("hasTerrainLight"), uTerrainLayerBit: u("terrainLayerBit"), uWorld: u("world"), uViewProj: u("worldViewProj"), uView: u("worldView"), uLight: u("lightDir"),
 		uAmb: u("ambient"), uLit: u("lit"), uMode: u("mode"), uRef: u("alphaRef"), uFogColor: u("fogColor"), uFogRange: u("fogRange"), uTile: u("tileSize"), uTint: u("tint"), uUVOff: u("uvOffset"), uClipPlane: u("clipPlane"), uWaterReflection: u("hasWaterReflection"), uWaterViewport: u("waterViewport"), uWaterNormals: u("hasWaterNormals"), uWaterTime: u("waterTime"), uWaterBelow: u("waterBelow"),
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255}, nil
 }
+
+// UsesOpenGL33 reports whether this scene uses the compatibility renderer.
+func (s *Scene3D) UsesOpenGL33() bool { return !s.UsesVulkan() && gl.Core33 }
+
+// ResetCrowdUploads starts a new world frame's allowance for effect uploads.
+func (s *Scene3D) ResetCrowdUploads() { s.coreEffectUploadBytes = 0 }
 
 // Begin establishes D3D depth range and two-sided drawing. World meshes
 // scope back-face culling only for proven coincident front/back surfaces.

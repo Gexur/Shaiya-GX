@@ -314,3 +314,86 @@ func testOrderedEffectPartialFallbackGL(t *testing.T, options InitOptions) {
 		t.Fatalf("GL error %#x", code)
 	}
 }
+
+func TestCore33EffectKeyInstancesPreserveAnimatedPixels(t *testing.T) {
+	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
+		t.Skip("requires GL")
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	window, err := platform.Open(platform.Config{Title: "GL 3.3 animated effects", Width: 64, Height: 64, Hidden: true, OpenGL33: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer window.Close()
+	if err := InitWithOptions(InitOptions{Core33: true, Debug: true}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewScene3D()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Delete()
+	s.View, s.Proj = Identity(), Identity()
+	vertices := []Vertex{{Pos: V3{-.5, -.5, .5}}, {Pos: V3{.5, -.5, .5}, UV: [2]float32{1, 0}}, {Pos: V3{0, .5, .5}, UV: [2]float32{.5, 1}}}
+	indices := []uint32{0, 1, 2}
+	var cache EffectGeometryCache
+	defer cache.Delete()
+	var geometries [2]*EffectGeometry
+	for i := range geometries {
+		geometries[i] = cache.Geometry(uint64(i+1), vertices, indices, 2*len(vertices), func() []EffectKeyVertex {
+			keys := make([]EffectKeyVertex, 0, 2*len(vertices))
+			for frame := range 2 {
+				for _, v := range vertices {
+					keys = append(keys, EffectKeyVertex{Position: [4]float32{v.Pos[0] + float32(frame)*.25, v.Pos[1] + float32(i)*.25, v.Pos[2], 1},
+						UV: [4]float32{v.UV[0] + float32(frame)*.25, v.UV[1]}})
+				}
+			}
+			return keys
+		})
+		if geometries[i] == nil {
+			t.Fatal("keyframes were rejected")
+		}
+	}
+	texture := Upload(img.Texture{RGBA: &img.RGBA{W: 2, H: 1, Pix: []byte{255, 30, 200, 255, 20, 210, 80, 255}}})
+	defer texture.Delete()
+	worlds := []M4{Identity(), Identity(), Identity()}
+	worlds[1][12], worlds[2][12] = .2, -.25
+	colors := [][4]float32{{1, .5, .8, .6}, {.75, 1, .3, .45}, {.8, .25, 1, .6}}
+	poses := []EffectPose{{0, 3, 0}, {0, 3, 1}, {0, 3, .5}}
+	draw := func(batched bool) ([]byte, int) {
+		gl.Viewport(0, 0, 64, 64)
+		gl.DepthMask(true)
+		gl.ClearColor(.1, .1, .1, 1)
+		gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+		ResetDrawCalls()
+		s.BeginEffects()
+		for i, g := range geometries {
+			for j, pose := range poses {
+				if batched {
+					s.DrawEffectGeometry(g, texture, worlds[j:j+1], colors[j:j+1], poses[j:j+1], 4, 5)
+					continue
+				}
+				sampled := append([]Vertex(nil), vertices...)
+				for k := range sampled {
+					sampled[k].Pos[0] += pose[2] * .25
+					sampled[k].Pos[1] += float32(i) * .25
+					sampled[k].UV[0] += pose[2] * .25
+				}
+				s.DrawEffectMeshBatch(sampled, indices, texture, worlds[j:j+1], colors[j:j+1], 4, 5)
+			}
+		}
+		s.EndEffects()
+		pixels := make([]byte, 64*64*4)
+		gl.ReadPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(&pixels[0]))
+		return pixels, DrawCalls()
+	}
+	want, before := draw(false)
+	got, after := draw(true)
+	if !bytes.Equal(want, got) || before != 6 || after != 2 {
+		t.Fatalf("animated effect pixels match=%v; draw calls %d -> %d", bytes.Equal(want, got), before, after)
+	}
+	if code := gl.GetError(); code != gl.NO_ERROR {
+		t.Fatalf("GL error %#x", code)
+	}
+}

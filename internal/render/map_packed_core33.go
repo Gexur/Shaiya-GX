@@ -416,9 +416,6 @@ func (p *packedMap) location(key packedMapKey, locations map[uint32]packedMapLoc
 	return loc, true
 }
 
-// UsesCoreMapBatch reports whether this view can prepopulate its GL 3.3 cache.
-func (s *Scene3D) UsesCoreMapBatch() bool { return !s.UsesVulkan() && gl.Core33 }
-
 func (p *packedMap) beginUpload() {
 	p.newBytes = 0
 	p.packUntil = time.Now().Add(time.Millisecond)

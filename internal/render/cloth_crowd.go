@@ -298,6 +298,8 @@ func (b *ClothCrowd) uploadCorePositions() {
 	b.dirty = b.dirty[:0]
 }
 
+func (b *ClothCrowd) Pending() bool { return len(b.materials) != 0 }
+
 func (b *ClothCrowd) Draw(s *Scene3D) {
 	count := len(b.materials)
 	if count == 0 {

@@ -1,6 +1,10 @@
 package render
 
-import "github.com/Spelunkern/Shaiya-GX/internal/render/gl"
+import (
+	"unsafe"
+
+	"github.com/Spelunkern/Shaiya-GX/internal/render/gl"
+)
 
 type queuedEffect struct {
 	mesh       *Mesh
@@ -22,7 +26,7 @@ type effectQueue struct {
 // transparent pass. Individual draw ranges retain their original material.
 func (s *Scene3D) queueEffect(m *Mesh, texture *Texture, worlds []M4, colors [][4]float32, poses []EffectPose, geometry *EffectGeometry, src, dst uint32, repeat bool) bool {
 	const maxInstances = 16384
-	if !sceneStorageSupported || !s.effectPass.active || m == nil || m == s.effectStream || len(worlds) > maxInstances {
+	if !s.supportsInstanceColors(maxInstances) || !s.effectPass.active || m == nil || m == s.effectStream || len(worlds) > maxInstances {
 		return false
 	}
 	q := &s.effectQueue
@@ -55,7 +59,9 @@ func (s *Scene3D) flushEffectQueue() {
 	if len(q.draws) == 0 {
 		return
 	}
-	if !s.drawCompactEffects(q) {
+	if gl.Core33 {
+		s.drawCoreEffectQueue(q)
+	} else if !s.drawCompactEffects(q) {
 		s.drawOriginalEffectQueue(q)
 	}
 	clear(q.draws)
@@ -91,5 +97,35 @@ func (s *Scene3D) drawOriginalEffectQueue(q *effectQueue) {
 	if boundKeys != 0 {
 		gl.Uniform1i(s.uEffectPoseOffset, 0)
 	}
+	gl.Uniform1i(s.uInstanceColorOffset, 0)
+}
+
+func (s *Scene3D) drawCoreEffectQueue(q *effectQueue) {
+	s.uploadInstances(q.worlds, q.colors)
+	gl.Uniform1i(s.uInstanced, 1)
+	gl.Uniform4f(s.uTint, 1, 1, 1, 1)
+	for _, draw := range q.draws {
+		if draw.geometry != nil {
+			gl.ActiveTexture(gl.TEXTURE0 + 15)
+			s.effectPoseAtlas.upload(false, len(q.poses), unsafe.Pointer(&q.poses[0]))
+			break
+		}
+	}
+	var boundKeys uint32
+	for _, draw := range q.draws {
+		gl.Uniform1i(s.uInstanceColorOffset, int32(draw.first+1))
+		if draw.geometry != nil {
+			if keys := draw.geometry.coreKeys.id; keys != boundKeys {
+				gl.BindTextureUnit(14, keys)
+				boundKeys = keys
+			}
+			gl.Uniform1i(s.uEffectPoseOffset, int32(draw.first+1))
+		} else {
+			gl.Uniform1i(s.uEffectPoseOffset, 0)
+		}
+		s.effectMaterial(draw.texture, draw.src, draw.dst, draw.repeat)
+		s.drawInstanceRange(draw.mesh, draw.first, draw.end-draw.first)
+	}
+	gl.Uniform1i(s.uEffectPoseOffset, 0)
 	gl.Uniform1i(s.uInstanceColorOffset, 0)
 }

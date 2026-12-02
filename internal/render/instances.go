@@ -21,6 +21,7 @@ func (s *Scene3D) Delete() {
 	}
 	if s.instanceBuffer != 0 {
 		s.effectColorAtlas.delete()
+		s.effectPoseAtlas.delete()
 		gl.DeleteBuffers(1, &s.instanceBuffer)
 		removeGPUBytes(s.instanceBytes)
 		s.instanceBuffer, s.instanceBytes = 0, 0
@@ -93,8 +94,10 @@ func (s *Scene3D) uploadInstanceData(worlds []M4, colors [][4]float32, poses []E
 		}
 	}
 	poseOffset := int32(len(s.instanceData) / 4)
-	for _, pose := range poses {
-		s.instanceData = append(s.instanceData, pose[:]...)
+	if !gl.Core33 {
+		for _, pose := range poses {
+			s.instanceData = append(s.instanceData, pose[:]...)
+		}
 	}
 	bytes := uint64(len(s.instanceData) * 4)
 	gl.NamedBufferData(s.instanceBuffer, int(bytes), unsafe.Pointer(&s.instanceData[0]), gl.STREAM_DRAW)
@@ -140,14 +143,25 @@ func (s *Scene3D) DrawEquipmentInstanced(m *Mesh, t *Texture, alphaRef float32) 
 }
 
 func (s *Scene3D) drawInstances(m *Mesh) {
-	s.bindInstances(m)
-	gl.DrawElementsInstanced(gl.TRIANGLES, m.Count, m.indexType, nil, int32(s.instanceCount))
+	s.drawInstanceRange(m, 0, s.instanceCount)
+}
+
+func (s *Scene3D) drawInstanceRange(m *Mesh, first, count int) {
+	s.bindInstanceRange(m, first)
+	gl.DrawElementsInstanced(gl.TRIANGLES, m.Count, m.indexType, nil, int32(count))
 	drawCalls++
 }
 
 func (s *Scene3D) bindInstances(m *Mesh) {
+	s.bindInstanceRange(m, 0)
+}
+
+func (s *Scene3D) bindInstanceRange(m *Mesh, first int) {
+	if m.instanceBuffer != s.instanceBuffer || m.instanceStart != first {
+		gl.VertexArrayVertexBuffer(m.vao, 1, s.instanceBuffer, first*3*64, 3*64)
+		m.instanceStart = first
+	}
 	if m.instanceBuffer != s.instanceBuffer {
-		gl.VertexArrayVertexBuffer(m.vao, 1, s.instanceBuffer, 0, 3*64)
 		for i := uint32(0); i < 12; i++ {
 			location := 4 + i
 			gl.EnableVertexArrayAttrib(m.vao, location)

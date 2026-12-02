@@ -22,12 +22,14 @@ type Mesh struct {
 	minimum, maximum V3
 	boundsValid      bool
 	instanceBuffer   uint32
+	instanceStart    int
 	bytes            uint64
 	vao, vbo, ebo    uint32
 	Count            int32
 	indexType        uint32
 	indexBytes       uintptr
 	vertexCapacity   int
+	streamIndexCount int
 	immutable        bool
 	vulkan           *vulkan.Mesh
 }
@@ -131,6 +133,7 @@ func NewStreamMesh() *Mesh {
 
 // Stream replaces the buffers of a mesh created by NewStreamMesh.
 func (m *Mesh) Stream(v []Vertex, idx []uint32) {
+	m.streamIndexCount = 0
 	m.indexType, m.indexBytes = gl.UNSIGNED_INT, 4
 	m.updateBounds(v)
 	m.Count = int32(len(idx))
@@ -142,6 +145,26 @@ func (m *Mesh) Stream(v []Vertex, idx []uint32) {
 	gl.NamedBufferData(m.ebo, len(idx)*4, unsafe.Pointer(&idx[0]), gl.STREAM_DRAW)
 	removeGPUBytes(m.bytes)
 	m.bytes = uint64(len(v)*vertexSize + len(idx)*4)
+	addGPUBytes(m.bytes)
+}
+
+// StreamSharedIndices reuses an index buffer whose existing prefix stays
+// identical as the number of vertices grows or shrinks.
+func (m *Mesh) StreamSharedIndices(vertices []Vertex, indices []uint32) {
+	m.indexType, m.indexBytes = gl.UNSIGNED_INT, 4
+	m.updateBounds(vertices)
+	m.Count = int32(len(indices))
+	if len(vertices) == 0 || len(indices) == 0 {
+		m.Count = 0
+		return
+	}
+	if len(indices) > m.streamIndexCount {
+		gl.NamedBufferData(m.ebo, len(indices)*4, unsafe.Pointer(&indices[0]), gl.STATIC_DRAW)
+		m.streamIndexCount = len(indices)
+	}
+	gl.NamedBufferData(m.vbo, len(vertices)*vertexSize, unsafe.Pointer(&vertices[0]), gl.STREAM_DRAW)
+	removeGPUBytes(m.bytes)
+	m.bytes = uint64(len(vertices)*vertexSize + m.streamIndexCount*4)
 	addGPUBytes(m.bytes)
 }
 
@@ -174,6 +197,7 @@ func (m *Mesh) Delete() {
 	gl.DeleteBuffers(1, &m.ebo)
 	removeGPUBytes(m.bytes)
 	m.bytes = 0
+	m.streamIndexCount = 0
 	m.vao, m.vbo, m.ebo, m.Count = 0, 0, 0, 0
 }
 

@@ -126,7 +126,7 @@ func (b *CharacterBatch) draw(k *render.Skinner, s *render.Scene3D, actors []*Ch
 		}
 	})
 	maxMatrices, maxInstances := s.CrowdLimits()
-	if s.UsesVulkan() {
+	if s.UsesVulkan() || s.UsesOpenGL33() {
 		// Queue opaque capes for the whole camera pass before skin palettes or
 		// serial attachments split the crowd into smaller submissions.
 		s.Begin()
@@ -343,7 +343,7 @@ func (b *CharacterBatch) flush(k *render.Skinner, s *render.Scene3D) {
 	b.Stats.SkinGroups += len(b.groups)
 	b.Stats.PaletteBytes += written
 	before = render.DrawCalls()
-	if len(b.cloaks) != 0 || len(b.rigidKeys) != 0 {
+	if len(b.cloaks) != 0 || len(b.rigidKeys) != 0 || b.cloth.Pending() {
 		s.Begin()
 	}
 	for _, c := range b.cloaks {

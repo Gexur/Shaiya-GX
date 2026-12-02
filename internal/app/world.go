@@ -838,6 +838,7 @@ func (a *App) drawWorldView(w, h int) {
 	drawStart := render.DrawCalls()
 	eye, target := v.renderCamera()
 	s := a.scene3d
+	s.ResetCrowdUploads()
 	defer func() { s.LimitCrowdUploads = false }()
 	s.StaticObjectLOD = true
 	s.ViewportW, s.ViewportH = w, h

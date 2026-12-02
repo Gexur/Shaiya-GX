@@ -92,9 +92,13 @@ admits up to four prepared characters per frame, with a soft time budget for
 uploads. This applies to players and bots entering visibility while the client
 is already in the world. An existing character keeps its old appearance while
 new equipment is being prepared. OpenGL 3.3 uses 2D textures for skinning
-palettes, cloak poses and per-instance effect colors. These batches use core
-instancing. The asset loader retires unused actor resources over successive
-frames.
+palettes, cloak poses, effect keyframes and per-instance effect data. Animated
+effects interpolate on the GPU, sharing uploads across ordered draws with a
+soft budget for new keyframes. Compatible opaque capes are collected before
+skin batches split, and weapons and shields share a placement upload. Remote
+actor shadows share one draw and reuse their quad index buffer when the
+visible count fits. The asset loader retires unused actor resources over
+successive frames.
 
 A confirmed local teleport plays the EP5.4 departure pose before applying
 the destination. The client resolves the destination height on its own floor

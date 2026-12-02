@@ -31,6 +31,9 @@ uniform sampler2D clothPositionAtlas;
 uniform isampler2D clothPlacementAtlas;
 uniform int clothBase;
 uniform sampler2D instanceColorAtlas;
+uniform sampler2D effectKeyAtlas;
+uniform sampler2D effectPoseAtlas;
+uniform int effectPoseOffset;
 uniform int instanceColorOffset;
 ivec2 clothTexel(int i) { return ivec2(i&1023, i>>10); }
 ivec4 clothPlacement(int i) { return texelFetch(clothPlacementAtlas,clothTexel(i),0); }
@@ -130,6 +133,19 @@ void main() {
 	}
 	#endif
 	#endif
+	#ifdef GX_GL33_CLOTH
+	if (effectPoseOffset != 0) {
+		vec4 pose = texelFetch(effectPoseAtlas, clothTexel(effectPoseOffset-1+gl_InstanceID), 0);
+		int a = 2 * (int(pose.x) + gl_VertexID);
+		int b = 2 * (int(pose.y) + gl_VertexID);
+		vec3 pa = texelFetch(effectKeyAtlas, clothTexel(a), 0).xyz;
+		vec3 pb = texelFetch(effectKeyAtlas, clothTexel(b), 0).xyz;
+		vec2 ua = texelFetch(effectKeyAtlas, clothTexel(a+1), 0).xy;
+		vec2 ub = texelFetch(effectKeyAtlas, clothTexel(b+1), 0).xy;
+		local = vec4(pa + (pb-pa)*pose.z, 1.0);
+		vUV = ua + (ub-ua)*pose.z;
+	}
+	#endif
 	#ifdef SCENE_STORAGE
 	if (effectPoseOffset != 0) {
 		vec4 pose = colors[effectPoseOffset + gl_InstanceID];
@@ -153,7 +169,7 @@ void main() {
 	vEffectColor = vec4(1.0);
 	#ifdef GX_GL33_CLOTH
 	if (instanceColorOffset != 0)
-		vEffectColor = texelFetch(instanceColorAtlas, clothTexel(gl_InstanceID), 0);
+		vEffectColor = texelFetch(instanceColorAtlas, clothTexel(instanceColorOffset-1+gl_InstanceID), 0);
 	if (clothBase != 0) {
 		int placement = (clothBase-1+gl_InstanceID)*13;
 		int first = clothPlacement(placement+12).x;

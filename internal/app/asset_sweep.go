@@ -32,7 +32,7 @@ func (a *App) updateActorSweep() {
 	if a.assets == nil {
 		return
 	}
-	if a.wv == nil || a.cfg.VulkanFrame == nil && (a.scene3d == nil || !a.scene3d.UsesCoreMapBatch()) {
+	if a.wv == nil || a.cfg.VulkanFrame == nil && (a.scene3d == nil || !a.scene3d.UsesOpenGL33()) {
 		if a.clock >= a.nextActorSweep {
 			a.sweepActorAssets(false)
 		}

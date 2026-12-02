@@ -50,9 +50,16 @@ func (p *CrowdPalettes) bind() int {
 			return 0
 		}
 		gl.ActiveTexture(gl.TEXTURE0 + 10)
-		p.atlas.upload(false, size/vertexTexelSize, unsafe.Pointer(&p.Matrices[0]))
+		written := size - p.uploaded
+		if p.uploaded > 0 && vertexTexelRows(size/vertexTexelSize) <= p.atlas.rows {
+			gl.BindTexture(gl.TEXTURE_2D, p.atlas.id)
+			p.atlas.uploadFloatRange(p.uploaded/vertexTexelSize, written/vertexTexelSize, unsafe.Pointer(&p.Matrices[p.uploaded/64]))
+		} else {
+			p.atlas.upload(false, size/vertexTexelSize, unsafe.Pointer(&p.Matrices[0]))
+			written = size
+		}
 		p.uploaded = size
-		return size
+		return written
 	}
 	if p.buffer == 0 {
 		gl.CreateBuffers(1, &p.buffer)
