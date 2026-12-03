@@ -165,6 +165,21 @@ test("Dios real boss skill interval, clone cleanup and reset",function()
     ai:event(ctx,"reset");ai:tick(ctx,30);assert(ctx:count("announce")==2)
 end)
 
+test("Dios split and cyclone cross the wrapping world clock",function()
+    local split=host.new();local phase=catalog.new(116,split)
+    split.now=0xffffffff-499
+    phase:tick(split,50)
+    split.now=499;phase:tick(split,50);assert(split:count("create_mobs")==0)
+    split.now=500;phase:tick(split,50);assert(split:count("create_mobs")==2)
+
+    local cyclone=host.new();local boss=catalog.new(117,cyclone)
+    cyclone.now=0xffffffff-499
+    boss:tick(cyclone,30)
+    cyclone.now=2499;boss:tick(cyclone,30);assert(cyclone:count("use_mob_skill")==0)
+    cyclone.now=2500;boss:tick(cyclone,30);assert(cyclone:count("use_mob_skill")==1)
+    cyclone.now=5500;boss:tick(cyclone,30);assert(cyclone:count("use_mob_skill")==2)
+end)
+
 test("Dios initial death and missing source cases",function()
     local ctx=host.new();local ai=catalog.new(118,ctx);ai:event(ctx,"death")
     assert(ctx:last("create_mobs")[2]==2470)

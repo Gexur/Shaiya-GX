@@ -220,6 +220,9 @@ The callback is not necessarily executed on the same update as a native attack:
 | 104 / missing `104.lua` | 1890 | Assigned in seed but no script in either original package copy. Loader reports the error and clears Lua execution flags; the initialized native stack is not replaced with AI0 |
 | Other100–255 | none in seed | Same filename construction; no matching script in this package. Do not invent behavior for absent files |
 
+GX measures the AI 116 split and AI 117 cyclone delays by elapsed time.
+Both delays continue across the 32-bit world clock rollover.
+
 Comments inside some Lua headers mention a different AI number; **the actual
 AI byte and filename determine dispatch**, not that comment. Zero coordinates in
 the native create/delete APIs select the caller's location rather than blindly
