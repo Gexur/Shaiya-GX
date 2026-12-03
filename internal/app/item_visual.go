@@ -5,6 +5,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/attackspeed"
 	"github.com/Spelunkern/Shaiya-GX/internal/element"
 	"github.com/Spelunkern/Shaiya-GX/internal/itemtype"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -174,18 +175,17 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 		return ""
 	}, bonuses, a.msg)
 
-	if a.showCatalogIDs {
-		lines = slices.Insert(lines, min(1, len(lines)), itemDetailLine{fmt.Sprintf("ID: %d %d", def.Type, def.TypeID), white})
-	}
-
 	if warning, restricted := a.itemClassWarning(def); restricted {
 		lines = slices.Insert(lines, min(1, len(lines)), warning)
 	}
 
 	if rt := itemtype.Real(def.Type); rt >= 1 && rt <= 15 && display.AttackTime != def.AttackTime {
-		label := a.tr(5192 + int(attackspeed.Tier(display.AttackTime, 0)))
+		label := a.msg.Get(5192 + int(attackspeed.Tier(display.AttackTime, 0)))
+		if label == "" {
+			label = a.tr(12256)
+		}
 		for i := range lines {
-			if label != "" && lines[i].text == label {
+			if lines[i].text == label {
 				lines[i].color = [4]float32{1, 1, 0, 1}
 			}
 		} // Native socket-enhanced row.
@@ -208,6 +208,9 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 			rows = append(rows, row)
 		}
 	}
+	if a.showCatalogIDs { // 0x4a3950 places this row last, after the prices.
+		rows = append(rows, itemDetailLine{fmt.Sprintf("ID: %d %d", def.Type, def.TypeID), white})
+	}
 	if own, ok := a.selfSlot(); ok {
 		for i := range rows {
 			if strings.HasPrefix(rows[i].text, a.msg.Get(5211)+" ") && own.Level < def.MinLevel {
@@ -228,9 +231,29 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 		tip.tooltipHeader, tip.tooltipHeaderColor = a.tr(6542), ui.RGBColor(0xff8000)
 		tip.tooltipHeaderItem = def
 	}
-	// 0x4a3950: armor enchantment is its own row under the name.
+	rt := itemtype.Real(def.Type)
+	effects, immunities := a.itemEffects(def, instance)
+	if itemtype.IsAntiDebuffLapis(def.Type, def.TypeID) && len(immunities) == 1 {
+		tip.tooltipDescription = "Blocks " + immunities[0].Name + " while linked to equipped gear."
+	}
+	tip.tooltipExtra = tooltipExtras{forgeInfo: itemForgeInfo(def), effects: effects, immunities: immunities, effectChance: def.Type == 30 || rt >= 1 && rt <= 15, effectsLabel: a.tr(12264), immuneLabel: a.tr(12265)}
+	// 0x4a3950: armor enchantment also has its own line under the name.
 	if bonus := itemArmorEnchantAbsorption(def, instance, bonuses.enchantRules); bonus > 0 {
 		tip.tooltipExtra.subtitle = fmt.Sprintf("%s %s +%d", a.tr(5082), a.tr(485), bonus)
+	}
+	if rt := itemtype.Real(def.Type); rt >= 1 && rt <= 25 && def.Server > 0 && def.RequiredStats[4] > 0 {
+		tip.tooltipExtra.maxOJ = min(def.RequiredStats[4], 99)
+		pool := uint8(9)
+		if rt <= 15 || rt == 22 || rt == 23 || rt == 25 {
+			pool = 6
+		}
+		tip.tooltipExtra.maxOJStats = min(def.Server, pool)
+		if id := def.RequiredStats[5]; id > 0 {
+			tip.tooltipExtra.material = a.itemsItem(uint8(id/1000), uint8(id%1000))
+			if tip.tooltipExtra.material != nil {
+				tip.tooltipDescription = strings.TrimSpace(nativeEnhancementDescription.ReplaceAllString(tip.tooltipDescription, ""))
+			}
+		}
 	}
 	sockets := 0
 	if rt := itemtype.Real(def.Type); rt >= 1 && rt <= 25 {
@@ -251,4 +274,50 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 		tip.tooltipSockets = append(tip.tooltipSockets, tooltipSocket{definition: gem, inactive: inactive[i]})
 	}
 	return tip
+}
+
+var nativeEnhancementDescription = regexp.MustCompile(`(?i)(?:\{c[0-9]+\})?\[Enhancement:[^\]]*\](?:\{/c\})?`)
+
+// itemEffects resolves only integrated attack/debuff lapis in the NPC namespace.
+func (a *App) itemEffects(def *sdata.Item, instance *proto.InventoryItem) (effects, immunities []tooltipItemEffect) {
+	if def == nil {
+		return nil, nil
+	}
+	seenEffects, seenImmunities := map[uint16]bool{}, map[uint16]bool{}
+	add := func(gem *sdata.Item, defensive bool) {
+		if gem == nil || gem.Special == 0 || gem.Special == 16 {
+			return
+		}
+		id := uint16(gem.Special)
+		sk, ok := a.skillDefinition(id, 100)
+		if !ok || (sk.Effect != 1 && sk.Effect != 3) {
+			return
+		}
+		if itemtype.IsAntiDebuffLapis(gem.Type, gem.TypeID) {
+			if !seenImmunities[id] {
+				counterpart := a.itemsItem(gem.Type, gem.TypeID-1)
+				if counterpart == nil || counterpart.Special != gem.Special {
+					counterpart = gem
+				}
+				immunities = append(immunities, tooltipItemEffect{Skill: sk, fallback: counterpart})
+				seenImmunities[id] = true
+			}
+		} else if (!defensive || gem.Special > 15) && !seenEffects[id] {
+			effects = append(effects, tooltipItemEffect{Skill: sk})
+			seenEffects[id] = true
+		}
+	}
+	rt := itemtype.Real(def.Type)
+	if def.Type == 30 {
+		add(def, false)
+	}
+	if instance != nil && rt >= 1 && rt <= 25 {
+		_, inactive := a.itemElementState(def, instance)
+		for i, id := range instance.Gems {
+			if id != 0 && !inactive[i] {
+				add(a.itemsItem(30, id), rt > 15)
+			}
+		}
+	}
+	return effects, immunities
 }

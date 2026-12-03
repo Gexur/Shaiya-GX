@@ -109,7 +109,7 @@ func TestChatTextStaysInsidePanelsGL(t *testing.T) {
 	gl.Clear(gl.COLOR_BUFFER_BIT)
 	a.sprites.Begin(1024, 768)
 	a.drawChat(1024, 768)
-	if len(a.tooltip) == 0 {
+	if len(a.tooltip) == 0 || len(a.tooltipExtra.effects) != 1 {
 		t.Fatalf("linked equipment hover lost its shared tooltip: %+v", a.tooltip)
 	}
 	a.drawSharedTooltip(1024, 768)
