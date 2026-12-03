@@ -596,6 +596,48 @@ func TestPresentAndResize(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if d.CanCompactMap() {
+		var atlas MapAtlas
+		defer atlas.Close()
+		if err := d.AppendMapAtlas(&atlas, []MapVertex{
+			{{-1, -1, 0, 0}, {}},
+			{{1, -1, 0, 0}, {}},
+			{{0, 1, 0, 0}, {}},
+			{{0, 1, 2, 0}, {}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		near, far := clipFromObject, clipFromObject
+		near[14], far[14] = .25, .75
+		placements := []Instance{
+			{Transform: near, Palette: [4]int32{0, 0, 0, 3}, Tint: [4]float32{1, 3, 0, 1}},
+			{Transform: far, Palette: [4]int32{0, 1, 0, 3}, Tint: [4]float32{0, 3, 3, 1}},
+		}
+		for _, sample := range []struct {
+			alphaRef float32
+			want     color.RGBA
+		}{{1, color.RGBA{R: 255, A: 255}}, {0, want}} {
+			placements[0].Tint[0] = sample.alphaRef
+			if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.DrawMapPlacements(&atlas, 6, 3, MeshStyle{
+				MapTextures: []*Texture{texture, bc1}, Instances: placements,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			frame, err := d.Capture()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := frame.RGBAAt(resizedWidth/2, resizedHeight/2); got != sample.want {
+				t.Fatalf("packed map pixel at alpha reference %v = %v, want %v", sample.alphaRef, got, sample.want)
+			}
+		}
+	} else {
+		t.Log("GPU map compaction disabled for this backend")
+	}
+
 	d.Close()
 	if err := d.Present(false); err == nil {
 		t.Fatal("present after closing the device succeeded")

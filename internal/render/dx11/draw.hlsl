@@ -53,7 +53,7 @@ cbuffer DrawConstants : register(b0) {
     float replaceAlpha;
     uint shadowMode;
     float2 nameDepthScale;
-    float shadowPadding;
+    uint mapMaxIndices;
     float4 waterViewport;
     float waterReflect;
     float waterTime;
@@ -168,6 +168,16 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
 }
 
 Buffer<float4> mapVertices : register(t18);
+RWBuffer<uint> mapIndices : register(u0);
+
+[numthreads(64, 1, 1)]
+void compact_map(uint3 dispatchID : SV_DispatchThreadID) {
+    uint placement = dispatchID.y, indexInMesh = dispatchID.x;
+    Instance instance = instances[placement];
+    if (indexInMesh >= uint(instance.tint.y)) return;
+    uint4 packed = uint4(mapVertices[uint(instance.palette.w) * 2 + indexInMesh / 4]);
+    mapIndices[uint(instance.tint.z) + indexInMesh] = (placement << 24) | packed[indexInMesh & 3];
+}
 
 Fragment vertex_map(uint encoded : SV_VertexID) {
     uint placement = encoded >> 24;
@@ -182,6 +192,7 @@ Fragment vertex_map(uint encoded : SV_VertexID) {
     output.color = 1;
     output.textureSlot = uint(instance.palette.y);
     output.labelDepth = float(instance.palette.z);
+    output.flatColor = instance.tint.x;
     float light = 1;
     if (instance.palette.z != 0) {
         float3 worldNormal = mul(instance.world, float4(norm.xyz, 0)).xyz;
@@ -258,6 +269,7 @@ float4 pixel_map(Fragment fragment) : SV_TARGET {
     case 7: color = sample_map_material(spriteColors[7], mode, uv, dx, dy); break;
     default: color = sample_map_material(spriteColors[0], mode, uv, dx, dy); break;
     }
+    if (mapBatch == 2 && color.a <= fragment.flatColor) discard;
     color.rgb *= fragment.scene.x;
     if (fragment.labelDepth != 0) color.rgb = apply_fog(color.rgb, fragment.scene.y);
     return color;

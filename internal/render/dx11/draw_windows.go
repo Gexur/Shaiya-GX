@@ -301,6 +301,7 @@ const MaxInstances = C.GX_DX11_MAX_INSTANCES
 type MeshStyle struct {
 	MapTextures                     []*Texture
 	MapAtlas                        *MapAtlas
+	MapMaxIndices                   uint32
 	CrowdSkin                       bool
 	WaterBackground                 *Texture
 	WaterNormals                    [2]*Texture
@@ -430,6 +431,9 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		}
 		slots = &views[0]
 		constants.map_batch = 1
+		if style.MapMaxIndices != 0 {
+			constants.map_batch, constants.map_max_indices = 2, C.UINT(style.MapMaxIndices)
+		}
 	}
 	var atlas *C.ID3D11ShaderResourceView
 	if style.MapAtlas != nil {

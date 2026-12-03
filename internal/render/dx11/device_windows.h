@@ -38,6 +38,9 @@ typedef struct {
     ID3D11PixelShader *pixel_shader;
     ID3D11PixelShader *model_shader;
     ID3D11VertexShader *map_vertex;
+    ID3D11ComputeShader *map_compact;
+    ID3D11Buffer *map_index_output;
+    ID3D11UnorderedAccessView *map_index_view;
     ID3D11PixelShader *map_pixel;
     ID3D11VertexShader *terrain_vertex;
     ID3D11PixelShader *terrain_base;
@@ -180,7 +183,7 @@ typedef struct {
     float replace_alpha;
     UINT shadow_mode;
     float name_depth_scale[2];
-    float shadow_padding;
+    UINT map_max_indices;
     float water_viewport[4];
     float water_reflect;
     float water_time;
@@ -196,6 +199,7 @@ HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format,
     const D3D11_SUBRESOURCE_DATA *source, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
 HRESULT gx_dx11_stream_indices(GXDX11 *dx, const UINT *indices, UINT count);
+BOOL gx_dx11_can_compact_map(void);
 HRESULT gx_dx11_map_atlas(GXDX11 *dx, const float *vertices, UINT first, UINT count, UINT capacity, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_stream_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
     const UINT *indices, UINT index_count);

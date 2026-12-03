@@ -9,22 +9,33 @@ import (
 type dx11MapAtlas struct {
 	dx11.MapAtlas
 	vertexCount int
-	offsets     map[*dx11.Mesh]int32
+	offsets     map[*dx11.Mesh]mapMeshOffsets
+}
+
+type mapMeshOffsets struct {
+	vertices, topology int32
 }
 
 // newDX11MapBatch keeps the transparent queue in submission order. Each
 // packed vertex references its original placement and material on the GPU.
-func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
-	var indices []uint32
+func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error {
 	var pending []dx11.MapVertex
+	var indices []uint32
+	compact := device.CanCompactMap()
 	var placements []dx11.Instance
 	var materials []*Texture
 	var textures [8]*dx11.Texture
-	return func(s *Scene3D, b *MapBatch) error {
+	return func(s *Scene3D, b *MapBatch, translucent bool) error {
+		if !compact && !translucent {
+			b.drawSerial(s, b.draws)
+			return s.dx11Error
+		}
 		const indexLimit = dx11.MaxMapIndices
+		var indexCount, maxIndices int
+		var cullBack bool
 		atlas, _ := b.dx11Geometry.(*dx11MapAtlas)
 		if atlas == nil {
-			atlas = &dx11MapAtlas{offsets: make(map[*dx11.Mesh]int32)}
+			atlas = &dx11MapAtlas{offsets: make(map[*dx11.Mesh]mapMeshOffsets)}
 			b.dx11Geometry = atlas
 		}
 		// Keep offsets stable for the life of the world. Only newly visible
@@ -41,12 +52,26 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 			if _, exists := atlas.offsets[source]; exists {
 				continue
 			}
-			geometry, _ := source.MapGeometry()
-			if len(geometry) == 0 || atlas.vertexCount+len(pending)+len(geometry) > dx11.MaxMapVertices {
+			geometry, topology := source.MapGeometry()
+			packedCount := 0
+			if compact {
+				packedCount = (len(topology) + 7) / 8
+			}
+			if len(geometry) == 0 || atlas.vertexCount+len(pending)+len(geometry)+packedCount > dx11.MaxMapVertices {
 				continue
 			}
-			atlas.offsets[source] = int32(atlas.vertexCount + len(pending))
+			offset := int32(atlas.vertexCount + len(pending))
+			atlas.offsets[source] = mapMeshOffsets{offset, offset + int32(len(geometry))}
 			pending = append(pending, geometry...)
+			// A map vertex occupies two float4s. Use the same storage
+			// for eight indices, whose values are exactly representable.
+			for i := 0; packedCount != 0 && i < len(topology); i += 8 {
+				var packed dx11.MapVertex
+				for j, index := range topology[i:min(i+8, len(topology))] {
+					packed[j/4][j%4] = float32(index)
+				}
+				pending = append(pending, packed)
+			}
 		}
 		if err := device.AppendMapAtlas(&atlas.MapAtlas, pending); err != nil {
 			return err
@@ -59,23 +84,30 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 			indices, placements = indices[:0], placements[:0]
 		}()
 		flush := func() error {
-			if len(indices) == 0 {
+			if indexCount == 0 {
 				return nil
 			}
 			state := s.dx11State(Identity(), Identity(), s.Ambient, true, true)
-			err := device.DrawMapIndices(&atlas.MapAtlas, indices, dx11.MeshStyle{
+			style := dx11.MeshStyle{
 				Scene: nativeDX11Scene(state), Instances: placements,
-				MapTextures: textures[:len(materials)], AlphaRef: -1, Blend: true,
+				MapTextures: textures[:len(materials)], AlphaRef: -1, Blend: translucent, CullBack: cullBack,
 				Tint: [4]float32{1, 1, 1, 1},
-			})
+			}
+			var err error
+			if compact {
+				err = device.DrawMapPlacements(&atlas.MapAtlas, indexCount, maxIndices, style)
+			} else {
+				err = device.DrawMapIndices(&atlas.MapAtlas, indices, style)
+			}
 			if err == nil {
 				drawCalls++
 			}
 			clear(materials)
 			indices, placements, materials = indices[:0], placements[:0], materials[:0]
+			indexCount, maxIndices = 0, 0
 			return err
 		}
-		for _, draw := range b.draws {
+		for i, draw := range b.draws {
 			source, ok := draw.mesh.alternate.(*dx11.Mesh)
 			var topology []uint32
 			base, packed := atlas.offsets[source]
@@ -87,12 +119,17 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 				if err := flush(); err != nil {
 					return err
 				}
-				b.drawSerialTranslucentOne(s, draw)
+				if translucent {
+					b.drawSerialTranslucentOne(s, draw)
+				} else {
+					b.drawSerial(s, b.draws[i:i+1])
+				}
 				if s.dx11Error != nil {
 					return s.dx11Error
 				}
 				continue
 			}
+			nextCull := !translucent && draw.mesh.CullBack
 			var sampler, lit int32
 			if draw.tex.repeat {
 				sampler |= 1
@@ -100,35 +137,42 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 			if draw.tex.dx11World && !draw.tex.vulkanBlendMips {
 				sampler |= 2
 			}
-			if !draw.unlit {
+			if !translucent || !draw.unlit {
 				lit = 1
 			}
 			for _, id := range b.visible[draw.first : draw.first+draw.count] {
 				slot := slices.Index(materials, draw.tex)
 				if len(placements) == dx11.MaxInstances ||
-					len(indices)+len(topology) > indexLimit ||
+					indexCount+len(topology) > indexLimit ||
+					indexCount != 0 && cullBack != nextCull ||
 					slot < 0 && len(materials) == len(textures) {
 					if err := flush(); err != nil {
 						return err
 					}
 					slot = -1
 				}
+				cullBack = nextCull
 				if slot < 0 {
 					slot = len(materials)
 					materials = append(materials, draw.tex)
 					textures[slot] = texture
 				}
-				// High bits select a placement. Low bits stay local to its mesh.
-				placement := uint32(len(placements)) << 24
-				for _, index := range topology {
-					indices = append(indices, placement|index)
+				if !compact {
+					placement := uint32(len(placements)) << 24
+					for _, index := range topology {
+						indices = append(indices, placement|index)
+					}
 				}
 				world := b.Transforms[id]
 				view := s.modelView(world)
+				// The map shaders use Palette and Tint for the resident
+				// mesh offsets, material, alpha threshold and index span.
 				placements = append(placements, dx11.Instance{
-					Transform: view.Mul(s.projection), World: world, Palette: [4]int32{base, int32(slot) | sampler<<3, lit},
-					ViewDepth: [4]float32{view[2], view[6], view[10], view[14]}, Tint: [4]float32{1, 1, 1, 1},
+					Transform: view.Mul(s.projection), World: world, Palette: [4]int32{base.vertices, int32(slot) | sampler<<3, lit, base.topology},
+					ViewDepth: [4]float32{view[2], view[6], view[10], view[14]}, Tint: [4]float32{draw.alpha, float32(len(topology)), float32(indexCount), 1},
 				})
+				indexCount += len(topology)
+				maxIndices = max(maxIndices, len(topology))
 			}
 		}
 		return flush()

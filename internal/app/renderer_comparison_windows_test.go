@@ -296,6 +296,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 		return value
 	}
 	values := make([]float64, n)
+	draws := make([]float64, n)
 	var submission, completionWait []float64
 	if finish != nil {
 		submission, completionWait = make([]float64, n), make([]float64, n)
@@ -315,6 +316,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 		} else {
 			values[i] = float64(ticks()-start) * msPerTick
 		}
+		draws[i] = float64(render.DrawCalls())
 	}
 	if drain != nil {
 		if err := drain(); err != nil {
@@ -325,7 +327,8 @@ func TestWindowsRendererComparison(t *testing.T) {
 	r := clientMeasureSummary(values)
 	t.Logf("api=%s adapter=%q target=%dx%d actors=%d map1_scene=%s distance=%d camera=%s glow=%d details=%d aa=%t present=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
 		api, adapter, width, height, actors, scene, distance, camera, glow, details, aa, present, r.Samples, r.P50, r.P95, r.P99, r.Mean)
-	t.Logf("world_draws=%+v", a.wv.draws)
+	drawStats := clientMeasureSummary(draws)
+	t.Logf("draw_calls_p50=%.0f draw_calls_p95=%.0f last_world_draws=%+v", drawStats.P50, drawStats.P95, a.wv.draws)
 	if videoMemory != nil {
 		used, capacity := videoMemory()
 		t.Logf("video_memory_usage_bytes=%d capacity_bytes=%d", used, capacity)

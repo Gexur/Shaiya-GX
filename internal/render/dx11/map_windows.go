@@ -71,3 +71,16 @@ func (d *Device) DrawMapIndices(a *MapAtlas, indices []uint32, style MeshStyle) 
 	mesh := Mesh{index: d.native.indices, count: C.UINT(len(indices)), borrowed: true}
 	return d.DrawMesh(&mesh, nil, [16]float32{}, style)
 }
+
+// CanCompactMap reports whether the device supports the GPU index path.
+func (d *Device) CanCompactMap() bool { return d.native.map_compact != nil }
+
+// DrawMapPlacements builds the ordered index list from resident mesh topology.
+func (d *Device) DrawMapPlacements(a *MapAtlas, count, maxIndices int, style MeshStyle) error {
+	if !d.CanCompactMap() || a == nil || a.view == nil || count <= 0 || count > MaxMapIndices || maxIndices <= 0 || maxIndices > count || len(style.MapTextures) == 0 {
+		return fmt.Errorf("DX11 map placements require resident topology and valid index counts")
+	}
+	style.MapAtlas, style.MapMaxIndices = a, uint32(maxIndices)
+	mesh := Mesh{count: C.UINT(count), borrowed: true}
+	return d.DrawMesh(&mesh, nil, [16]float32{}, style)
+}

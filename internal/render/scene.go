@@ -59,7 +59,7 @@ type Scene3D struct {
 	dx11TerrainOverlays func(*Mesh, []TerrainSplat, *Texture, *Texture, M4, dx11SceneState, []TerrainRange) (bool, error)
 	dx11Terrain         func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
 	dx11Ranges          []TerrainRange
-	dx11MapBatch        func(*Scene3D, *MapBatch) error
+	dx11MapBatch        func(*Scene3D, *MapBatch, bool) error
 	dx11Model           func(*Mesh, *Texture, M4, dx11ModelStyle) error
 	dx11Error           error
 	dx11Glow            func(int) error

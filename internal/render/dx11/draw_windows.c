@@ -71,6 +71,18 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
             ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->map_vertex);
         if (vertex) ID3D10Blob_Release(vertex);
     }
+    if (SUCCEEDED(hr) && gx_dx11_can_compact_map()) {
+        if (*errors) {
+            ID3D10Blob_Release(*errors);
+            *errors = NULL;
+        }
+        ID3DBlob *compute = NULL;
+        hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "compact_map",
+            "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compute, errors);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateComputeShader(dx->device,
+            ID3D10Blob_GetBufferPointer(compute), ID3D10Blob_GetBufferSize(compute), NULL, &dx->map_compact);
+        if (compute) ID3D10Blob_Release(compute);
+    }
     const struct {
         const char *entry;
         ID3D11PixelShader **output;
@@ -415,6 +427,51 @@ static HRESULT effect_blend(GXDX11 *dx, int source, int destination, ID3D11Blend
     return S_OK;
 }
 
+BOOL gx_dx11_can_compact_map(void) {
+    const IMAGE_DOS_HEADER *header = (const IMAGE_DOS_HEADER *)GetModuleHandleW(L"d3d11.dll");
+    if (!header || header->e_magic != IMAGE_DOS_SIGNATURE) return FALSE;
+    // Wine can report the app-local DLL path while actually loading its
+    // built-in D3D11. The loaded image's DOS stub identifies that build.
+    static const char builtin[] = "Wine builtin DLL";
+    if (header->e_lfanew >= (LONG)(sizeof(*header) + sizeof(builtin)) &&
+        memcmp(header + 1, builtin, sizeof(builtin)) == 0) return FALSE;
+    return TRUE;
+}
+
+static HRESULT compact_map_indices(GXDX11 *dx, ID3D11ShaderResourceView *atlas, UINT max_indices, UINT placements) {
+    if (!dx->map_index_view) {
+        const D3D11_BUFFER_DESC storage = {
+            .ByteWidth = 65536 * sizeof(UINT), .Usage = D3D11_USAGE_DEFAULT,
+            .BindFlags = D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_INDEX_BUFFER,
+        };
+        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &storage, NULL, &dx->map_index_output);
+        if (FAILED(hr)) return hr;
+        const D3D11_UNORDERED_ACCESS_VIEW_DESC view = {
+            .Format = DXGI_FORMAT_R32_UINT, .ViewDimension = D3D11_UAV_DIMENSION_BUFFER,
+            .Buffer = {.FirstElement = 0, .NumElements = 65536},
+        };
+        hr = ID3D11Device_CreateUnorderedAccessView(dx->device,
+            (ID3D11Resource *)dx->map_index_output, &view, &dx->map_index_view);
+        if (FAILED(hr)) {
+            ID3D11Buffer_Release(dx->map_index_output);
+            dx->map_index_output = NULL;
+            return hr;
+        }
+    }
+    ID3D11DeviceContext *ctx = dx->context;
+    ID3D11DeviceContext_CSSetShader(ctx, dx->map_compact, NULL, 0);
+    ID3D11DeviceContext_CSSetConstantBuffers(ctx, 2, 1, &dx->instances);
+    ID3D11DeviceContext_CSSetShaderResources(ctx, 18, 1, &atlas);
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(ctx, 0, 1, &dx->map_index_view, NULL);
+    ID3D11DeviceContext_Dispatch(ctx, (max_indices + 63) / 64, placements, 1);
+    ID3D11UnorderedAccessView *no_output = NULL;
+    ID3D11ShaderResourceView *no_input = NULL;
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(ctx, 0, 1, &no_output, NULL);
+    ID3D11DeviceContext_CSSetShaderResources(ctx, 18, 1, &no_input);
+    ID3D11DeviceContext_IASetIndexBuffer(ctx, dx->map_index_output, DXGI_FORMAT_R32_UINT, 0);
+    return S_OK;
+}
+
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light, const GXDX11Water *water,
     const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count, ID3D11ShaderResourceView *const *slots, UINT slot_count, ID3D11ShaderResourceView *atlas) {
@@ -449,6 +506,10 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
         ID3D11DeviceContext_VSSetShaderResources(dx->context, 9, 1, &dx->crowd_palette_view);
     }
     if (constants->map_batch) {
+        if (constants->map_batch == 2) {
+            hr = compact_map_indices(dx, atlas, constants->map_max_indices, instance_count);
+            if (FAILED(hr)) return hr;
+        }
         ID3D11SamplerState *samplers[] = {dx->sampler, dx->wrap_sampler, dx->point_mip[0], dx->point_mip[1]};
         ID3D11DeviceContext_PSSetSamplers(dx->context, 2, ARRAYSIZE(samplers), samplers);
         ID3D11DeviceContext_VSSetShaderResources(dx->context, 18, 1, &atlas);

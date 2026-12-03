@@ -298,7 +298,11 @@ func (b *MapBatch) Draw(s *Scene3D) {
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
 	p := s.mapPrograms()
 	if s.UsesDX11() {
-		b.drawSerial(s, b.draws)
+		if s.dx11MapBatch == nil || s.Shadow {
+			b.drawSerial(s, b.draws)
+		} else if s.dx11Error == nil {
+			s.dx11Error = s.dx11MapBatch(s, b, false)
+		}
 	} else if s.UsesVulkan() && !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, false)
 	} else if !b.drawPacked(s, false) {
@@ -334,7 +338,7 @@ func (b *MapBatch) DrawTranslucent(s *Scene3D) {
 				b.drawSerialTranslucentOne(s, draw)
 			}
 		} else if s.dx11Error == nil {
-			s.dx11Error = s.dx11MapBatch(s, b)
+			s.dx11Error = s.dx11MapBatch(s, b, true)
 		}
 	} else if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, true)
