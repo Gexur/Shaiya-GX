@@ -252,6 +252,26 @@ func (d *Device) UploadMapMesh(vertices []StaticVertex, indices []uint32) (*Mesh
 	return mesh, err
 }
 
+// UploadSkinMesh retains attributes for the packed crowd path.
+func (d *Device) UploadSkinMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
+	mesh, err := d.UploadMesh(vertices, indices)
+	if err == nil && d.CanCompactMap() && len(indices) <= MaxMapIndices {
+		mesh.mapVertices = make([]MapVertex, len(vertices)*2)
+		for i, v := range vertices {
+			mesh.mapVertices[i*2] = MapVertex{
+				{v.Position[0], v.Position[1], v.Position[2], v.UV[0]},
+				{v.Normal[0], v.Normal[1], v.Normal[2], v.UV[1]},
+			}
+			mesh.mapVertices[i*2+1] = MapVertex{
+				{v.Weights[0], v.Weights[1], v.Weights[2], float32(v.Bones[0])},
+				{float32(v.Bones[1]), float32(v.Bones[2]), 0, 0},
+			}
+		}
+		mesh.mapIndices = slices.Clone(indices)
+	}
+	return mesh, err
+}
+
 func (m *Mesh) MapGeometry() ([]MapVertex, []uint32) {
 	return m.mapVertices, m.mapIndices
 }
@@ -342,9 +362,10 @@ const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
 	MapTextures                     []*Texture
+	MapEffects, MapSkin, MapCloth   bool
 	MapAtlas                        *MapAtlas
 	MapMaxIndices                   uint32
-	CrowdSkin                       bool
+	CrowdSkin, ClothPose            bool
 	WaterBackground                 *Texture
 	WaterNormals                    [2]*Texture
 	WaterTime                       float32
@@ -453,6 +474,9 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		if style.CrowdSkin {
 			constants.crowd_skin = 1
 		}
+		if style.ClothPose {
+			constants.crowd_skin = 2
+		}
 		instances = (*C.GXDX11Instance)(unsafe.Pointer(&style.Instances[0]))
 	}
 	var cullBack, pointMip C.BOOL
@@ -477,6 +501,17 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		}
 		slots = &views[0]
 		constants.map_batch = 1
+		if style.MapEffects {
+			constants.packed_crowd_mode = 1
+		}
+		if style.MapSkin {
+			constants.packed_crowd_mode = 2
+			constants.crowd_skin = 1
+		}
+		if style.MapCloth {
+			constants.packed_crowd_mode = 3
+			constants.crowd_skin = 1
+		}
 		if style.MapMaxIndices != 0 {
 			constants.map_batch, constants.map_max_indices = 2, C.UINT(style.MapMaxIndices)
 			if len(style.Instances) > MaxInstances {
@@ -722,6 +757,15 @@ func (d *Device) SetCrowdPalette(matrices [][16]float32) error {
 	if len(matrices) == 0 || len(matrices) > 32768 {
 		return fmt.Errorf("DX11 crowd palette requires 1–32768 matrices")
 	}
-	return check("upload crowd palette", C.gx_dx11_crowd_palette(d.native,
-		(*C.float)(unsafe.Pointer(&matrices[0])), C.UINT(len(matrices))))
+	return check("upload crowd palette", C.gx_dx11_crowd_data(d.native,
+		(*C.float)(unsafe.Pointer(&matrices[0])), C.UINT(len(matrices)*4)))
+}
+
+// SetClothPositions uploads the per-instance pose positions for the next cape batch.
+func (d *Device) SetClothPositions(positions [][4]float32) error {
+	if len(positions) == 0 || len(positions) > 1<<20 {
+		return fmt.Errorf("DX11 cloak draw requires 1–1048576 positions")
+	}
+	return check("upload cloak positions", C.gx_dx11_crowd_data(d.native,
+		(*C.float)(unsafe.Pointer(&positions[0])), C.UINT(len(positions))))
 }

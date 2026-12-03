@@ -97,7 +97,7 @@ cbuffer InstanceData : register(b2) {
     Instance instances[256];
 };
 
-Buffer<float4> crowdBones : register(t9);
+Buffer<float4> crowdData : register(t9);
 Texture2D spriteColors[8] : register(t10);
 Texture2D mapColors[16] : register(t32);
 Texture2D diffuse : register(t0);
@@ -116,20 +116,15 @@ SamplerState mapLinearWrap : register(s3);
 SamplerState mapPointClamp : register(s4);
 SamplerState mapPointWrap : register(s5);
 
-float4 crowd_transform(uint column, float4 position) {
-    return crowdBones[column] * position.x + crowdBones[column + 1] * position.y +
-        crowdBones[column + 2] * position.z + crowdBones[column + 3] * position.w;
-}
-
-Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
+Fragment vertex_model(Vertex vertex, Instance instance, bool crowd, bool instanced) {
     Fragment output;
     float4 position = vertex.position;
     float3 normal = vertex.normal;
     uint activeBones = boneCount;
     uint paletteBase = 0;
     float fade = corpseFade;
-    if (crowdSkin != 0) {
-        int4 palette = instances[instanceID].palette;
+    if (crowd) {
+        int4 palette = instance.palette;
         paletteBase = (uint)palette.x;
         activeBones = (uint)palette.y;
         fade = asfloat(palette.z);
@@ -139,32 +134,36 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
         normal = 0;
         [unroll]
         for (uint i = 0; i < 3; ++i) {
+            float weight = vertex.weights[i];
+            if (weight == 0) continue;
             uint bone = vertex.bones[i];
             float4 influence = vertex.position;
             float3 n = vertex.normal;
             if (bone < activeBones) {
-                if (crowdSkin != 0) {
+                if (crowd) {
                     uint column = (paletteBase + bone) * 4;
-                    influence = crowd_transform(column, vertex.position);
-                    n = crowd_transform(column, float4(vertex.normal, 0)).xyz;
+                    float4 x = crowdData[column], y = crowdData[column + 1], z = crowdData[column + 2];
+                    influence = x * vertex.position.x + y * vertex.position.y +
+                        z * vertex.position.z + crowdData[column + 3] * vertex.position.w;
+                    n = (x * vertex.normal.x + y * vertex.normal.y + z * vertex.normal.z).xyz;
                 } else {
                     influence = mul(bones[bone], vertex.position);
                     n = mul(bones[bone], float4(vertex.normal, 0)).xyz;
                 }
             }
-            position += influence * vertex.weights[i];
-            normal += n * vertex.weights[i];
+            position += influence * weight;
+            normal += n * weight;
         }
     }
     float4x4 objectToClip = clipFromObject;
     float4x4 objectToWorld = world;
     float4 objectViewDepth = viewDepth;
     float4 instanceTint = float4(1, 1, 1, 1);
-    if (useInstances != 0) {
-        objectToClip = instances[instanceID].transform;
-        objectToWorld = instances[instanceID].world;
-        objectViewDepth = instances[instanceID].viewDepth;
-        instanceTint = instances[instanceID].tint;
+    if (instanced) {
+        objectToClip = instance.transform;
+        objectToWorld = instance.world;
+        objectViewDepth = instance.viewDepth;
+        instanceTint = instance.tint;
     }
     output.position = mul(objectToClip, position);
     output.uv = vertex.uv + uvOffset;
@@ -183,6 +182,16 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
     }
     output.scene = float4(diffuseFactor, dot(objectViewDepth, position), dot(clipPlane, mul(objectToWorld, position)), fade);
     return output;
+}
+
+Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
+    Instance instance = (Instance)0;
+    if (useInstances != 0) instance = instances[instanceID];
+    return vertex_model(vertex, instance, false, useInstances != 0);
+}
+
+Fragment vertex_crowd(Vertex vertex, uint instanceID : SV_InstanceID) {
+    return vertex_model(vertex, instances[instanceID], true, true);
 }
 
 Buffer<uint4> mapPlacements : register(t17);
@@ -222,24 +231,45 @@ void compact_map(uint3 dispatchID : SV_DispatchThreadID) {
         topology = instances[placement].palette.w;
     }
     if (indexInMesh >= uint(span.y)) return;
+    topology &= (1u << mapVertexBits) - 1;
     uint4 packed = uint4(mapVertices[topology * 2 + indexInMesh / 4]);
     mapIndices[uint(span.z) + indexInMesh] = (placement << mapVertexBits) | packed[indexInMesh & 3];
 }
 
-Fragment vertex_map(uint encoded : SV_VertexID) {
+Fragment vertex_packed(uint encoded, bool skinning, bool effects, bool cloth) {
     uint shift = mapBatch >= 2 ? mapVertexBits : 24;
     uint placement = encoded >> shift;
     Instance instance;
     if (mapBatch == 3) instance = read_map_placement(placement);
     else instance = instances[placement];
-    uint index = (uint(instance.palette.x) + (encoded & ((1u << shift) - 1))) * 2;
+    uint vertexIndex = encoded & ((1u << shift) - 1);
+    if (skinning || cloth) {
+        uint first = uint(instance.tint.w) * 2 + vertexIndex * (cloth ? 2 : 4);
+        float4 pos = mapVertices[first], norm = mapVertices[first + 1];
+        Vertex vertex = (Vertex)0;
+        vertex.position = cloth ? crowdData[instance.palette.x + vertexIndex] : float4(pos.xyz, 1);
+        vertex.normal = norm.xyz;
+        vertex.uv = float2(pos.w, norm.w);
+        vertex.color = 1;
+        if (skinning) {
+            float4 influence = mapVertices[first + 2], bones = mapVertices[first + 3];
+            vertex.weights = influence.xyz;
+            vertex.bones = uint3(influence.w, bones.x, bones.y);
+        }
+        Fragment skin = vertex_model(vertex, instance, skinning, true);
+        skin.color = 1;
+        skin.textureSlot = uint(instance.palette.w) >> mapVertexBits;
+        skin.flatColor = instance.tint.x;
+        return skin;
+    }
+    uint index = (uint(instance.palette.x) + vertexIndex) * 2;
     float4 pos = mapVertices[index];
     float4 norm = mapVertices[index + 1];
     float4 position = float4(pos.xyz, 1);
     Fragment output = (Fragment)0;
     output.position = mul(instance.transform, position);
     output.uv = float2(pos.w, norm.w);
-    output.color = 1;
+    output.color = effects ? instance.viewDepth : float4(1, 1, 1, 1);
     output.textureSlot = uint(instance.palette.y);
     output.labelDepth = float(instance.palette.z);
     output.flatColor = instance.tint.x;
@@ -252,6 +282,22 @@ Fragment vertex_map(uint encoded : SV_VertexID) {
     }
     output.scene = float4(light, dot(instance.viewDepth, position), dot(clipPlane, mul(instance.world, position)), 0);
     return output;
+}
+
+Fragment vertex_map(uint encoded : SV_VertexID) {
+    return vertex_packed(encoded, false, false, false);
+}
+
+Fragment vertex_map_effect(uint encoded : SV_VertexID) {
+    return vertex_packed(encoded, false, true, false);
+}
+
+Fragment vertex_map_skin(uint encoded : SV_VertexID) {
+    return vertex_packed(encoded, true, false, false);
+}
+
+Fragment vertex_map_cloth(uint encoded : SV_VertexID) {
+    return vertex_packed(encoded, false, false, true);
 }
 
 struct ScreenVertex {
@@ -303,13 +349,15 @@ float4 sample_map_material(Texture2D image, uint mode, float2 uv, float2 dx, flo
     }
 }
 
-float4 pixel_map(Fragment fragment, bool front : SV_IsFrontFace) : SV_TARGET {
+void clip_model(Fragment fragment);
+
+float4 pixel_packed(Fragment fragment, bool front, bool skinning, bool effects) {
     float2 uv = fragment.uv, dx = ddx(uv), dy = ddy(uv);
     clip(fragment.scene.z);
     uint flags = uint(fragment.labelDepth);
-    if (!front && (flags & 2) != 0) discard;
+    if (!front && ((flags & 2) != 0 || skinning && (fragment.textureSlot & 16) != 0)) discard;
     uint slot = fragment.textureSlot & 15;
-    uint mode = fragment.textureSlot >> 4;
+    uint mode = skinning ? 0 : fragment.textureSlot >> 4;
     float4 color;
     switch (slot) {
     case 1: color = sample_map_material(mapColors[1], mode, uv, dx, dy); break;
@@ -329,10 +377,33 @@ float4 pixel_map(Fragment fragment, bool front : SV_IsFrontFace) : SV_TARGET {
     case 15: color = sample_map_material(mapColors[15], mode, uv, dx, dy); break;
     default: color = sample_map_material(mapColors[0], mode, uv, dx, dy); break;
     }
+    if (skinning) {
+        clip_model(fragment);
+        if (color.a <= fragment.flatColor) discard;
+        float light = (fragment.textureSlot & 32) != 0 ? 1 : fragment.scene.x;
+        return float4(apply_fog(color.rgb * light, fragment.scene.y), 1);
+    }
+    if (effects) {
+        color *= fragment.color;
+        if (color.a <= -1.0) discard;
+        return color;
+    }
     if (mapBatch >= 2 && color.a <= fragment.flatColor) discard;
     color.rgb *= fragment.scene.x;
     if ((flags & 1) != 0) color.rgb = apply_fog(color.rgb, fragment.scene.y);
     return color;
+}
+
+float4 pixel_map(Fragment fragment, bool front : SV_IsFrontFace) : SV_TARGET {
+    return pixel_packed(fragment, front, false, false);
+}
+
+float4 pixel_map_effect(Fragment fragment, bool front : SV_IsFrontFace) : SV_TARGET {
+    return pixel_packed(fragment, front, false, true);
+}
+
+float4 pixel_map_skin(Fragment fragment, bool front : SV_IsFrontFace) : SV_TARGET {
+    return pixel_packed(fragment, front, true, false);
 }
 
 void clip_model(Fragment fragment) {
@@ -371,6 +442,12 @@ TerrainFragment vertex_terrain(Vertex vertex, uint instanceID : SV_InstanceID) {
 
 Fragment vertex_static(StaticVertex vertex, uint instanceID : SV_InstanceID) {
     return vertex_main(expand_static_vertex(vertex), instanceID);
+}
+
+Fragment vertex_cloth(StaticVertex source, uint instanceID : SV_InstanceID, uint vertexID : SV_VertexID) {
+    Vertex vertex = expand_static_vertex(source);
+    vertex.position = crowdData[instances[instanceID].palette.x + vertexID];
+    return vertex_model(vertex, instances[instanceID], false, true);
 }
 
 TerrainFragment vertex_static_terrain(StaticVertex vertex, uint instanceID : SV_InstanceID) {

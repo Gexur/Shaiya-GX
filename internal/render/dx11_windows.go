@@ -119,9 +119,11 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 
 // NewDX11Scene3D uses the common camera and model submission path.
 func NewDX11Scene3D(device *dx11.Device) *Scene3D {
+	queueEffects, flushEffects, closeEffects := newDX11Effects(device)
 	var terrainRanges []dx11.IndexRange
 	var streamed []dx11.Vertex
 	var instances [dx11.MaxInstances]dx11.Instance
+	cloth, closeCloth := newDX11ClothBatch(device, instances[:])
 	compactRanges := func(ranges []TerrainRange) []dx11.IndexRange {
 		terrainRanges = slices.Grow(terrainRanges[:0], len(ranges))
 		for _, span := range ranges {
@@ -135,7 +137,18 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	}
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
-		dx11MapBatch: newDX11MapBatch(device),
+		dx11MapBatch:       newDX11MapBatch(device),
+		dx11PackedGeometry: device.CanCompactMap(),
+		dx11EffectQueue:    queueEffects, dx11EffectFlush: flushEffects,
+		dx11SceneClose: func() {
+			if closeEffects != nil {
+				closeEffects()
+			}
+			if closeCloth != nil {
+				closeCloth()
+			}
+		},
+		dx11ClothBatch: cloth,
 		dx11CopyColor: func(region ScreenRegion, previous *Texture) (*Texture, error) {
 			w, h := device.Size()
 			x, y, width, height := region.Pixels(int32(w), int32(h))
@@ -286,7 +299,7 @@ func NewDX11SkinMesh(device *dx11.Device, vertices []SkinVertex, indices []uint3
 			Bones:    [3]uint32{uint32(bones[0]), uint32(bones[1]), uint32(bones[2])},
 		}
 	}
-	native, err := device.UploadMesh(payload, indices)
+	native, err := device.UploadSkinMesh(payload, indices)
 	if err != nil {
 		return nil, err
 	}
@@ -298,10 +311,21 @@ func NewDX11Skinner(device *dx11.Device) *Skinner {
 	var palette [MaxBones][16]float32
 	var boneCount uint32
 	var crowdInstances [dx11.MaxInstances]dx11.Instance
+	packed, closeAtlas := newDX11SkinBatches(device, crowdInstances[:])
 	return &Skinner{
 		uCrowdBase: -1,
+		dx11Close:  closeAtlas,
 		dx11Crowd: func(s *Scene3D, groups []SkinGroup, instances []SkinInstance, palettes *CrowdPalettes, ambient float32) (int, error) {
-			return drawDX11SkinCrowd(device, s, groups, instances, palettes, ambient, crowdInstances[:])
+			written := len(palettes.Matrices) * 64
+			if written > 0 {
+				if err := device.SetCrowdPalette(skinPaletteMatrices(palettes.Matrices)); err != nil {
+					return 0, err
+				}
+			}
+			if packed != nil && !s.Shadow {
+				return written, packed(s, groups, instances, ambient)
+			}
+			return written, drawDX11SkinGroups(device, s, groups, instances, ambient, crowdInstances[:])
 		},
 		dx11Palette: func(matrices []M4) error {
 			boneCount = uint32(len(matrices))
@@ -342,16 +366,11 @@ func nativeDX11Scene(s dx11SceneState) dx11.SceneStyle {
 	}
 }
 
-func drawDX11SkinCrowd(device *dx11.Device, s *Scene3D, groups []SkinGroup, instances []SkinInstance, palettes *CrowdPalettes, ambient float32, scratch []dx11.Instance) (int, error) {
-	if len(palettes.Matrices) > 0 {
-		if err := device.SetCrowdPalette(skinPaletteMatrices(palettes.Matrices)); err != nil {
-			return 0, err
-		}
-	}
+func drawDX11SkinGroups(device *dx11.Device, s *Scene3D, groups []SkinGroup, instances []SkinInstance, ambient float32, scratch []dx11.Instance) error {
 	for _, group := range groups {
 		mesh, ok := group.Mesh.alternate.(*dx11.Mesh)
 		if !ok {
-			return 0, fmt.Errorf("DX11 crowd draw requires a DX11 skin mesh")
+			return fmt.Errorf("DX11 crowd draw requires a DX11 skin mesh")
 		}
 		light := ambient
 		if group.Unlit {
@@ -374,11 +393,42 @@ func drawDX11SkinCrowd(device *dx11.Device, s *Scene3D, groups []SkinGroup, inst
 				}
 			}
 			if err := device.DrawMesh(mesh, dx11Texture(group.Texture), Identity(), style); err != nil {
-				return 0, err
+				return err
 			}
 			start = next
 			drawCalls++
 		}
 	}
-	return len(palettes.Matrices) * 64, nil
+	return nil
+}
+
+func drawDX11ClothGroups(device *dx11.Device, s *Scene3D, groups []clothGroup, scratch []dx11.Instance) error {
+	state := s.dx11State(Identity(), Identity(), s.Ambient, false, true)
+	style := dx11.MeshStyle{
+		ClothPose: true, Scene: nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, 1}, AlphaRef: .5,
+	}
+	for _, group := range groups {
+		mesh, ok := group.material.mesh.alternate.(*dx11.Mesh)
+		if !ok {
+			return fmt.Errorf("DX11 cloak draw requires a DX11 mesh")
+		}
+		texture := dx11Texture(group.material.texture)
+		for start := 0; start < len(group.placements); {
+			end := min(start+len(scratch), len(group.placements))
+			style.Instances = scratch[:end-start]
+			for i, placement := range group.placements[start:end] {
+				view := placement.View
+				style.Instances[i] = dx11.Instance{
+					Transform: placement.Projection, World: placement.World, Palette: placement.Offsets,
+					ViewDepth: [4]float32{view[2], view[6], view[10], view[14]}, Tint: [4]float32{1, 1, 1, 1},
+				}
+			}
+			if err := device.DrawMesh(mesh, texture, Identity(), style); err != nil {
+				return err
+			}
+			drawCalls++
+			start = end
+		}
+	}
+	return nil
 }

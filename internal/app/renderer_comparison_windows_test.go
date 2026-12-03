@@ -35,6 +35,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	width := clientMeasureInt(t, "GX_MEASURE_WIDTH", 1280, 320, 3840)
 	height := clientMeasureInt(t, "GX_MEASURE_HEIGHT", 720, 200, 2160)
 	actors := clientMeasureInt(t, "GX_MEASURE_ACTORS", 0, 0, 400)
+	equipped := clientMeasureInt(t, "GX_MEASURE_EQUIPPED", 0, 0, 1) != 0
 	glow := clientMeasureInt(t, "GX_MEASURE_GLOW", 0, 0, 2)
 	details := clientMeasureInt(t, "GX_MEASURE_DETAILS", 2, 0, 2)
 	aa := clientMeasureInt(t, "GX_MEASURE_AA", 0, 0, 1) != 0
@@ -219,9 +220,22 @@ func TestWindowsRendererComparison(t *testing.T) {
 		for i := range actors {
 			id := uint32(100 + i)
 			x, z := pos[0]+float32(i%20-10)*1.6, pos[2]+float32(i/20)*1.8
+			shape := &proto.UserShape{ID: id, Height: 2, Name: fmt.Sprintf("Actor%03d", i)}
+			if equipped {
+				id = proto.BotIDBase + uint32(i+1)
+				shape.ID = id
+				shape.Race, shape.Gender = uint8(i%4), uint8(i/4%2)
+				classes := [4][3]uint8{{0, 1, 5}, {2, 3, 4}, {2, 3, 4}, {0, 1, 2}}
+				shape.Class = classes[shape.Race][i/8%3]
+				weapon := [3]uint8{1, 11, 14}
+				shape.Equipment[5] = [3]uint8{weapon[i/5%len(weapon)], 1, 15}
+				if i%3 == 0 {
+					shape.Equipment[6] = [3]uint8{19, 1, 0}
+				}
+				shape.Equipment[7] = [3]uint8{24, uint8(1 + i%40), 0}
+			}
 			a.state.Entities[id] = &game.Entity{ID: id, Kind: game.KindUser,
-				X: x, Y: a.wv.world.Height(x, z), Z: z,
-				Shape: &proto.UserShape{ID: id, Race: 0, Class: 0, Height: 2, Name: fmt.Sprintf("Actor%03d", i)},
+				X: x, Y: a.wv.world.Height(x, z), Z: z, Shape: shape,
 			}
 		}
 	}
@@ -283,6 +297,18 @@ func TestWindowsRendererComparison(t *testing.T) {
 	if cached != actors || a.wv.draws.WorldGeometry == 0 {
 		t.Fatalf("render fixture incomplete: cached actors=%d/%d, draws=%+v", cached, actors, a.wv.draws)
 	}
+	if equipped {
+		capes := 0
+		for _, actor := range a.wv.actors {
+			if actor.character.HasCloak() {
+				capes++
+			}
+		}
+		if capes == 0 || a.wv.crowdBatch.Stats.Rigid == 0 {
+			t.Fatalf("equipped fixture requires visible gear and loaded capes: capes=%d crowd=%+v", capes, a.wv.crowdBatch.Stats)
+		}
+		t.Logf("equipped_bots=%d capes=%d", actors, capes)
+	}
 	kernel := windows.NewLazySystemDLL("kernel32.dll")
 	counter := kernel.NewProc("QueryPerformanceCounter")
 	frequency := kernel.NewProc("QueryPerformanceFrequency")
@@ -330,7 +356,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	t.Logf("api=%s adapter=%q target=%dx%d actors=%d map1_scene=%s distance=%d camera=%s glow=%d details=%d aa=%t present=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
 		api, adapter, width, height, actors, scene, distance, camera, glow, details, aa, present, r.Samples, r.P50, r.P95, r.P99, r.Mean)
 	drawStats := clientMeasureSummary(draws)
-	t.Logf("draw_calls_p50=%.0f draw_calls_p95=%.0f last_world_draws=%+v", drawStats.P50, drawStats.P95, a.wv.draws)
+	t.Logf("draw_calls_p50=%.0f draw_calls_p95=%.0f last_world_draws=%+v last_crowd=%+v", drawStats.P50, drawStats.P95, a.wv.draws, a.wv.crowdBatch.Stats)
 	if videoMemory != nil {
 		used, capacity := videoMemory()
 		t.Logf("video_memory_usage_bytes=%d capacity_bytes=%d", used, capacity)

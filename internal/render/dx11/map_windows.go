@@ -11,9 +11,10 @@ import (
 )
 
 const (
-	MaxMapTextures = 16
-	MaxMapIndices  = 65536
-	MaxMapVertices = 1 << 20
+	MaxMapTextures      = 16
+	MaxMapIndices       = 65536
+	MaxSkinBatchIndices = 4 * MaxMapIndices
+	MaxMapVertices      = 1 << 20
 )
 
 // MapVertex stores position and normal, each with one texture coordinate.
@@ -89,7 +90,11 @@ func (d *Device) CanCompactMap() bool { return d.native.map_compact != nil }
 
 // DrawMapPlacements builds the ordered index list from resident mesh topology.
 func (d *Device) DrawMapPlacements(a *MapAtlas, count, maxIndices int, style MeshStyle) error {
-	if !d.CanCompactMap() || a == nil || a.view == nil || count <= 0 || count > MaxMapIndices || maxIndices <= 0 || maxIndices > count || len(style.MapTextures) == 0 {
+	limit := MaxMapIndices
+	if style.MapSkin {
+		limit = MaxSkinBatchIndices
+	}
+	if !d.CanCompactMap() || a == nil || a.view == nil || count <= 0 || count > limit || maxIndices <= 0 || maxIndices > count || len(style.MapTextures) == 0 {
 		return fmt.Errorf("DX11 map placements require resident topology and valid index counts")
 	}
 	style.MapAtlas, style.MapMaxIndices = a, uint32(maxIndices)

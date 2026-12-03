@@ -25,7 +25,7 @@ type EquipmentCrowd struct {
 }
 
 func (b *EquipmentCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, worlds []M4, alphaRef float32) bool {
-	if s.UsesOpenGL33() {
+	if s.UsesOpenGL33() || s.UsesDX11() && s.dx11PackedGeometry && !s.Shadow {
 		if mesh == nil || mesh.Count == 0 || len(worlds) == 0 {
 			return false
 		}
@@ -65,7 +65,11 @@ func (b *EquipmentCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, worlds 
 
 func (b *EquipmentCrowd) Draw(s *Scene3D) {
 	if len(b.coreRanges) > 0 {
-		b.drawCore(s)
+		if s.UsesDX11() {
+			b.drawDX11(s)
+		} else {
+			b.drawCore(s)
+		}
 	}
 	if len(b.draws) == 0 {
 		return
@@ -78,6 +82,23 @@ func (b *EquipmentCrowd) Draw(s *Scene3D) {
 	drawCalls++
 	clear(b.draws)
 	b.draws, b.instances = b.draws[:0], b.instances[:0]
+}
+
+func (b *EquipmentCrowd) drawDX11(s *Scene3D) {
+	packed := &b.coreBatch
+	packed.packedEquipment = true
+	packed.Transforms = b.coreWorlds
+	for _, item := range b.coreRanges {
+		first := len(packed.visible)
+		for i := range item.count {
+			packed.visible = append(packed.visible, uint32(item.first+i))
+		}
+		packed.Add(item.mesh, item.texture, nil, item.alphaRef, first, item.count)
+	}
+	packed.Draw(s)
+	packed.Transforms = nil
+	clear(b.coreRanges)
+	b.coreWorlds, b.coreRanges = b.coreWorlds[:0], b.coreRanges[:0]
 }
 
 // Keep instancing for repeated gear. A run of distinct items worn by

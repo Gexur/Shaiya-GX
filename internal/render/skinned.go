@@ -120,6 +120,7 @@ func (m *SkinMesh) Delete() {
 
 // Skinner draws skinned meshes with the shared fragment stage.
 type Skinner struct {
+	dx11Close   func()
 	dx11Crowd   func(*Scene3D, []SkinGroup, []SkinInstance, *CrowdPalettes, float32) (int, error)
 	dx11Palette func([]M4) error
 	dx11Draw    func(*SkinMesh, *Texture, M4, dx11SceneState, float32, float32, bool) error
@@ -286,7 +287,14 @@ func (k *Skinner) SetPalette(bones []M4) {
 }
 
 func (k *Skinner) Delete() {
-	if k == nil || k.palette == 0 {
+	if k == nil {
+		return
+	}
+	if k.dx11Close != nil {
+		k.dx11Close()
+		k.dx11Close = nil
+	}
+	if k.palette == 0 {
 		return
 	}
 	gl.DeleteBuffers(1, &k.palette)

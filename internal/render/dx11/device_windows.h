@@ -34,20 +34,21 @@ typedef struct {
     ID3D11Texture2D *sample_result;
     ID3D11UnorderedAccessView *sample_output;
     ID3D11Texture2D *hover_pixels[3];
-    ID3D11VertexShader *vertex_shader;
+    ID3D11VertexShader *vertex_shader, *crowd_vertex;
     ID3D11PixelShader *pixel_shader;
     ID3D11PixelShader *model_shader;
-    ID3D11VertexShader *map_vertex;
+    ID3D11VertexShader *map_vertex, *map_effect_vertex, *map_skin_vertex, *map_cloth_vertex;
     ID3D11ComputeShader *map_compact;
     ID3D11Buffer *map_placements, *map_index_output;
     ID3D11ShaderResourceView *map_placement_view;
     ID3D11UnorderedAccessView *map_index_view;
-    ID3D11PixelShader *map_pixel;
+    UINT map_index_capacity;
+    ID3D11PixelShader *map_pixel, *map_effect_pixel, *map_skin_pixel;
     ID3D11VertexShader *terrain_vertex;
     ID3D11PixelShader *terrain_base;
     ID3D11PixelShader *terrain_overlay;
     ID3D11InputLayout *layout, *static_layout;
-    ID3D11VertexShader *static_vertex, *static_terrain_vertex;
+    ID3D11VertexShader *static_vertex, *static_terrain_vertex, *cloth_vertex;
     ID3D11InputLayout *sprite_layout;
     ID3D11VertexShader *sprite_vertex;
     ID3D11Buffer *sprite_vertices;
@@ -198,6 +199,7 @@ typedef struct {
     float screen_size[2];
     UINT map_batch;
     UINT terrain_layers;
+    UINT packed_crowd_mode, padding[3];
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -223,7 +225,7 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
     const GXDX11Range *ranges, UINT range_count, const GXDX11Instance *layers,
     ID3D11ShaderResourceView *const *tiles, ID3D11ShaderResourceView *const *masks, UINT layer_count);
-HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count);
+HRESULT gx_dx11_crowd_data(GXDX11 *dx, const float *data, UINT count);
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
 #define GX_DX11_MAX_INSTANCES 256
 #define GX_DX11_MAX_MAP_PLACEMENTS 2048

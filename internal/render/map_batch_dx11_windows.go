@@ -62,16 +62,10 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 			}
 			offset := int32(atlas.vertexCount + len(pending))
 			atlas.offsets[source] = mapMeshOffsets{offset, offset + int32(len(geometry))}
-			pending = append(pending, geometry...)
-			// A map vertex occupies two float4s. Use the same storage
-			// for eight indices, whose values are exactly representable.
-			for i := 0; packedCount != 0 && i < len(topology); i += 8 {
-				var packed dx11.MapVertex
-				for j, index := range topology[i:min(i+8, len(topology))] {
-					packed[j/4][j%4] = float32(index)
-				}
-				pending = append(pending, packed)
+			if !compact {
+				topology = nil
 			}
+			pending = appendMapGeometry(pending, geometry, topology)
 		}
 		if err := device.AppendMapAtlas(&atlas.MapAtlas, pending); err != nil {
 			return err
@@ -121,6 +115,13 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 				}
 				if translucent {
 					b.drawSerialTranslucentOne(s, draw)
+				} else if b.packedEquipment {
+					b.fallback = b.fallback[:0]
+					for _, id := range b.visible[draw.first : draw.first+draw.count] {
+						b.fallback = append(b.fallback, b.Transforms[id])
+					}
+					s.SetInstances(b.fallback)
+					s.DrawEquipmentInstanced(draw.mesh, draw.tex, draw.alpha)
 				} else {
 					b.drawSerial(s, b.draws[i:i+1])
 				}
@@ -141,7 +142,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 			}
 			// Carry per-placement culling in the shader to preserve draw order
 			// when one batch mixes one-sided and two-sided meshes.
-			if !translucent && draw.mesh.CullBack {
+			if !translucent && (draw.mesh.CullBack || b.packedEquipment) {
 				flags |= 2
 			}
 			for _, id := range b.visible[draw.first : draw.first+draw.count] {
@@ -179,4 +180,39 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 		}
 		return flush()
 	}
+}
+
+// Pack eight exactly representable topology indices in one atlas element.
+func appendMapGeometry(pending, geometry []dx11.MapVertex, topology []uint32) []dx11.MapVertex {
+	pending = append(pending, geometry...)
+	for i := 0; i < len(topology); i += 8 {
+		var packed dx11.MapVertex
+		for j, index := range topology[i:min(i+8, len(topology))] {
+			packed[j/4][j%4] = float32(index)
+		}
+		pending = append(pending, packed)
+	}
+	return pending
+}
+
+func (a *dx11MapAtlas) include(device *dx11.Device, mesh *dx11.Mesh, pending []dx11.MapVertex) (mapMeshOffsets, int, []dx11.MapVertex, error) {
+	vertices, topology := mesh.MapGeometry()
+	if len(topology) == 0 {
+		return mapMeshOffsets{}, 0, pending, nil
+	}
+	if base, ok := a.offsets[mesh]; ok {
+		return base, len(topology), pending, nil
+	}
+	count := len(vertices) + (len(topology)+7)/8
+	if a.vertexCount+count > dx11.MaxMapVertices {
+		return mapMeshOffsets{}, 0, pending, nil
+	}
+	base := mapMeshOffsets{int32(a.vertexCount), int32(a.vertexCount + len(vertices))}
+	pending = appendMapGeometry(pending[:0], vertices, topology)
+	if err := device.AppendMapAtlas(&a.MapAtlas, pending); err != nil {
+		return mapMeshOffsets{}, 0, pending, err
+	}
+	a.offsets[mesh] = base
+	a.vertexCount += count
+	return base, len(topology), pending, nil
 }

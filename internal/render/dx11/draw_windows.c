@@ -39,6 +39,18 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         if (vertex) ID3D10Blob_Release(vertex);
     }
     if (SUCCEEDED(hr)) {
+        if (*errors) {
+            ID3D10Blob_Release(*errors);
+            *errors = NULL;
+        }
+        vertex = NULL;
+        hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_crowd",
+            "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateVertexShader(dx->device,
+            ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->crowd_vertex);
+        if (vertex) ID3D10Blob_Release(vertex);
+    }
+    if (SUCCEEDED(hr)) {
         const D3D11_INPUT_ELEMENT_DESC sprite_elements[] = {
             {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11ScreenVertex, position), D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11ScreenVertex, uv), D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -59,16 +71,25 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
             ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), &dx->sprite_layout);
         if (vertex) ID3D10Blob_Release(vertex);
     }
-    if (SUCCEEDED(hr)) {
+    const struct {
+        const char *entry;
+        ID3D11VertexShader **output;
+    } packed_variants[] = {
+        {"vertex_map", &dx->map_vertex},
+        {"vertex_map_effect", &dx->map_effect_vertex},
+        {"vertex_map_skin", &dx->map_skin_vertex},
+        {"vertex_map_cloth", &dx->map_cloth_vertex},
+    };
+    for (UINT i = 0; i < ARRAYSIZE(packed_variants) && SUCCEEDED(hr); ++i) {
         if (*errors) {
             ID3D10Blob_Release(*errors);
             *errors = NULL;
         }
         vertex = NULL;
-        hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_map",
+        hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, packed_variants[i].entry,
             "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
         if (SUCCEEDED(hr)) hr = ID3D11Device_CreateVertexShader(dx->device,
-            ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->map_vertex);
+            ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, packed_variants[i].output);
         if (vertex) ID3D10Blob_Release(vertex);
     }
     const D3D11_INPUT_ELEMENT_DESC static_elements[] = {
@@ -83,6 +104,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     } static_variants[] = {
         {"vertex_static", &dx->static_vertex},
         {"vertex_static_terrain", &dx->static_terrain_vertex},
+        {"vertex_cloth", &dx->cloth_vertex},
     };
     for (UINT i = 0; i < ARRAYSIZE(static_variants) && SUCCEEDED(hr); ++i) {
         if (*errors) {
@@ -117,6 +139,8 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         {"pixel_main", &dx->pixel_shader},
         {"pixel_model", &dx->model_shader},
         {"pixel_map", &dx->map_pixel},
+        {"pixel_map_effect", &dx->map_effect_pixel},
+        {"pixel_map_skin", &dx->map_skin_pixel},
         {"pixel_terrain_base", &dx->terrain_base},
         {"pixel_terrain_overlay", &dx->terrain_overlay},
     };
@@ -252,8 +276,15 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, BOOL static_geometry, 
     BOOL terrain = pixel == dx->terrain_base || pixel == dx->terrain_overlay;
     ID3D11VertexShader *vertex_shader = terrain ? dx->terrain_vertex : dx->vertex_shader;
     if (static_geometry) vertex_shader = terrain ? dx->static_terrain_vertex : dx->static_vertex;
+    if (constants->crowd_skin == 1) vertex_shader = dx->crowd_vertex;
+    if (constants->crowd_skin == 2) vertex_shader = dx->cloth_vertex;
     if (sprite) vertex_shader = dx->sprite_vertex;
-    if (constants->map_batch) vertex_shader = dx->map_vertex;
+    if (constants->map_batch) {
+        vertex_shader = dx->map_vertex;
+        if (constants->packed_crowd_mode == 1) vertex_shader = dx->map_effect_vertex;
+        if (constants->packed_crowd_mode == 2) vertex_shader = dx->map_skin_vertex;
+        if (constants->packed_crowd_mode == 3) vertex_shader = dx->map_cloth_vertex;
+    }
     ID3D11DeviceContext_VSSetShader(ctx, vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, pixel, NULL, 0);
     ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks, NULL, NULL, NULL, NULL, NULL};
@@ -395,13 +426,13 @@ HRESULT gx_dx11_mesh(GXDX11 *dx, const void *vertices, UINT vertex_count, UINT s
     return hr;
 }
 
-HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count) {
-    if (!dx->context || !count || count > 32768) return E_INVALIDARG;
+HRESULT gx_dx11_crowd_data(GXDX11 *dx, const float *data, UINT count) {
+    if (!dx->context || !count || count > 1048576) return E_INVALIDARG;
     if (count > dx->crowd_palette_capacity) {
-        UINT capacity = dx->crowd_palette_capacity ? dx->crowd_palette_capacity : 256;
+        UINT capacity = dx->crowd_palette_capacity ? dx->crowd_palette_capacity : 1024;
         while (capacity < count) capacity *= 2;
         const D3D11_BUFFER_DESC desc = {
-            .ByteWidth = capacity * 16 * sizeof(float), .Usage = D3D11_USAGE_DYNAMIC,
+            .ByteWidth = capacity * 4 * sizeof(float), .Usage = D3D11_USAGE_DYNAMIC,
             .BindFlags = D3D11_BIND_SHADER_RESOURCE, .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
         };
         ID3D11Buffer *buffer = NULL;
@@ -409,7 +440,7 @@ HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count) {
         if (FAILED(hr)) return hr;
         const D3D11_SHADER_RESOURCE_VIEW_DESC view_desc = {
             .Format = DXGI_FORMAT_R32G32B32A32_FLOAT, .ViewDimension = D3D11_SRV_DIMENSION_BUFFER,
-            .Buffer = {.FirstElement = 0, .NumElements = capacity * 4},
+            .Buffer = {.FirstElement = 0, .NumElements = capacity},
         };
         ID3D11ShaderResourceView *view = NULL;
         hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)buffer, &view_desc, &view);
@@ -426,7 +457,7 @@ HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count) {
     D3D11_MAPPED_SUBRESOURCE mapped;
     HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)dx->crowd_palette, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     if (FAILED(hr)) return hr;
-    memcpy(mapped.pData, matrices, (size_t)count * 16 * sizeof(float));
+    memcpy(mapped.pData, data, (size_t)count * 4 * sizeof(float));
     ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->crowd_palette, 0);
     return S_OK;
 }
@@ -482,25 +513,33 @@ BOOL gx_dx11_can_compact_map(void) {
     return TRUE;
 }
 
-static HRESULT compact_map_indices(GXDX11 *dx, ID3D11ShaderResourceView *atlas, UINT max_indices, UINT placements, BOOL extended) {
-    if (!dx->map_index_view) {
+static HRESULT compact_map_indices(GXDX11 *dx, ID3D11ShaderResourceView *atlas, UINT count,
+    UINT max_indices, UINT placements, BOOL extended) {
+    if (count > dx->map_index_capacity) {
+        UINT capacity = dx->map_index_capacity ? dx->map_index_capacity : 65536;
+        while (capacity < count) capacity *= 2;
         const D3D11_BUFFER_DESC storage = {
-            .ByteWidth = 65536 * sizeof(UINT), .Usage = D3D11_USAGE_DEFAULT,
+            .ByteWidth = capacity * sizeof(UINT), .Usage = D3D11_USAGE_DEFAULT,
             .BindFlags = D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_INDEX_BUFFER,
         };
-        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &storage, NULL, &dx->map_index_output);
+        ID3D11Buffer *buffer = NULL;
+        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &storage, NULL, &buffer);
         if (FAILED(hr)) return hr;
-        const D3D11_UNORDERED_ACCESS_VIEW_DESC view = {
+        const D3D11_UNORDERED_ACCESS_VIEW_DESC desc = {
             .Format = DXGI_FORMAT_R32_UINT, .ViewDimension = D3D11_UAV_DIMENSION_BUFFER,
-            .Buffer = {.FirstElement = 0, .NumElements = 65536},
+            .Buffer = {.FirstElement = 0, .NumElements = capacity},
         };
-        hr = ID3D11Device_CreateUnorderedAccessView(dx->device,
-            (ID3D11Resource *)dx->map_index_output, &view, &dx->map_index_view);
+        ID3D11UnorderedAccessView *view = NULL;
+        hr = ID3D11Device_CreateUnorderedAccessView(dx->device, (ID3D11Resource *)buffer, &desc, &view);
         if (FAILED(hr)) {
-            ID3D11Buffer_Release(dx->map_index_output);
-            dx->map_index_output = NULL;
+            ID3D11Buffer_Release(buffer);
             return hr;
         }
+        if (dx->map_index_view) ID3D11UnorderedAccessView_Release(dx->map_index_view);
+        if (dx->map_index_output) ID3D11Buffer_Release(dx->map_index_output);
+        dx->map_index_output = buffer;
+        dx->map_index_view = view;
+        dx->map_index_capacity = capacity;
     }
     ID3D11DeviceContext *ctx = dx->context;
     ID3D11DeviceContext_CSSetShader(ctx, dx->map_compact, NULL, 0);
@@ -530,6 +569,8 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     }
     ID3D11PixelShader *pixel = constants->map_batch ? dx->map_pixel :
         (constants->shadow_mode || constants->water_reflect > 0.0f ? dx->pixel_shader : dx->model_shader);
+    if (constants->packed_crowd_mode == 1) pixel = dx->map_effect_pixel;
+    if (constants->packed_crowd_mode >= 2) pixel = dx->map_skin_pixel;
     bind_draw(dx, vertex, static_geometry, texture, NULL, light, NULL, !no_depth, blend, repeat, constants, custom_blend, cull_back, point_mip, pixel);
     if (slot_count) ID3D11DeviceContext_PSSetShaderResources(dx->context, 32, slot_count, slots);
     if (water && water->reflection) {
@@ -558,7 +599,7 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     }
     if (constants->map_batch) {
         if (compact) {
-            hr = compact_map_indices(dx, atlas, constants->map_max_indices, instance_count, extended);
+            hr = compact_map_indices(dx, atlas, count, constants->map_max_indices, instance_count, extended);
             if (FAILED(hr)) return hr;
             if (extended) ID3D11DeviceContext_VSSetShaderResources(dx->context, 17, 1, &dx->map_placement_view);
         }

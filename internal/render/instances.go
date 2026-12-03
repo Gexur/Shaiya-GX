@@ -11,6 +11,12 @@ func (s *Scene3D) Delete() {
 	if s == nil {
 		return
 	}
+	if s.UsesDX11() {
+		if s.dx11SceneClose != nil {
+			s.dx11SceneClose()
+		}
+		return
+	}
 	if s.UsesVulkan() {
 		s.ReleasePackedEffects()
 		s.ReleaseWaterBackground()

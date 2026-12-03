@@ -76,6 +76,22 @@ func (b *ClothCrowd) Begin(actors int) {
 }
 
 func (b *ClothCrowd) Queue(s *Scene3D, mesh *Mesh, texture *Texture, id, version uint64, vertices []Vertex, world M4) bool {
+	if s.UsesDX11() {
+		if s.dx11ClothBatch == nil || mesh == nil || mesh.Count == 0 || len(vertices) == 0 ||
+			len(b.positions)+len(vertices) > maxClothPositions {
+			return false
+		}
+		first := len(b.positions)
+		for _, v := range vertices {
+			b.positions = append(b.positions, [4]float32{v.Pos[0], v.Pos[1], v.Pos[2], 1})
+		}
+		view := s.modelView(world)
+		group := b.group(clothMaterial{mesh, texture})
+		group.placements = append(group.placements, clothPlacement{
+			World: world, View: view, Projection: view.Mul(s.projection), Offsets: [4]int32{int32(first)},
+		})
+		return true
+	}
 	if s.UsesVulkan() {
 		return b.queueVulkan(s, mesh, texture, vertices, world)
 	}
@@ -303,6 +319,22 @@ func (b *ClothCrowd) Pending() bool { return len(b.materials) != 0 }
 func (b *ClothCrowd) Draw(s *Scene3D) {
 	count := len(b.materials)
 	if count == 0 {
+		return
+	}
+	if s.UsesDX11() {
+		if s.dx11Error == nil {
+			s.dx11Error = s.dx11ClothBatch(s, b.positions, b.groups[:count])
+			if s.dx11Error == nil {
+				b.Uploaded += len(b.positions) * 16
+				b.UploadOps++
+			}
+		}
+		for i := range count {
+			b.groups[i].material = clothMaterial{}
+			b.groups[i].placements = b.groups[i].placements[:0]
+		}
+		clear(b.materials)
+		b.positions = b.positions[:0]
 		return
 	}
 	if s.UsesVulkan() {
