@@ -32,7 +32,7 @@ func UploadDX11Texture(device *dx11.Device, source, pixels img.Texture, world bo
 
 // NewDX11Mesh uploads GX geometry while retaining its bounds for scene culling.
 func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mesh, error) {
-	return uploadDX11Mesh(device.UploadMesh, vertices, indices)
+	return uploadDX11Mesh(device.UploadMapMesh, vertices, indices)
 }
 
 func NewDX11TerrainMesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mesh, error) {
@@ -121,6 +121,7 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var instances [dx11.MaxInstances]dx11.Instance
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11MapBatch: newDX11MapBatch(device),
 		dx11CopyColor: func(region ScreenRegion, previous *Texture) (*Texture, error) {
 			w, h := device.Size()
 			x, y, width, height := region.Pixels(int32(w), int32(h))

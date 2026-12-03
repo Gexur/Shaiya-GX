@@ -169,6 +169,8 @@ type Mesh struct {
 	vertex, index *C.ID3D11Buffer
 	count         C.UINT
 	borrowed      bool
+	mapVertices   []MapVertex
+	mapIndices    []uint32
 	terrainSource []uint32
 	terrainRanges []IndexRange
 	terrainIndex  *C.ID3D11Buffer
@@ -192,6 +194,26 @@ func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) 
 		return nil, err
 	}
 	return mesh, nil
+}
+
+// UploadMapMesh retains static geometry for ordered map batches.
+func (d *Device) UploadMapMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
+	mesh, err := d.UploadMesh(vertices, indices)
+	if err == nil && len(indices) <= MaxMapIndices {
+		mesh.mapVertices = make([]MapVertex, len(vertices))
+		for i, v := range vertices {
+			mesh.mapVertices[i] = MapVertex{
+				{v.Position[0], v.Position[1], v.Position[2], v.UV[0]},
+				{v.Normal[0], v.Normal[1], v.Normal[2], v.UV[1]},
+			}
+		}
+		mesh.mapIndices = slices.Clone(indices)
+	}
+	return mesh, err
+}
+
+func (m *Mesh) MapGeometry() ([]MapVertex, []uint32) {
+	return m.mapVertices, m.mapIndices
 }
 
 // UploadTerrainMesh retains the original indices to compact visible cell ranges.
@@ -277,6 +299,8 @@ type Instance struct {
 const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
+	MapTextures                     []*Texture
+	MapAtlas                        *MapAtlas
 	CrowdSkin                       bool
 	WaterBackground                 *Texture
 	WaterNormals                    [2]*Texture
@@ -304,7 +328,7 @@ type MeshStyle struct {
 
 // DrawMesh transforms object positions with a column-major matrix and depth-tests the result.
 func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float32, style MeshStyle) error {
-	if mesh == nil || mesh.vertex == nil || (texture != nil && texture.view == nil) {
+	if mesh == nil || (mesh.vertex == nil && style.MapAtlas == nil) || (texture != nil && texture.view == nil) {
 		return fmt.Errorf("DX11 indexed draw requires an open mesh and any supplied texture")
 	}
 	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef), bone_count: C.UINT(style.BoneCount), tiled_diffuse: C.float(style.TileSize)}
@@ -391,7 +415,24 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if style.PointMip {
 		pointMip = 1
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances))))
+	var slots [8]*C.ID3D11ShaderResourceView
+	if len(style.MapTextures) > len(slots) || len(style.MapTextures) != 0 && instances == nil {
+		return fmt.Errorf("DX11 map batch requires placements and at most %d materials", len(slots))
+	}
+	for i, t := range style.MapTextures {
+		if t == nil || t.view == nil {
+			return fmt.Errorf("DX11 map material %d is closed", i)
+		}
+		slots[i] = t.view
+	}
+	if len(style.MapTextures) != 0 {
+		constants.map_batch = 1
+	}
+	var atlas *C.ID3D11ShaderResourceView
+	if style.MapAtlas != nil {
+		atlas = style.MapAtlas.view
+	}
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances)), &slots[0], C.UINT(len(style.MapTextures)), atlas))
 }
 
 type SpriteStyle struct {

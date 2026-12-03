@@ -60,7 +60,8 @@ cbuffer DrawConstants : register(b0) {
     uint waterNormals;
     uint waterBelow;
     float2 screenSize;
-    float2 screenPadding;
+    uint mapBatch;
+    float screenPadding;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -92,6 +93,10 @@ Texture2D waterNormalA : register(t7);
 Texture2D waterNormalB : register(t8);
 SamplerState diffuseSampler : register(s0);
 SamplerState clampSampler : register(s1);
+SamplerState mapLinearClamp : register(s2);
+SamplerState mapLinearWrap : register(s3);
+SamplerState mapPointClamp : register(s4);
+SamplerState mapPointWrap : register(s5);
 
 float4 crowd_transform(uint column, float4 position) {
     return crowdBones[column] * position.x + crowdBones[column + 1] * position.y +
@@ -162,6 +167,32 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
     return output;
 }
 
+Buffer<float4> mapVertices : register(t18);
+
+Fragment vertex_map(uint encoded : SV_VertexID) {
+    uint placement = encoded >> 24;
+    Instance instance = instances[placement];
+    uint index = (uint(instance.palette.x) + (encoded & 0xffffff)) * 2;
+    float4 pos = mapVertices[index];
+    float4 norm = mapVertices[index + 1];
+    float4 position = float4(pos.xyz, 1);
+    Fragment output = (Fragment)0;
+    output.position = mul(instance.transform, position);
+    output.uv = float2(pos.w, norm.w);
+    output.color = 1;
+    output.textureSlot = uint(instance.palette.y);
+    output.labelDepth = float(instance.palette.z);
+    float light = 1;
+    if (instance.palette.z != 0) {
+        float3 worldNormal = mul(instance.world, float4(norm.xyz, 0)).xyz;
+        float sizeSquared = dot(worldNormal, worldNormal);
+        float directional = sizeSquared > 0.0 ? dot(worldNormal * rsqrt(sizeSquared), lightAmbient.xyz) : 0.0;
+        light = saturate(lightAmbient.w + max(0.0, directional));
+    }
+    output.scene = float4(light, dot(instance.viewDepth, position), dot(clipPlane, mul(instance.world, position)), 0);
+    return output;
+}
+
 struct ScreenVertex {
     float2 position : POSITION;
     float2 uv : TEXCOORD0;
@@ -200,6 +231,36 @@ float4 sample_sprite(uint slot, float2 uv, float2 dx, float2 dy) {
     case 7: return spriteColors[7].SampleGrad(diffuseSampler, uv, dx, dy);
     default: return spriteColors[0].SampleGrad(diffuseSampler, uv, dx, dy);
     }
+}
+
+float4 sample_map_material(Texture2D image, uint mode, float2 uv, float2 dx, float2 dy) {
+    switch (mode) {
+    case 1: return image.SampleGrad(mapLinearWrap, uv, dx, dy);
+    case 2: return image.SampleGrad(mapPointClamp, uv, dx, dy);
+    case 3: return image.SampleGrad(mapPointWrap, uv, dx, dy);
+    default: return image.SampleGrad(mapLinearClamp, uv, dx, dy);
+    }
+}
+
+float4 pixel_map(Fragment fragment) : SV_TARGET {
+    float2 uv = fragment.uv, dx = ddx(uv), dy = ddy(uv);
+    clip(fragment.scene.z);
+    uint slot = fragment.textureSlot & 7;
+    uint mode = fragment.textureSlot >> 3;
+    float4 color;
+    switch (slot) {
+    case 1: color = sample_map_material(spriteColors[1], mode, uv, dx, dy); break;
+    case 2: color = sample_map_material(spriteColors[2], mode, uv, dx, dy); break;
+    case 3: color = sample_map_material(spriteColors[3], mode, uv, dx, dy); break;
+    case 4: color = sample_map_material(spriteColors[4], mode, uv, dx, dy); break;
+    case 5: color = sample_map_material(spriteColors[5], mode, uv, dx, dy); break;
+    case 6: color = sample_map_material(spriteColors[6], mode, uv, dx, dy); break;
+    case 7: color = sample_map_material(spriteColors[7], mode, uv, dx, dy); break;
+    default: color = sample_map_material(spriteColors[0], mode, uv, dx, dy); break;
+    }
+    color.rgb *= fragment.scene.x;
+    if (fragment.labelDepth != 0) color.rgb = apply_fog(color.rgb, fragment.scene.y);
+    return color;
 }
 
 void clip_model(Fragment fragment) {

@@ -37,6 +37,8 @@ typedef struct {
     ID3D11VertexShader *vertex_shader;
     ID3D11PixelShader *pixel_shader;
     ID3D11PixelShader *model_shader;
+    ID3D11VertexShader *map_vertex;
+    ID3D11PixelShader *map_pixel;
     ID3D11VertexShader *terrain_vertex;
     ID3D11PixelShader *terrain_base;
     ID3D11PixelShader *terrain_overlay;
@@ -185,13 +187,16 @@ typedef struct {
     UINT water_normals;
     UINT water_below;
     float screen_size[2];
-    float screen_padding[2];
+    UINT map_batch;
+    float screen_padding;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
 HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format, UINT levels,
     const D3D11_SUBRESOURCE_DATA *source, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
+HRESULT gx_dx11_stream_indices(GXDX11 *dx, const UINT *indices, UINT count);
+HRESULT gx_dx11_map_atlas(GXDX11 *dx, const float *vertices, UINT count, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_stream_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
     const UINT *indices, UINT index_count);
 HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
@@ -219,7 +224,7 @@ typedef struct {
 
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light, const GXDX11Water *water,
-    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count);
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count, ID3D11ShaderResourceView *const *slots, UINT slot_count, ID3D11ShaderResourceView *atlas);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const void *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,

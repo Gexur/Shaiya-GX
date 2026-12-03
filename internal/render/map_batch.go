@@ -18,6 +18,7 @@ const (
 // MapBatch retains immutable geometry and placements for one map. Each camera
 // uploads only its ordered draw commands, materials and placement IDs.
 type MapBatch struct {
+	dx11Geometry    interface{ Close() }
 	packed          packedMap
 	packedEquipment bool
 	Transforms      []M4
@@ -328,8 +329,12 @@ func (b *MapBatch) DrawTranslucent(s *Scene3D) {
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
 	p := s.mapPrograms()
 	if s.UsesDX11() {
-		for _, draw := range b.draws {
-			b.drawSerialTranslucentOne(s, draw)
+		if s.dx11MapBatch == nil {
+			for _, draw := range b.draws {
+				b.drawSerialTranslucentOne(s, draw)
+			}
+		} else if s.dx11Error == nil {
+			s.dx11Error = s.dx11MapBatch(s, b)
 		}
 	} else if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, true)
@@ -519,6 +524,9 @@ func (b *MapBatch) releaseGeometry() {
 }
 
 func (b *MapBatch) Delete() {
+	if b.dx11Geometry != nil {
+		b.dx11Geometry.Close()
+	}
 	b.packed.close()
 	b.vulkanGeometry.Close()
 	if b.vulkanStream != nil {

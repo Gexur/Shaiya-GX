@@ -200,6 +200,8 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);
     if (dx->terrain_overlay) ID3D11PixelShader_Release(dx->terrain_overlay);
     if (dx->terrain_base) ID3D11PixelShader_Release(dx->terrain_base);
+    if (dx->map_pixel) ID3D11PixelShader_Release(dx->map_pixel);
+    if (dx->map_vertex) ID3D11VertexShader_Release(dx->map_vertex);
     if (dx->terrain_vertex) ID3D11VertexShader_Release(dx->terrain_vertex);
     if (dx->model_shader) ID3D11PixelShader_Release(dx->model_shader);
     if (dx->pixel_shader) ID3D11PixelShader_Release(dx->pixel_shader);
