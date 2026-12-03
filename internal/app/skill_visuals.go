@@ -67,6 +67,7 @@ func (a *App) startSkillResultEffects(r proto.SkillResult) {
 		return
 	}
 	flight, impact := skillEffectLibraries(r, d)
+	fixed := skillImpactFixed(d)
 	sound := skillResultEffectSound(r, d)
 	if d.Target == 6 && (r.Target == 0 || r.Result == 4) {
 		r.Target = r.Source
@@ -79,7 +80,7 @@ func (a *App) startSkillResultEffects(r proto.SkillResult) {
 		return
 	}
 	if flight != "" {
-		a.startSkillProjectile(r, flight, impact, sound)
+		a.startSkillProjectile(r, flight, impact, sound, fixed)
 	} else if impact != "" {
 		elapsed := float32(0)
 		if actor := a.playerActor(r.Source); actor != nil && actor.ActionActive() {
@@ -90,18 +91,23 @@ func (a *App) startSkillResultEffects(r proto.SkillResult) {
 			slot := scene.SkillAction(d.Animation, d.Attack, d.Effect, a.playerWeapon(r.Source), a.attackVariant)
 			if actor != nil && actor.PlayingAction(slot) && actor.ContactTime() > 0 {
 				if actor.Time >= actor.ContactTime() {
-					a.startSkillImpactAt(r.Source, r.Target, impact, int(r.Level)-1, actor.Time-actor.ContactTime())
+					a.startSkillImpactAt(r.Source, r.Target, impact, int(r.Level)-1, actor.Time-actor.ContactTime(), fixed)
 					return
 				}
 				if len(a.wv.impactCues) < 32 {
-					a.wv.impactCues = append(a.wv.impactCues, skillImpactCue{actionClock{actor, actor.ActionID(), actor.ContactTime()}, r.Source, r.Target, impact, int(r.Level) - 1})
+					a.wv.impactCues = append(a.wv.impactCues, skillImpactCue{actionClock{actor, actor.ActionID(), actor.ContactTime()}, r.Source, r.Target, impact, int(r.Level) - 1, fixed})
 				}
 				return
 			}
 		}
-		a.startSkillImpactAt(r.Source, r.Target, impact, int(r.Level)-1, elapsed)
+		a.startSkillImpactAt(r.Source, r.Target, impact, int(r.Level)-1, elapsed, fixed)
 	}
 }
+
+// 0x57bdc0 leaves the effects of target types 1 and 7 in the world (0x450340)
+// and attaches the rest to the caster or target (0x417ae0, 0x432fb0). The
+// recipients of area hits (0x5783d0, 0x579390) are always attached.
+func skillImpactFixed(d sdata.Skill) bool { return d.Target == 1 || d.Target == 7 }
 
 // Target-centered area announcements use mode 0. A caster-centered result
 // uses the target selector on the caster. Secondary recipient FX have no
@@ -186,6 +192,7 @@ type skillImpactCue struct {
 	source, target uint32
 	file           string
 	sequence       int
+	fixed          bool
 }
 
 func (a *App) updateSkillImpactCues() {
@@ -196,7 +203,7 @@ func (a *App) updateSkillImpactCues() {
 			continue
 		}
 		if due {
-			a.startSkillImpactAt(cue.source, cue.target, cue.file, cue.sequence, max(0, cue.actor.Time-cue.time))
+			a.startSkillImpactAt(cue.source, cue.target, cue.file, cue.sequence, max(0, cue.actor.Time-cue.time), cue.fixed)
 		} else {
 			kept = append(kept, cue)
 		}
@@ -207,10 +214,10 @@ func (a *App) updateSkillImpactCues() {
 
 // startSkillImpact plays an impact of a skill cast by source on target.
 func (a *App) startSkillImpact(source, target uint32, file string, sequence int) {
-	a.startSkillImpactAt(source, target, file, sequence, 0)
+	a.startSkillImpactAt(source, target, file, sequence, 0, false)
 }
 
-func (a *App) startSkillImpactAt(source, target uint32, file string, sequence int, elapsed float32) {
+func (a *App) startSkillImpactAt(source, target uint32, file string, sequence int, elapsed float32, fixed bool) {
 	if len(a.wv.impacts) >= 32 {
 		return
 	}
@@ -219,11 +226,15 @@ func (a *App) startSkillImpactAt(source, target uint32, file string, sequence in
 	}
 	if x := a.loadSkillEffect(file, sequence); x != nil {
 		// Position before catching up; otherwise births use the world origin.
+		impact := skillImpact{source: source, target: target, instance: x}
 		if m, ok := a.effectTargetMatrix(target); ok {
-			x.SetTransform(m)
+			if fixed {
+				impact.fixedWorld = &m
+			}
+			impact.place(m)
 		}
-		elapsed = min(max(0, elapsed), 2)
-		advanceSkillEffect(x, elapsed)
-		a.wv.impacts = append(a.wv.impacts, skillImpact{source: source, target: target, instance: x, age: elapsed})
+		impact.age = min(max(0, elapsed), 2)
+		advanceSkillEffect(x, impact.age)
+		a.wv.impacts = append(a.wv.impacts, impact)
 	}
 }

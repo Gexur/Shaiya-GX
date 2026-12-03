@@ -165,7 +165,7 @@ func testClientMemoryChurn(t *testing.T, native bool) {
 		for f := 0; f < crowdFrames; f++ {
 			if f%30 == 0 {
 				for k := 0; k < 20; k++ {
-					a.startSkillImpactAt(0, base+uint32((k*13+f)%300), effects[(k+wave)%len(effects)], 0, 0)
+					a.startSkillImpactAt(0, base+uint32((k*13+f)%300), effects[(k+wave)%len(effects)], 0, 0, false)
 				}
 			}
 			frame(1.0 / 60)

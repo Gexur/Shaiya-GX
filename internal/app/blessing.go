@@ -52,7 +52,7 @@ func (a *App) startBlessingEffect(country uint8) {
 	}
 	if x := a.loadSkillEffect("Effect/bless.EFT", int(country)); x != nil {
 		if m, ok := a.effectTargetMatrix(a.state.SelfID); ok {
-			x.SetTransform(m)
+			x.SetAttachedTransform(m)
 		}
 		a.wv.impacts = append(a.wv.impacts, skillImpact{source: a.state.SelfID, target: a.state.SelfID, instance: x, authoredLifetime: true})
 	}

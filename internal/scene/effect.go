@@ -679,6 +679,19 @@ func (x *Effect) SetTransform(m render.M4) {
 	x.basis = nativeEffectBasis(m)
 }
 
+// SetAttachedTransform pins a skill effect to its owner like Game.exe 0x417ae0
+// and 0x414b70: every particle, alive or new, is simulated locally and drawn
+// at the owner's current position. The heading of the first call is kept.
+func (x *Effect) SetAttachedTransform(m render.M4) {
+	if !x.localParticles {
+		world := m
+		world[12], world[13], world[14] = 0, 0, 0
+		x.localParticles, x.particleWorld = true, nativeEffectBasis(world)
+		x.basis, x.Origin = render.Identity(), render.V3{}
+	}
+	x.particleWorld[12], x.particleWorld[13], x.particleWorld[14] = m[12], m[13], m[14]
+}
+
 // SetScaledTransform places the effect like SetTransform and then scales its
 // authored offsets uniformly (Game.exe 0x432bc0 draws MON action effects
 // under the monster's visual scale matrix).

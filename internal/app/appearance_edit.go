@@ -198,7 +198,7 @@ func (a *App) appearanceChanged(id uint32) {
 	a.playSoundWithin("ch_maready02.wav", pos[0], pos[2], 10)
 	if x := a.loadSkillEffect("Effect/DA_target_commercialB.EFT", 0); x != nil {
 		if m, ok := a.effectTargetMatrix(id); ok {
-			x.SetTransform(m)
+			x.SetAttachedTransform(m)
 		}
 		a.wv.impacts = append(a.wv.impacts, skillImpact{source: id, target: id, instance: x, authoredLifetime: true})
 	}

@@ -183,7 +183,7 @@ func (a *App) startMountAppearance(v proto.VehicleState) {
 	if x := a.loadSkillEffect("Effect/DA_target_transformation.EFT", 0); x != nil {
 		matrix := render.Identity()
 		matrix[12], matrix[13], matrix[14] = pos[0], pos[1], pos[2]
-		x.SetTransform(matrix)
+		x.SetAttachedTransform(matrix)
 		a.wv.impacts = append(a.wv.impacts, skillImpact{source: v.ID, target: v.ID, instance: x, authoredLifetime: true, positionOnly: true})
 	}
 }

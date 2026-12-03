@@ -8,16 +8,17 @@ import (
 )
 
 type skillProjectile struct {
-	source     uint32
-	target     uint32
-	sequence   int
-	impact     string
-	sound      string
-	pos        render.V3
-	age, speed float32
-	delay      float32
-	instance   *scene.Effect
-	arrived    bool
+	fixedImpact bool // the impact stays where it landed
+	source      uint32
+	target      uint32
+	sequence    int
+	impact      string
+	sound       string
+	pos         render.V3
+	age, speed  float32
+	delay       float32
+	instance    *scene.Effect
+	arrived     bool
 	// follow keeps mesh bodies (the Choir ring) attached to the flying
 	// effect instead of leaving a trail of world-space copies.
 	follow bool
@@ -37,7 +38,7 @@ type skillImpact struct {
 // caster logical Y+0.7 (feet+1.6), wait 12 keys at default 30/s, then
 // speed=initial distance*5. Time already spent in release is not waited twice.
 // The missile carries the visible result to its arrival (spellHit).
-func (a *App) startSkillProjectile(r proto.SkillResult, file, impact, sound string) {
+func (a *App) startSkillProjectile(r proto.SkillResult, file, impact, sound string, fixed bool) {
 	if len(a.wv.projectiles) >= 32 {
 		a.playEntitySound(r.Target, sound)
 		return
@@ -58,7 +59,7 @@ func (a *App) startSkillProjectile(r proto.SkillResult, file, impact, sound stri
 	if actor := a.playerActor(r.Source); actor != nil && actor.ActionActive() {
 		elapsed = actor.Time
 	}
-	p := skillProjectile{source: r.Source, target: r.Target, sequence: int(r.Level) - 1, impact: impact, sound: sound, pos: source.Add(render.V3{0, 1.6, 0}), instance: x, delay: .4, age: elapsed, follow: r.ID >= 164 && r.ID <= 167}
+	p := skillProjectile{source: r.Source, target: r.Target, sequence: int(r.Level) - 1, impact: impact, fixedImpact: fixed, sound: sound, pos: source.Add(render.V3{0, 1.6, 0}), instance: x, delay: .4, age: elapsed, follow: r.ID >= 164 && r.ID <= 167}
 	target, _ := a.effectPosition(r.Target)
 	target[1] += .9
 	flightElapsed := max(0, elapsed-p.delay)
@@ -73,7 +74,7 @@ func (a *App) startSkillProjectile(r proto.SkillResult, file, impact, sound stri
 				travel = distance / p.speed
 			}
 			a.playEntitySound(r.Target, p.sound)
-			a.startSkillImpactAt(r.Source, r.Target, impact, p.sequence, max(0, flightElapsed-travel))
+			a.startSkillImpactAt(r.Source, r.Target, impact, p.sequence, max(0, flightElapsed-travel), fixed)
 			return
 		}
 		p.setTransform(render.Basis(p.pos, dir, render.V3{0, 1, 0}))
@@ -152,7 +153,7 @@ func (a *App) updateResolvedEffects() {
 					p.instance.FinishMeteor()
 				}
 				a.playEntitySound(p.target, p.sound)
-				a.startSkillImpact(p.source, p.target, p.impact, p.sequence)
+				a.startSkillImpactAt(p.source, p.target, p.impact, p.sequence, 0, p.fixedImpact)
 			}
 			p.setTransform(render.Basis(p.pos, dir, render.V3{0, 1, 0}))
 		}
@@ -180,7 +181,7 @@ func (a *App) updateResolvedEffects() {
 		}
 		p.age += advance
 		if m, ok := a.impactTransform(*p); ok {
-			p.instance.SetTransform(m)
+			p.place(m)
 		} else {
 			p.instance.Stop()
 		}
@@ -257,6 +258,15 @@ func (a *App) impactTransform(p skillImpact) (render.M4, bool) {
 	matrix := render.Identity()
 	matrix[12], matrix[13], matrix[14] = point[0], point[1], point[2]
 	return matrix, ok
+}
+
+// place keeps fixed effects in the world and carries the rest with their owner.
+func (p skillImpact) place(m render.M4) {
+	if p.fixedWorld != nil {
+		p.instance.SetTransform(m)
+	} else {
+		p.instance.SetAttachedTransform(m)
+	}
 }
 
 func (p *skillProjectile) setTransform(m render.M4) {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"testing"
 )
@@ -39,6 +40,14 @@ func TestLateMagicProjectileCatchesUpFlight(t *testing.T) {
 		}
 		if elapsed >= .6 && !p.arrived {
 			t.Fatal("late result replayed flight", elapsed, p)
+		}
+	}
+}
+
+func TestSkillImpactFollowsTheTargetType(t *testing.T) {
+	for target, fixed := range map[uint8]bool{1: true, 2: false, 3: false, 6: false, 7: true} {
+		if skillImpactFixed(sdata.Skill{Target: target}) != fixed {
+			t.Fatal(target)
 		}
 	}
 }

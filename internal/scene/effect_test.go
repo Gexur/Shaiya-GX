@@ -334,3 +334,22 @@ func TestEffectFrustumKeepsIntersectingBillboards(t *testing.T) {
 		t.Fatal("kept a billboard wholly outside the viewport")
 	}
 }
+
+func TestAttachedEffectCarriesLiveParticlesAndKeepsItsHeading(t *testing.T) {
+	d := &effect.Emitter{Unk12: 1, Unk14: 1, Unk16: .02, Colors: []effect.ColorFrame{{Time: 1}}}
+	x := &Effect{basis: render.Identity(), emitters: []effectEmitter{{definition: d, particles: []effectParticle{{pos: render.V3{1, 0, 2}, life: 1}}}}}
+	fixed := &Effect{basis: render.Identity()}
+	start := render.Basis(render.V3{10, 0, 20}, render.V3{0, 0, 1}, render.V3{0, 1, 0})
+	x.SetAttachedTransform(start)
+	fixed.SetTransform(start)
+	v := x.emitters[0].particles[0]
+	first := x.particlePosition(v, d)
+	if want := effectPoint(v.pos, fixed.basis).Add(fixed.Origin); first.Sub(want).Len() > 1e-5 {
+		t.Fatalf("attached start %v, want %v", first, want)
+	}
+	// The owner walks three units and turns around.
+	x.SetAttachedTransform(render.Basis(render.V3{13, 0, 20}, render.V3{1, 0, 0}, render.V3{0, 1, 0}))
+	if moved := x.particlePosition(v, d).Sub(first); moved.Sub(render.V3{3, 0, 0}).Len() > 1e-5 {
+		t.Fatalf("live particle moved by %v", moved)
+	}
+}

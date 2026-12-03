@@ -253,7 +253,7 @@ func TestClientPerformanceBaseline(t *testing.T) {
 		}
 		if effectTick%120 == 0 {
 			for i := 0; i < 12; i++ {
-				a.startSkillImpactAt(0, ids[(i*7+21)%len(ids)], "Effect/CA_ice.EFT", 0, 0)
+				a.startSkillImpactAt(0, ids[(i*7+21)%len(ids)], "Effect/CA_ice.EFT", 0, 0, false)
 			}
 		}
 		effectTick++
