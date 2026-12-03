@@ -214,15 +214,16 @@ func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
-	for _, api := range []platform.RendererPreference{platform.RendererVulkan, platform.RendererOpenGL} {
+	choices := platform.RendererChoices()
+	for _, api := range choices[1:] {
 		click(listButtonX+5, apiRowY+4)
 		click(listPopupX+20, apiRowY+16+PlayerMenuTextInset+int(api)*PlayerMenuRowHeight+4)
 		if menu.Settings.Renderer != api || menu.SavedSettings().Renderer != platform.RendererAuto {
 			t.Fatalf("render selection was not pending until confirmation: %v", menu.Settings.Renderer)
 		}
 	}
-	if result := click(menu.ok.OffX+5, menu.ok.OffY+5); result != MenuSave || menu.SavedSettings().Renderer != platform.RendererOpenGL {
-		t.Fatalf("confirm did not save OpenGL: result=%d renderer=%v", result, menu.SavedSettings().Renderer)
+	if result := click(menu.ok.OffX+5, menu.ok.OffY+5); result != MenuSave || menu.SavedSettings().Renderer != choices[len(choices)-1] {
+		t.Fatalf("confirm did not save the chosen API: result=%d renderer=%v", result, menu.SavedSettings().Renderer)
 	}
 }
 

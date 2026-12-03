@@ -59,4 +59,22 @@ func (r RendererPreference) Label() string {
 	}
 }
 
-func (r RendererPreference) Next() RendererPreference { return (r + 1) % (RendererOpenGL + 1) }
+// RendererChoices returns the API choices available on this platform in menu order.
+func RendererChoices() []RendererPreference {
+	choices := []RendererPreference{RendererAuto, RendererVulkan, RendererOpenGL}
+	if runtime.GOOS == "windows" {
+		choices = append(choices, RendererDX11)
+	}
+	return choices
+}
+
+func (r RendererPreference) Next() RendererPreference {
+	last := RendererOpenGL
+	if runtime.GOOS == "windows" {
+		last = RendererDX11
+	}
+	if r >= last {
+		return RendererAuto
+	}
+	return r + 1
+}

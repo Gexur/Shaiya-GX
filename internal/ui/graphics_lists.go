@@ -26,7 +26,7 @@ const (
 
 var (
 	fpsLimits = []int{0, 30, 60, 75, 90, 120, 144, 165, 240}
-	renderers = []platform.RendererPreference{platform.RendererAuto, platform.RendererVulkan, platform.RendererOpenGL}
+	renderers = platform.RendererChoices()
 )
 
 // listSelector is a drop-down of one right-column row.
@@ -196,6 +196,9 @@ func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
 
 // rendererName is the API's name without its version, to fit the value box.
 func rendererName(r platform.RendererPreference) string {
+	if r == platform.RendererDX11 {
+		return "DX11"
+	}
 	name, _, _ := strings.Cut(r.Label(), " ")
 	return name
 }
@@ -222,6 +225,9 @@ func (m *GameMenu) drawGraphicsLists(s render.QuadDrawer, f *Font, solid *render
 	apis := make([]string, len(renderers))
 	for i, r := range renderers {
 		apis[i] = rendererName(r)
+		if r == platform.RendererDX11 {
+			apis[i] = r.Label()
+		}
 	}
 	limits := make([]string, len(fpsLimits))
 	for i, v := range fpsLimits {
