@@ -47,7 +47,7 @@ func (d *Device) AppendMapAtlas(a *MapAtlas, vertices []MapVertex) error {
 			capacity *= 2
 		}
 	}
-	if err := check("append map atlas", C.gx_dx11_map_atlas(&d.native,
+	if err := check("append map atlas", C.gx_dx11_map_atlas(d.native,
 		(*C.float)(unsafe.Pointer(&vertices[0])), C.UINT(a.count), C.UINT(len(vertices)),
 		C.UINT(capacity), &a.view)); err != nil {
 		return err
@@ -63,7 +63,7 @@ func (d *Device) DrawMapIndices(a *MapAtlas, indices []uint32, style MeshStyle) 
 	if a == nil || a.view == nil || len(indices) == 0 || len(indices) > MaxMapIndices {
 		return fmt.Errorf("DX11 map draw requires resident vertices and valid indices")
 	}
-	if err := check("stream map indices", C.gx_dx11_stream_indices(&d.native,
+	if err := check("stream map indices", C.gx_dx11_stream_indices(d.native,
 		(*C.UINT)(unsafe.Pointer(&indices[0])), C.UINT(len(indices)))); err != nil {
 		return err
 	}

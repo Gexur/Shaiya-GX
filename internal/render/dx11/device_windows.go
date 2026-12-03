@@ -3,6 +3,7 @@ package dx11
 
 /*
 #cgo LDFLAGS: -ld3d11 -ldxgi -ldxguid
+#include <stdlib.h>
 #include "device_windows.h"
 */
 import "C"
@@ -16,7 +17,8 @@ import (
 
 // Device must be used and closed on the window thread.
 type Device struct {
-	native         C.GXDX11
+	native         *C.GXDX11
+	ownedNative    bool
 	terrainIndices []uint32
 	sceneTarget    C.GXDX11Target
 	sceneCapture   C.GXDX11Capture
@@ -28,8 +30,15 @@ func Open(window unsafe.Pointer, width, height int) (*Device, error) {
 	if window == nil || !validSize(width, height) {
 		return nil, fmt.Errorf("DX11 requires a window and a valid framebuffer size")
 	}
-	d := new(Device)
-	if err := check("initialize device and swap chain", C.gx_dx11_open(&d.native, C.HWND(window), C.UINT(width), C.UINT(height))); err != nil {
+	// The COM state belongs to C. In particular, the cgo draw calls
+	// need not scan a Go object's collection of native pointers.
+	native := (*C.GXDX11)(C.calloc(1, C.size_t(C.sizeof_GXDX11)))
+	if native == nil {
+		return nil, fmt.Errorf("allocate DX11 device state")
+	}
+	d := &Device{native: native, ownedNative: true}
+	if err := check("initialize device and swap chain", C.gx_dx11_open(d.native, C.HWND(window), C.UINT(width), C.UINT(height))); err != nil {
+		C.free(unsafe.Pointer(native))
 		return nil, err
 	}
 	if err := d.initDraw(); err != nil {
@@ -40,7 +49,7 @@ func Open(window unsafe.Pointer, width, height int) (*Device, error) {
 		d.Close()
 		return nil, err
 	}
-	d.sceneSamples = int(C.gx_dx11_scene_samples(&d.native))
+	d.sceneSamples = int(C.gx_dx11_scene_samples(d.native))
 	if err := d.initPost(); err != nil {
 		d.Close()
 		return nil, err
@@ -62,17 +71,17 @@ func (d *Device) Resize(width, height int) error {
 	if d.native.swap == nil || !validSize(width, height) || d.sceneCapture.target != nil {
 		return fmt.Errorf("DX11 resize requires an open device, no active scene pass and a valid framebuffer size")
 	}
-	return check("resize buffers", C.gx_dx11_resize(&d.native, C.UINT(width), C.UINT(height)))
+	return check("resize buffers", C.gx_dx11_resize(d.native, C.UINT(width), C.UINT(height)))
 }
 
 func (d *Device) Clear(color [4]float32) error {
 	d.native.scaled_depth_sample = nil
-	return check("clear back buffer", C.gx_dx11_clear(&d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
+	return check("clear back buffer", C.gx_dx11_clear(d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
 }
 
 // ClearColor changes the background while preserving scene depth.
 func (d *Device) ClearColor(color [4]float32) error {
-	return check("clear color", C.gx_dx11_clear_color(&d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
+	return check("clear color", C.gx_dx11_clear_color(d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
 }
 
 func (d *Device) Present(vsync bool) error {
@@ -80,7 +89,7 @@ func (d *Device) Present(vsync bool) error {
 	if vsync {
 		interval = 1
 	}
-	return check("present", C.gx_dx11_present(&d.native, interval))
+	return check("present", C.gx_dx11_present(d.native, interval))
 }
 
 // Capture reads the back buffer before presentation. It synchronizes with the GPU.
@@ -89,19 +98,25 @@ func (d *Device) Capture() (*image.RGBA, error) {
 		return nil, fmt.Errorf("DX11 capture requires an open back buffer")
 	}
 	pixels := image.NewRGBA(image.Rect(0, 0, int(d.native.width), int(d.native.height)))
-	if err := check("capture back buffer", C.gx_dx11_read(&d.native, unsafe.Pointer(&pixels.Pix[0]))); err != nil {
+	if err := check("capture back buffer", C.gx_dx11_read(d.native, unsafe.Pointer(&pixels.Pix[0]))); err != nil {
 		return nil, err
 	}
 	return pixels, nil
 }
 
 func (d *Device) Close() {
+	if !d.ownedNative {
+		return
+	}
 	if d.sceneCapture.target != nil {
-		C.gx_dx11_end_capture(&d.native, &d.sceneCapture)
+		C.gx_dx11_end_capture(d.native, &d.sceneCapture)
 		d.sceneCapture = C.GXDX11Capture{}
 	}
 	C.gx_dx11_free_target(&d.sceneTarget)
-	C.gx_dx11_close(&d.native)
+	C.gx_dx11_close(d.native)
+	C.free(unsafe.Pointer(d.native))
+	d.native = new(C.GXDX11)
+	d.ownedNative = false
 }
 
 func validSize(width, height int) bool {
@@ -121,28 +136,28 @@ func (d *Device) DepthAt(x, y, width, height int) (float32, bool) {
 		return 0, false
 	}
 	var value C.float
-	hr := C.gx_dx11_depth_at(&d.native, C.UINT(x), C.UINT(y), &value)
+	hr := C.gx_dx11_depth_at(d.native, C.UINT(x), C.UINT(y), &value)
 	return d.sceneDepth(float32(value)), hr >= 0
 }
 
 // InViewport draws a UI model with depth independent of the world.
 func (d *Device) InViewport(x, y, width, height int, draw func()) error {
-	result := C.gx_dx11_preview(&d.native, C.float(x), C.float(y), C.float(width), C.float(height))
+	result := C.gx_dx11_preview(d.native, C.float(x), C.float(y), C.float(width), C.float(height))
 	if err := check("begin preview viewport", result); err != nil {
 		return err
 	}
-	defer C.gx_dx11_end_preview(&d.native)
+	defer C.gx_dx11_end_preview(d.native)
 	draw()
 	return nil
 }
 
 func (d *Device) RequestHover(slot, x, y int) error {
-	return check("request hover depth", C.gx_dx11_request_hover(&d.native, C.UINT(slot), C.UINT(x), C.UINT(y)))
+	return check("request hover depth", C.gx_dx11_request_hover(d.native, C.UINT(slot), C.UINT(x), C.UINT(y)))
 }
 
 func (d *Device) PollHover(slot int) (value float32, ready bool, err error) {
 	var sample C.float
-	result := C.gx_dx11_poll_hover(&d.native, C.UINT(slot), &sample)
+	result := C.gx_dx11_poll_hover(d.native, C.UINT(slot), &sample)
 	return d.sceneDepth(float32(sample)), result == C.S_OK, check("poll hover depth", result)
 }
 
@@ -157,7 +172,7 @@ func (d *Device) NewTarget(width, height int) (*Target, error) {
 		return nil, fmt.Errorf("DX11 offscreen target requires an open device and valid dimensions")
 	}
 	target := &Target{device: d}
-	if err := check("allocate offscreen target", C.gx_dx11_new_target(&d.native, C.UINT(width), C.UINT(height), &target.native)); err != nil {
+	if err := check("allocate offscreen target", C.gx_dx11_new_target(d.native, C.UINT(width), C.UINT(height), &target.native)); err != nil {
 		return nil, err
 	}
 	return target, nil
@@ -183,10 +198,10 @@ func (t *Target) CaptureScene(clear [4]float32, reverse bool, draw func()) error
 		reversed = 1
 	}
 	color := [4]C.float{C.float(clear[0]), C.float(clear[1]), C.float(clear[2]), C.float(clear[3])}
-	if err := check("begin texture capture", C.gx_dx11_begin_capture(&d.native, &t.native, &capture, reversed, &color[0])); err != nil {
+	if err := check("begin texture capture", C.gx_dx11_begin_capture(d.native, &t.native, &capture, reversed, &color[0])); err != nil {
 		return err
 	}
-	defer C.gx_dx11_end_capture(&d.native, &capture)
+	defer C.gx_dx11_end_capture(d.native, &capture)
 	draw()
 	return nil
 }
@@ -229,11 +244,11 @@ func (d *Device) CopyColor(texture *Texture, x, y, width, height int) error {
 	if texture == nil || texture.borrowed || x < 0 || y < 0 || width <= 0 || height <= 0 {
 		return fmt.Errorf("DX11 color copy requires an owned texture and a valid region")
 	}
-	return check("copy scene color", C.gx_dx11_copy_color(&d.native,
+	return check("copy scene color", C.gx_dx11_copy_color(d.native,
 		C.UINT(x), C.UINT(y), C.UINT(width), C.UINT(height), &texture.view))
 }
 
 // Finish waits for submitted work without reading back a frame or presenting.
 func (d *Device) Finish() error {
-	return check("wait for GPU", C.gx_dx11_finish(&d.native))
+	return check("wait for GPU", C.gx_dx11_finish(d.native))
 }

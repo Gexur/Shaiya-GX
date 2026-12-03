@@ -59,13 +59,13 @@ type Texture struct {
 
 func (d *Device) initDepthReader() error {
 	var diagnostics *C.ID3DBlob
-	result := C.gx_dx11_init_depth_reader(&d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(depthShader))), C.size_t(len(depthShader)), &diagnostics)
+	result := C.gx_dx11_init_depth_reader(d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(depthShader))), C.size_t(len(depthShader)), &diagnostics)
 	return shaderError("initialize depth reader", result, diagnostics)
 }
 
 func (d *Device) initDraw() error {
 	var diagnostics *C.ID3DBlob
-	result := C.gx_dx11_init_draw(&d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(drawShader))), C.size_t(len(drawShader)), &diagnostics)
+	result := C.gx_dx11_init_draw(d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(drawShader))), C.size_t(len(drawShader)), &diagnostics)
 	return shaderError("initialize draw pipeline", result, diagnostics)
 }
 
@@ -132,7 +132,7 @@ func (d *Device) UploadTexture(source img.Texture) (*Texture, error) {
 		levels[i].SysMemPitch = C.UINT(pitch)
 	}
 	texture := new(Texture)
-	result := C.gx_dx11_texture(&d.native, C.UINT(chain.W), C.UINT(chain.H), format, C.UINT(len(levels)), &levels[0], &texture.view)
+	result := C.gx_dx11_texture(d.native, C.UINT(chain.W), C.UINT(chain.H), format, C.UINT(len(levels)), &levels[0], &texture.view)
 	if err := check("upload texture", result); err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (d *Device) Draw(vertices []Vertex, texture *Texture, depth bool) error {
 	if depth {
 		enableDepth = 1
 	}
-	return check("draw triangles", C.gx_dx11_draw(&d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)), texture.view, enableDepth))
+	return check("draw triangles", C.gx_dx11_draw(d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)), texture.view, enableDepth))
 }
 
 // Mesh keeps immutable indexed geometry on the device.
@@ -188,7 +188,7 @@ func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) 
 		}
 	}
 	mesh := &Mesh{count: C.UINT(len(indices))}
-	result := C.gx_dx11_mesh(&d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
+	result := C.gx_dx11_mesh(d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
 		(*C.UINT)(unsafe.Pointer(&indices[0])), mesh.count, &mesh.vertex, &mesh.index)
 	if err := check("upload mesh", result); err != nil {
 		return nil, err
@@ -237,7 +237,7 @@ func (d *Device) StreamMesh(vertices []Vertex, indices []uint32) (*Mesh, error) 
 		}
 	}
 	count := C.UINT(len(indices))
-	result := C.gx_dx11_stream_mesh(&d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
+	result := C.gx_dx11_stream_mesh(d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
 		(*C.UINT)(unsafe.Pointer(&indices[0])), count)
 	if err := check("stream mesh", result); err != nil {
 		return nil, err
@@ -341,9 +341,9 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	style.Scene.apply(&constants)
 	constants.shadow_mode = C.UINT(style.ShadowMode)
 	constants.uv_offset = [2]C.float{C.float(style.UVOffset[0]), C.float(style.UVOffset[1])}
-	var water C.GXDX11Water
+	var water *C.GXDX11Water
 	if style.Reflection != nil && style.Reflection.view != nil {
-		water.reflection = style.Reflection.view
+		water = &C.GXDX11Water{reflection: style.Reflection.view}
 		constants.water_reflect = C.float(style.ReflectionWeight)
 		constants.water_viewport[0] = 1 / C.float(d.native.width)
 		constants.water_viewport[1] = 1 / C.float(d.native.height)
@@ -415,24 +415,27 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if style.PointMip {
 		pointMip = 1
 	}
-	var slots [8]*C.ID3D11ShaderResourceView
-	if len(style.MapTextures) > len(slots) || len(style.MapTextures) != 0 && instances == nil {
-		return fmt.Errorf("DX11 map batch requires placements and at most %d materials", len(slots))
-	}
-	for i, t := range style.MapTextures {
-		if t == nil || t.view == nil {
-			return fmt.Errorf("DX11 map material %d is closed", i)
-		}
-		slots[i] = t.view
+	const maxSlots = 8
+	var slots **C.ID3D11ShaderResourceView
+	if len(style.MapTextures) > maxSlots || len(style.MapTextures) != 0 && instances == nil {
+		return fmt.Errorf("DX11 map batch requires placements and at most %d materials", maxSlots)
 	}
 	if len(style.MapTextures) != 0 {
+		var views [maxSlots]*C.ID3D11ShaderResourceView
+		for i, t := range style.MapTextures {
+			if t == nil || t.view == nil {
+				return fmt.Errorf("DX11 map material %d is closed", i)
+			}
+			views[i] = t.view
+		}
+		slots = &views[0]
 		constants.map_batch = 1
 	}
 	var atlas *C.ID3D11ShaderResourceView
 	if style.MapAtlas != nil {
 		atlas = style.MapAtlas.view
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances)), &slots[0], C.UINT(len(style.MapTextures)), atlas))
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances)), slots, C.UINT(len(style.MapTextures)), atlas))
 }
 
 type SpriteStyle struct {
@@ -527,7 +530,7 @@ func (d *Device) drawSprites(vertices unsafe.Pointer, count int, size [2]float32
 	if len(style.Textures) > 0 {
 		constants.sprite_slots = 1
 	}
-	return check("draw sprites", C.gx_dx11_draw_sprites(&d.native,
+	return check("draw sprites", C.gx_dx11_draw_sprites(d.native,
 		vertices, C.UINT(count),
 		texture.view, maskView, &slotViews[0], C.UINT(len(style.Textures)), &constants, C.UINT(style.Blend), repeat))
 }
@@ -564,7 +567,7 @@ func (d *Device) compactTerrain(mesh *Mesh, ranges []IndexRange) error {
 	}
 	var replacement *C.ID3D11Buffer
 	count := C.UINT(len(d.terrainIndices))
-	if err := check("upload visible terrain indices", C.gx_dx11_terrain_indices(&d.native,
+	if err := check("upload visible terrain indices", C.gx_dx11_terrain_indices(d.native,
 		(*C.UINT)(unsafe.Pointer(&d.terrainIndices[0])), count, &replacement)); err != nil {
 		return err
 	}
@@ -651,19 +654,19 @@ func (d *Device) drawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 		}
 		constants.terrain_layers = 1
 	}
-	return max(1, len(ranges)), check("draw terrain", C.gx_dx11_draw_terrain(&d.native, mesh.vertex, index, count,
+	return max(1, len(ranges)), check("draw terrain", C.gx_dx11_draw_terrain(d.native, mesh.vertex, index, count,
 		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges)), (*C.GXDX11Instance)(unsafe.Pointer(&instances[0])), &tiles[0], &masks[0], C.UINT(len(layers))))
 }
 
 // SetSkinPalette uploads the matrices for subsequent skinned draws.
 func (d *Device) SetSkinPalette(palette *[256][16]float32) error {
-	return check("upload skin palette", C.gx_dx11_palette(&d.native, unsafe.Pointer(palette)))
+	return check("upload skin palette", C.gx_dx11_palette(d.native, unsafe.Pointer(palette)))
 }
 
 func (d *Device) SetCrowdPalette(matrices [][16]float32) error {
 	if len(matrices) == 0 || len(matrices) > 32768 {
 		return fmt.Errorf("DX11 crowd palette requires 1–32768 matrices")
 	}
-	return check("upload crowd palette", C.gx_dx11_crowd_palette(&d.native,
+	return check("upload crowd palette", C.gx_dx11_crowd_palette(d.native,
 		(*C.float)(unsafe.Pointer(&matrices[0])), C.UINT(len(matrices))))
 }

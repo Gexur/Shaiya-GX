@@ -18,18 +18,18 @@ var postShader string
 
 func (d *Device) initPost() error {
 	var diagnostics *C.ID3DBlob
-	result := C.gx_dx11_init_post(&d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(postShader))), C.size_t(len(postShader)), &diagnostics)
+	result := C.gx_dx11_init_post(d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(postShader))), C.size_t(len(postShader)), &diagnostics)
 	return shaderError("initialize post-processing", result, diagnostics)
 }
 
 // ApplyBrightness applies the shared windowed color curve to the composed frame.
 func (d *Device) ApplyBrightness(level int) error {
-	return check("apply brightness", C.gx_dx11_brightness(&d.native, C.float(shaders.BrightnessExponent(level))))
+	return check("apply brightness", C.gx_dx11_brightness(d.native, C.float(shaders.BrightnessExponent(level))))
 }
 
 // ApplyGlow composites the half-resolution scene filter before UI drawing.
 func (d *Device) ApplyGlow(level int) error {
-	return check("apply scene glow", C.gx_dx11_glow(&d.native, C.UINT(max(0, level))))
+	return check("apply scene glow", C.gx_dx11_glow(d.native, C.UINT(max(0, level))))
 }
 
 // SceneSamples returns the preferred supported sample count for scene MSAA.
@@ -46,12 +46,12 @@ func (d *Device) BeginScene(width, height, samples int) error {
 	w, h := C.UINT(width), C.UINT(height)
 	if d.sceneTarget.width != w || d.sceneTarget.height != h || d.sceneTarget.samples != C.UINT(samples) {
 		C.gx_dx11_free_target(&d.sceneTarget)
-		if err := check("allocate scene target", C.gx_dx11_new_scene_target(&d.native, w, h, C.UINT(samples), &d.sceneTarget)); err != nil {
+		if err := check("allocate scene target", C.gx_dx11_new_scene_target(d.native, w, h, C.UINT(samples), &d.sceneTarget)); err != nil {
 			return err
 		}
 	}
 	clear := [4]C.float{0, 0, 0, 1}
-	return check("begin scene", C.gx_dx11_begin_capture(&d.native, &d.sceneTarget, &d.sceneCapture, d.native.reverse_depth, &clear[0]))
+	return check("begin scene", C.gx_dx11_begin_capture(d.native, &d.sceneTarget, &d.sceneCapture, d.native.reverse_depth, &clear[0]))
 }
 
 // EndScene restores the window-sized target and resolves the world color.
@@ -60,7 +60,7 @@ func (d *Device) EndScene() error {
 	if d.sceneCapture.target == nil {
 		return fmt.Errorf("DX11 offscreen scene is not active")
 	}
-	C.gx_dx11_end_capture(&d.native, &d.sceneCapture)
+	C.gx_dx11_end_capture(d.native, &d.sceneCapture)
 	d.sceneCapture = C.GXDX11Capture{}
-	return check("resolve scene", C.gx_dx11_resolve_scene(&d.native, &d.sceneTarget))
+	return check("resolve scene", C.gx_dx11_resolve_scene(d.native, &d.sceneTarget))
 }
