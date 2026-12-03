@@ -38,6 +38,15 @@ func TestWindowsRendererComparison(t *testing.T) {
 	glow := clientMeasureInt(t, "GX_MEASURE_GLOW", 0, 0, 2)
 	details := clientMeasureInt(t, "GX_MEASURE_DETAILS", 2, 0, 2)
 	aa := clientMeasureInt(t, "GX_MEASURE_AA", 0, 0, 1) != 0
+	scene := os.Getenv("GX_MEASURE_MAP")
+	switch scene {
+	case "", "village":
+		scene = "village"
+	case "center":
+	default:
+		t.Fatalf("unknown GX_MEASURE_MAP %q", scene)
+	}
+	distance := clientMeasureInt(t, "GX_MEASURE_DISTANCE", 2, 0, 2)
 	camera := os.Getenv("GX_MEASURE_CAMERA")
 	switch camera {
 	case "", "fixed":
@@ -62,6 +71,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	clear := [4]float32{0, 0, 0, 1}
 	var draw func(*App) error
 	var finish, drain func() error
+	var videoMemory func() (uint64, uint64)
 	var adapter string
 	switch api {
 	case "dx11":
@@ -84,6 +94,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 			return nil
 		}
 		finish = device.Finish
+		videoMemory = device.VideoMemory
 	case "vulkan":
 		if present {
 			window, err := vulkan.OpenWindow(win.Window, false)
@@ -95,6 +106,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 			device := window.Device()
 			device.EnableTextureBatches()
 			adapter = device.Name()
+			videoMemory = device.GPUMemory
 			var frames [vulkan.FramesInFlight]*vulkan.Frame
 			defer func() {
 				_ = window.Drain()
@@ -134,6 +146,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 		defer device.Close()
 		device.EnableTextureBatches()
 		adapter = device.Name()
+		videoMemory = device.GPUMemory
 		frame, err := device.NewFrame(uint32(width), uint32(height), false)
 		if err != nil {
 			t.Fatal(err)
@@ -191,7 +204,12 @@ func TestWindowsRendererComparison(t *testing.T) {
 	a.gameMenu.Settings.Glow = glow
 	a.gameMenu.Settings.Details = details
 	a.gameMenu.Settings.AntiAliasing = aa
-	if err := a.Preview("world-stream"); err != nil {
+	a.gameMenu.Settings.VisualDistance = distance
+	preview := "world-stream"
+	if scene == "center" {
+		preview = "world-stream-seam"
+	}
+	if err := a.Preview(preview); err != nil {
 		t.Fatal(err)
 	}
 	pos := a.wv.pos
@@ -297,9 +315,13 @@ func TestWindowsRendererComparison(t *testing.T) {
 		t.Logf("present_calls_per_sec=%.1f (including final GPU drain)", float64(n)*float64(ticksPerSecond)/float64(ticks()-started))
 	}
 	r := clientMeasureSummary(values)
-	t.Logf("api=%s adapter=%q target=%dx%d actors=%d camera=%s glow=%d details=%d aa=%t present=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
-		api, adapter, width, height, actors, camera, glow, details, aa, present, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+	t.Logf("api=%s adapter=%q target=%dx%d actors=%d map1_scene=%s distance=%d camera=%s glow=%d details=%d aa=%t present=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
+		api, adapter, width, height, actors, scene, distance, camera, glow, details, aa, present, r.Samples, r.P50, r.P95, r.P99, r.Mean)
 	t.Logf("world_draws=%+v", a.wv.draws)
+	if videoMemory != nil {
+		used, capacity := videoMemory()
+		t.Logf("video_memory_usage_bytes=%d capacity_bytes=%d", used, capacity)
+	}
 	if finish != nil {
 		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)
 		t.Logf("submission_p50_ms=%.3f submission_p95_ms=%.3f completion_wait_p50_ms=%.3f completion_wait_p95_ms=%.3f draw_calls=%d",

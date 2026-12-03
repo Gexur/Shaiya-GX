@@ -168,6 +168,8 @@ type worldView struct {
 
 type worldDrawBreakdown struct {
 	WorldGeometry    int  `json:"main_map_geometry"`
+	MapOpaque        int  `json:"map_opaque"`
+	MapTranslucent   int  `json:"map_translucent"`
 	Reflected        int  `json:"reflection_pass"`
 	ReflectionReused bool `json:"reflection_reused"`
 	WorldScene       int  `json:"total_world_scene"`
@@ -1015,7 +1017,8 @@ func (a *App) drawWorldView(w, h int) {
 	}
 	beforeVANI := render.DrawCalls()
 	v.world.DrawTranslucentVANI(s)
-	v.draws.WorldGeometry += render.DrawCalls() - beforeVANI
+	v.draws.MapTranslucent = render.DrawCalls() - beforeVANI
+	v.draws.WorldGeometry += v.draws.MapTranslucent
 	for _, e := range v.waterPresentation.effects {
 		e.Draw(s)
 	}
@@ -1051,7 +1054,8 @@ func (a *App) drawWorldContents(eye render.V3, underwater bool) {
 	beforeMap := render.DrawCalls()
 	v.world.DrawOpaque(s)
 	if s.ClipPlane == [4]float32{} {
-		v.draws.WorldGeometry = render.DrawCalls() - beforeMap
+		v.draws.MapOpaque = render.DrawCalls() - beforeMap
+		v.draws.WorldGeometry = v.draws.MapOpaque
 	}
 	if a.editorPreview {
 		a.drawLayoutObjectPreview()
