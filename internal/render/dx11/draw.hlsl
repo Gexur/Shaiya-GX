@@ -10,12 +10,16 @@ struct Fragment {
     float4 color : COLOR0;
 };
 
+cbuffer DrawConstants : register(b0) {
+    column_major float4x4 clipFromObject;
+};
+
 Texture2D diffuse : register(t0);
 SamplerState diffuseSampler : register(s0);
 
 Fragment vertex_main(Vertex vertex) {
     Fragment output;
-    output.position = vertex.position;
+    output.position = mul(clipFromObject, vertex.position);
     output.uv = vertex.uv;
     output.color = vertex.color;
     return output;

@@ -47,11 +47,17 @@ func TestPresentAndResize(t *testing.T) {
 	}
 	defer texture.Close()
 	triangle := []Vertex{
-		{Position: [4]float32{-1, -1, 0.25, 1}, Color: [4]float32{1, 1, 1, 1}},
-		{Position: [4]float32{1, -1, 0.25, 1}, Color: [4]float32{1, 1, 1, 1}},
-		{Position: [4]float32{0, 1, 0.25, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{-1, -1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{1, -1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{0, 1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
 	}
-	if err := d.Draw(triangle, texture, true); err != nil {
+	mesh, err := d.UploadMesh(triangle, []uint32{0, 1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mesh.Close()
+	clipFromObject := [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.25, 1}
+	if err := d.DrawMesh(mesh, texture, clipFromObject); err != nil {
 		t.Fatal(err)
 	}
 	for i := range triangle {

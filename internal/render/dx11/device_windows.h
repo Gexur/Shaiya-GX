@@ -15,6 +15,7 @@ typedef struct {
     ID3D11PixelShader *pixel_shader;
     ID3D11InputLayout *layout;
     ID3D11Buffer *vertices;
+    ID3D11Buffer *transform;
     ID3D11SamplerState *sampler;
     ID3D11RasterizerState *raster;
     ID3D11DepthStencilState *no_depth;
@@ -41,6 +42,11 @@ typedef struct {
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
 HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, const void *pixels, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
+HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
+    const UINT *indices, UINT index_count, ID3D11Buffer **vertex, ID3D11Buffer **index);
+HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
+    UINT count, ID3D11ShaderResourceView *texture, const float *transform);
+void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 void gx_dx11_release_texture(ID3D11ShaderResourceView *view);
 const char *gx_dx11_blob_text(ID3DBlob *blob);
 void gx_dx11_release_blob(ID3DBlob *blob);
