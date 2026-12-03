@@ -205,7 +205,7 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 	equipment := (rt >= 1 && rt <= 25) && !itemHasRestoration(def.Type)
 	yellow := [4]float32{1, 1, 0, 1}
 	if def.Type == 30 || def.Type == 95 {
-		add(label(5181), yellow)
+		add(label(5181), white)
 		// Use the same native target flags as placement. These fields are
 		// overloaded on lapis/lapisias, rather than character requirements.
 		for _, target := range []struct {
@@ -338,11 +338,16 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 		if rest, ok := strings.CutPrefix(price, "Sell:"); ok {
 			id, amount = 5219, rest
 		}
+		owned := false
+		if rest, ok := strings.CutPrefix(price, "Own:"); ok {
+			amount, owned = rest, true
+		}
 		amount = strings.TrimSpace(strings.TrimSuffix(amount, " gold"))
 		if value, err := strconv.ParseUint(amount, 10, 32); err == nil {
-			// Feature 0x24: gold tier colour, red when the buyer falls short.
+			// Feature 0x24: gold tier colour; merchant stock is red when the
+			// buyer falls short, an owned item never is.
 			color := auctionRGB(ui.GoldRGB(uint32(value)))
-			if id == 5220 && bonuses.money != nil && *bonuses.money < uint32(value) {
+			if id == 5220 && !owned && bonuses.money != nil && *bonuses.money < uint32(value) {
 				color = [4]float32{1, 0, 0, 1}
 			}
 			add(label(id)+" : "+ui.GoldText(uint32(value)), color)

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
+	"github.com/Spelunkern/Shaiya-GX/internal/game"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
@@ -25,9 +26,6 @@ func TestInventoryEquipmentTypesAndNoZeroPrice(t *testing.T) {
 		if len(inventoryEquipSlots(typ)) != 0 {
 			t.Fatal("consumable became equipment", typ)
 		}
-	}
-	if itemSellingPrice(0) != "" || itemSellingPrice(17) != "Sell: 17 gold" {
-		t.Fatal("selling price presentation")
 	}
 	if debuffFlash(.25) != float32(63)/255 || debuffFlash(1.25) != float32(63)/255 {
 		t.Fatal("debuff pulse must use elapsed seconds")
@@ -135,5 +133,25 @@ func TestEquipTargetSlotReplacesTheOtherAccessory(t *testing.T) {
 	inv[[2]uint8{0, 10}] = ring(10, 3)
 	if got := equipTargetSlot(slots, newRing, inv); got != 9 {
 		t.Fatal("both identical: first slot", got)
+	}
+}
+
+func TestOwnedItemPriceFollowsMerchant(t *testing.T) {
+	a := inputApp()
+	d := &sdata.Item{Type: 30, Name: "Gem", BuyPrice: 5000, SellPrice: 17}
+	if a.itemOwnPrice(&sdata.Item{}) != "" || a.itemOwnPrice(d) != "Own: 5000 gold" {
+		t.Fatal("owned item shows the purchase price", a.itemOwnPrice(d))
+	}
+	a.state.Details.Money = 0
+	rows := a.itemTooltip(d, nil, 1, a.itemOwnPrice(d)).tooltip
+	last := rows[len(rows)-1]
+	if last.text != a.tr(5220)+" : 5,000" || last.color != auctionRGB(ui.GoldRGB(5000)) {
+		t.Fatal("purchase price row", last)
+	}
+	a.marketUI = &ui.Market{}
+	a.shop.npcID = 7
+	a.state.Entities[7] = &game.Entity{ID: 7, Kind: game.KindNpc, NpcType: 1}
+	if a.itemOwnPrice(d) != "Sell: 17 gold" {
+		t.Fatal("merchant open shows the selling price", a.itemOwnPrice(d))
 	}
 }

@@ -228,7 +228,7 @@ func (a *App) drawInventory(w, h int) {
 		return
 	}
 	left, top := max(0, x-304), min(y+260, max(0, h-110))
-	a.drawItemDetails(def, &it, it.Count, left, top, w, h, itemSellingPrice(def.SellPrice))
+	a.drawItemDetails(def, &it, it.Count, left, top, w, h, a.itemOwnPrice(def))
 	a.tooltipComparison = a.inventoryComparison(key[0], it.Type)
 }
 
@@ -250,7 +250,7 @@ func (a *App) inventoryComparison(bag, typ uint8) tooltipContent {
 	if def == nil {
 		return tooltipContent{}
 	}
-	tip := a.itemTooltip(def, &equipped, equipped.Count, itemSellingPrice(def.SellPrice))
+	tip := a.itemTooltip(def, &equipped, equipped.Count, a.itemOwnPrice(def))
 	tip.tooltipHeader, tip.tooltipHeaderColor = a.tr(6541), ui.RGBColor(0x00ff40)
 	return tip
 }
@@ -288,12 +288,20 @@ func (a *App) useInventoryItem(key [2]uint8) {
 	}
 	a.inventory.tap[key] = a.clock + .12 // the icon is "tapped" like a pressed shortcut
 }
-func itemSellingPrice(price uint32) string {
+
+// itemOwnPrice is the price row of an owned item (0x4a7026): the selling price
+// while a merchant is open, otherwise the purchase price.
+func (a *App) itemOwnPrice(def *sdata.Item) string {
+	label, price := "Own", def.BuyPrice
+	if a.merchantOpen() {
+		label, price = "Sell", def.SellPrice
+	}
 	if price == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Sell: %d gold", price)
+	return fmt.Sprintf("%s: %d gold", label, price)
 }
+
 func (a *App) equipInventoryItem(key [2]uint8) {
 	it, ok := a.state.Inventory[key]
 	if !ok || key[0] == 0 || a.world == nil {

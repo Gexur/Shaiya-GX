@@ -77,7 +77,7 @@ func (a *App) drawBlacksmithDetails(w, h int) {
 	}
 	if it, ok, ghost := a.blacksmithHoveredItem(a.lastMouseX-x, a.lastMouseY-y); ok {
 		if d := a.itemsItem(it.Type, it.TypeID); d != nil {
-			a.drawItemDetails(d, &it, it.Count, 0, 0, w, h, itemSellingPrice(d.SellPrice))
+			a.drawItemDetails(d, &it, it.Count, 0, 0, w, h, a.itemOwnPrice(d))
 			if ghost {
 				a.tooltipMuted = true
 				for i := range a.tooltip {
@@ -108,7 +108,7 @@ func (a *App) drawRecreationDetails(w, h int) {
 		a.tooltipExtra = extra
 		a.tooltip, a.tooltipItem, a.tooltipDescription, a.tooltipSockets, a.tooltipMuted = rows, item, description, sockets, muted
 	}()
-	a.drawItemDetails(d, &it, it.Count, 0, 0, w, h, itemSellingPrice(d.SellPrice))
+	a.drawItemDetails(d, &it, it.Count, 0, 0, w, h, a.itemOwnPrice(d))
 	x, y := a.blacksmithUI.Origin(w, h)
 	position := [2]int{x + ui.BlacksmithWidth + 8, y + 90}
 	a.drawSharedTooltipAt(w, h, &position)
