@@ -64,7 +64,7 @@ func (s *fieldStream) rebuildTerrainBatches(dirty map[terrainBatchKey]bool) {
 						if cpu == nil {
 							cpu = buildTerrainBatch(s.world, group)
 						}
-						batch = &terrainBatch{mesh: s.assets.newMesh(cpu.vertices, cpu.indices), material: p.terrain, cells: cpu.cells}
+						batch = &terrainBatch{mesh: s.assets.uploadMesh(cpu.vertices, cpu.indices, true), material: p.terrain, cells: cpu.cells}
 						s.terrainBatches[group] = batch
 					}
 					p.rangeInBatch = batch.cells[dz*terrainBatchCells+dx]

@@ -346,6 +346,10 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     return S_OK;
 }
 
+HRESULT gx_dx11_terrain_indices(GXDX11 *dx, const UINT *indices, UINT count, ID3D11Buffer **buffer) {
+    return immutable_buffer(dx, count * sizeof(*indices), D3D11_BIND_INDEX_BUFFER, indices, buffer);
+}
+
 HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index, UINT count,
     ID3D11ShaderResourceView *tile, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light,
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,

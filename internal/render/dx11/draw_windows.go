@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/bits"
 	"runtime"
+	"slices"
 	"unsafe"
 
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
@@ -168,6 +169,10 @@ type Mesh struct {
 	vertex, index *C.ID3D11Buffer
 	count         C.UINT
 	borrowed      bool
+	terrainSource []uint32
+	terrainRanges []IndexRange
+	terrainIndex  *C.ID3D11Buffer
+	terrainCount  C.UINT
 }
 
 func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
@@ -187,6 +192,15 @@ func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) 
 		return nil, err
 	}
 	return mesh, nil
+}
+
+// UploadTerrainMesh retains the original indices to compact visible cell ranges.
+func (d *Device) UploadTerrainMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
+	mesh, err := d.UploadMesh(vertices, indices)
+	if err == nil {
+		mesh.terrainSource = slices.Clone(indices)
+	}
+	return mesh, err
 }
 
 // StreamMesh uploads transient geometry. Draw the returned mesh before the
@@ -217,6 +231,9 @@ func (m *Mesh) Close() {
 	if m.vertex != nil {
 		C.gx_dx11_release_buffer(m.vertex)
 		C.gx_dx11_release_buffer(m.index)
+		if m.terrainIndex != nil {
+			C.gx_dx11_release_buffer(m.terrainIndex)
+		}
 		*m = Mesh{}
 	}
 }
@@ -449,11 +466,38 @@ type TerrainStyle struct {
 	Base     bool
 }
 
+// compactTerrain reuses the last visible index selection across material passes
+// and frames. The original buffer still serves full and contiguous selections.
+func (d *Device) compactTerrain(mesh *Mesh, ranges []IndexRange) error {
+	if slices.Equal(ranges, mesh.terrainRanges) {
+		return nil
+	}
+	d.terrainIndices = d.terrainIndices[:0]
+	for _, span := range ranges {
+		d.terrainIndices = append(d.terrainIndices, mesh.terrainSource[span.First:span.First+span.Count]...)
+	}
+	if len(d.terrainIndices) == 0 || len(d.terrainIndices) > 1<<26 {
+		return fmt.Errorf("DX11 terrain selection requires valid triangles")
+	}
+	var replacement *C.ID3D11Buffer
+	count := C.UINT(len(d.terrainIndices))
+	if err := check("upload visible terrain indices", C.gx_dx11_terrain_indices(&d.native,
+		(*C.UINT)(unsafe.Pointer(&d.terrainIndices[0])), count, &replacement)); err != nil {
+		return err
+	}
+	if mesh.terrainIndex != nil {
+		C.gx_dx11_release_buffer(mesh.terrainIndex)
+	}
+	mesh.terrainIndex, mesh.terrainCount = replacement, count
+	mesh.terrainRanges = append(mesh.terrainRanges[:0], ranges...)
+	return nil
+}
+
 // DrawTerrain binds the section material once and draws its visible cell ranges.
-func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, transform [16]float32, style TerrainStyle, ranges []IndexRange) error {
+func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, transform [16]float32, style TerrainStyle, ranges []IndexRange) (int, error) {
 	if mesh == nil || mesh.vertex == nil || tile == nil || tile.view == nil ||
 		mask == nil || mask.view == nil || style.TileSize <= 0 {
-		return fmt.Errorf("DX11 terrain requires a mesh, mask, tile and positive tile size")
+		return 0, fmt.Errorf("DX11 terrain requires a mesh, mask, tile and positive tile size")
 	}
 	constants := C.GXDX11DrawConstants{tile_size: C.float(style.TileSize), alpha_ref: 7.5 / 255}
 	for i, value := range transform {
@@ -475,16 +519,24 @@ func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 		constants.alpha_ref = -1
 		constants.layer_bit = 0
 	}
+	index, count := mesh.index, mesh.count
 	var nativeRanges *C.GXDX11Range
 	if len(ranges) != 0 {
 		for _, span := range ranges {
 			if span.First > uint32(mesh.count) || span.Count > uint32(mesh.count)-span.First {
-				return fmt.Errorf("DX11 terrain range %v exceeds mesh index count %d", span, mesh.count)
+				return 0, fmt.Errorf("DX11 terrain range %v exceeds mesh index count %d", span, mesh.count)
 			}
 		}
-		nativeRanges = (*C.GXDX11Range)(unsafe.Pointer(&ranges[0]))
+		if len(ranges) > 1 && mesh.terrainSource != nil {
+			if err := d.compactTerrain(mesh, ranges); err != nil {
+				return 0, err
+			}
+			index, count, ranges = mesh.terrainIndex, mesh.terrainCount, nil
+		} else {
+			nativeRanges = (*C.GXDX11Range)(unsafe.Pointer(&ranges[0]))
+		}
 	}
-	return check("draw terrain", C.gx_dx11_draw_terrain(&d.native, mesh.vertex, mesh.index, mesh.count,
+	return max(1, len(ranges)), check("draw terrain", C.gx_dx11_draw_terrain(&d.native, mesh.vertex, index, count,
 		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges))))
 }
 

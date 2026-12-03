@@ -3,6 +3,8 @@
 package scene
 
 import (
+	"bytes"
+	"image"
 	"image/color"
 	"os"
 	"path"
@@ -80,7 +82,7 @@ func TestDX11FieldTerrain(t *testing.T) {
 	const cells = 64
 	start := (w.side - 1 - cells) / 8 * 4
 	vertices, indices := outTerrain(w, start, start, cells, cells, 0, 0)
-	mesh := assets.newMesh(vertices, indices)
+	mesh := assets.uploadMesh(vertices, indices, true)
 	if err := assets.RenderError(); err != nil {
 		t.Fatal(err)
 	}
@@ -90,27 +92,50 @@ func TestDX11FieldTerrain(t *testing.T) {
 	ground := w.Height(center, center)
 	view := render.LookAtLH(render.V3{center, ground + 150, center}, render.V3{center, ground, center}, render.V3{0, 0, 1})
 	projection := render.OrthoOffCenterLH(-32, 32, -24, 24, 0.1, 512)
-	if err := device.Clear([4]float32{1, 0, 1, 1}); err != nil {
-		t.Fatal(err)
-	}
 	scene := render.NewDX11Scene3D(device)
 	scene.View, scene.Proj = view, projection
-	scene.Begin()
-	before := render.DrawCalls()
 	mask := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{255, 255, 255, 255}}}, false)
 	if !mask.Valid() {
 		t.Fatalf("upload terrain mask: %v", assets.RenderError())
 	}
 	defer mask.Delete()
-	split := uint32(len(indices) / 6 * 3)
-	scene.SetTerrainRanges([]render.TerrainRange{{Count: split}, {First: split, Count: uint32(len(indices)) - split}})
-	scene.DrawTerrainSplats(mesh, []render.TerrainSplat{{Tile: texture, Mask: mask, TileSize: tileSize}}, nil, nil, 2)
-	scene.End()
-	if calls := render.DrawCalls() - before; calls != 1 {
-		t.Fatalf("contiguous terrain ranges used %d draws, want one", calls)
-	}
-	if err := scene.DX11Error(); err != nil {
+	reference := assets.newMesh(vertices, indices)
+	defer reference.Delete()
+	if err := assets.RenderError(); err != nil {
 		t.Fatal(err)
+	}
+	drawTerrain := func(mesh *render.Mesh, ranges []render.TerrainRange, wantCalls int) *image.RGBA {
+		t.Helper()
+		if err := device.Clear([4]float32{1, 0, 1, 1}); err != nil {
+			t.Fatal(err)
+		}
+		before := render.DrawCalls()
+		scene.Begin()
+		scene.SetTerrainRanges(ranges)
+		scene.DrawTerrainSplats(mesh, []render.TerrainSplat{{Tile: texture, Mask: mask, TileSize: tileSize}}, nil, nil, len(ranges))
+		scene.End()
+		if err := scene.DX11Error(); err != nil {
+			t.Fatal(err)
+		}
+		if calls := render.DrawCalls() - before; calls != wantCalls {
+			t.Fatalf("terrain used %d draws, want %d", calls, wantCalls)
+		}
+		frame, err := device.Capture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return frame
+	}
+	split := uint32(len(indices) / 6 * 3)
+	for _, gap := range []uint32{6, 192} {
+		ranges := []render.TerrainRange{{Count: split}, {First: split + gap, Count: uint32(len(indices)) - split - gap}}
+		want := drawTerrain(reference, ranges, 2)
+		for range 2 {
+			got := drawTerrain(mesh, ranges, 1)
+			if !bytes.Equal(got.Pix, want.Pix) {
+				t.Fatalf("compact terrain changed frame pixels for a gap of %d indices", gap)
+			}
+		}
 	}
 	green := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{0, 255, 0, 255}}}, false)
 	if !green.Valid() {
@@ -125,7 +150,7 @@ func TestDX11FieldTerrain(t *testing.T) {
 	sprites := render.NewDX11Sprites(16, device)
 	defer sprites.Delete()
 	sprites.Begin(width, height)
-	before = render.DrawCalls()
+	before := render.DrawCalls()
 	sprites.Draw(green, 4, 4, 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 1})
 	sprites.Draw(blue, 16, 16, 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 1})
 	sprites.End()

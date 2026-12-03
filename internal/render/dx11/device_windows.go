@@ -16,7 +16,8 @@ import (
 
 // Device must be used and closed on the window thread.
 type Device struct {
-	native C.GXDX11
+	native         C.GXDX11
+	terrainIndices []uint32
 }
 
 // Open creates a hardware device and a flip-model swap chain for a Win32 HWND.

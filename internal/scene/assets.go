@@ -93,6 +93,7 @@ type alternateAssetDevice struct {
 	skin         func([]render.SkinVertex, []uint32) (*render.SkinMesh, error)
 	mesh         func([]render.Vertex, []uint32) (*render.Mesh, error)
 	texture      func(img.Texture, img.Texture, bool) (*render.Texture, error)
+	terrainMesh  func([]render.Vertex, []uint32) (*render.Mesh, error)
 	prepareWorld func(img.Texture) (img.Texture, error)
 	err          error
 }
@@ -141,8 +142,16 @@ func (s *Assets) RenderError() error {
 }
 
 func (s *Assets) newMesh(vertices []render.Vertex, indices []uint32) *render.Mesh {
+	return s.uploadMesh(vertices, indices, false)
+}
+
+func (s *Assets) uploadMesh(vertices []render.Vertex, indices []uint32, terrain bool) *render.Mesh {
 	if s.alternate != nil {
-		mesh, err := s.alternate.mesh(vertices, indices)
+		upload := s.alternate.mesh
+		if terrain {
+			upload = s.alternate.terrainMesh
+		}
+		mesh, err := upload(vertices, indices)
 		if err != nil {
 			if s.alternate.err == nil {
 				s.alternate.err = err

@@ -18,6 +18,9 @@ func NewDX11Assets(arc *archive.Archive, device *dx11.Device, mips img.MipRefere
 		mesh: func(vertices []render.Vertex, indices []uint32) (*render.Mesh, error) {
 			return render.NewDX11Mesh(device, vertices, indices)
 		},
+		terrainMesh: func(vertices []render.Vertex, indices []uint32) (*render.Mesh, error) {
+			return render.NewDX11TerrainMesh(device, vertices, indices)
+		},
 		prepareWorld: policy.prepareWorldTexture,
 		texture: func(source, pixels img.Texture, world bool) (*render.Texture, error) {
 			return render.UploadDX11Texture(device, source, pixels, world)

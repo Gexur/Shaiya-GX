@@ -31,13 +31,21 @@ func UploadDX11Texture(device *dx11.Device, source, pixels img.Texture, world bo
 
 // NewDX11Mesh uploads GX geometry while retaining its bounds for scene culling.
 func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mesh, error) {
+	return uploadDX11Mesh(device.UploadMesh, vertices, indices)
+}
+
+func NewDX11TerrainMesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mesh, error) {
+	return uploadDX11Mesh(device.UploadTerrainMesh, vertices, indices)
+}
+
+func uploadDX11Mesh(upload func([]dx11.Vertex, []uint32) (*dx11.Mesh, error), vertices []Vertex, indices []uint32) (*Mesh, error) {
 	m := &Mesh{immutable: true}
 	m.updateBounds(vertices)
 	if len(vertices) == 0 || len(indices) == 0 {
 		return m, nil
 	}
 	payload := fillDX11Vertices(nil, vertices)
-	native, err := device.UploadMesh(payload, indices)
+	native, err := upload(payload, indices)
 	if err != nil {
 		return nil, err
 	}
@@ -178,12 +186,13 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 					terrainRanges = append(terrainRanges, dx11.IndexRange{First: span.First, Count: span.Count})
 				}
 			}
-			if err := device.DrawTerrain(native, dx11Texture(layer.Tile), dx11Texture(layer.Mask),
+			calls, err := device.DrawTerrain(native, dx11Texture(layer.Tile), dx11Texture(layer.Mask),
 				dx11Texture(light), dx11Texture(blocks), transform,
-				dx11.TerrainStyle{Scene: nativeDX11Scene(state), TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges); err != nil {
+				dx11.TerrainStyle{Scene: nativeDX11Scene(state), TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges)
+			if err != nil {
 				return err
 			}
-			drawCalls += max(1, len(terrainRanges))
+			drawCalls += calls
 			return nil
 		},
 		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
