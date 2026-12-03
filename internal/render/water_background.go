@@ -13,6 +13,9 @@ func (s *Scene3D) CaptureWaterBackground() {
 // The texture retains the full viewport size and screen-space coordinates.
 func (s *Scene3D) CaptureWaterBackgroundRegion(region ScreenRegion) {
 	if s.UsesDX11() {
+		if s.dx11Error == nil {
+			s.waterBackground, s.dx11Error = s.dx11CopyColor(region, s.waterBackground)
+		}
 		return
 	}
 	if s.UsesVulkan() {

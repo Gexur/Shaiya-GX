@@ -79,6 +79,8 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination,
 		NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
 		Reflection: dx11Texture(style.reflection), ReflectionWeight: style.reflectionWeight,
+		WaterBackground: dx11Texture(style.waterBackground), WaterTime: style.waterTime, WaterBelow: style.waterBelow,
+		WaterNormals: [2]*dx11.Texture{dx11Texture(style.waterNormals[0]), dx11Texture(style.waterNormals[1])},
 	}
 	if len(style.instances) == 0 {
 		if err := device.DrawMesh(native, diffuse, clipFromObject, options); err != nil {
@@ -110,6 +112,19 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var instances [dx11.MaxInstances]dx11.Instance
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11CopyColor: func(region ScreenRegion, previous *Texture) (*Texture, error) {
+			w, h := device.Size()
+			x, y, width, height := region.Pixels(int32(w), int32(h))
+			if width == 0 || height == 0 {
+				return previous, nil
+			}
+			if previous == nil || previous.W != w || previous.H != h {
+				previous.Delete()
+				previous = &Texture{W: w, H: h, alternate: &dx11.Texture{}}
+			}
+			err := device.CopyColor(dx11Texture(previous), int(x), h-int(y+height), int(width), int(height))
+			return previous, err
+		},
 		dx11NewWater: func(w, h int) (*WaterTarget, error) {
 			target, err := device.NewTarget(w, h)
 			if err != nil {

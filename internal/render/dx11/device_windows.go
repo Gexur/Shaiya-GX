@@ -205,3 +205,15 @@ func (d *Device) sceneDepth(value float32) float32 {
 	}
 	return value
 }
+
+// Size returns the dimensions of the active render target.
+func (d *Device) Size() (int, int) { return int(d.native.width), int(d.native.height) }
+
+// CopyColor copies a top-left pixel region into a same-sized shader texture.
+func (d *Device) CopyColor(texture *Texture, x, y, width, height int) error {
+	if texture == nil || texture.borrowed || x < 0 || y < 0 || width <= 0 || height <= 0 {
+		return fmt.Errorf("DX11 color copy requires an owned texture and a valid region")
+	}
+	return check("copy scene color", C.gx_dx11_copy_color(&d.native,
+		C.UINT(x), C.UINT(y), C.UINT(width), C.UINT(height), &texture.view))
+}

@@ -274,7 +274,7 @@ HRESULT gx_dx11_begin_capture(GXDX11 *dx, const GXDX11Target *target, GXDX11Capt
     dx->height = target->height;
 
     // The previous pass can still have this target bound for sampling.
-    ID3D11ShaderResourceView *empty[6] = {0};
+    ID3D11ShaderResourceView *empty[9] = {0};
     ID3D11DeviceContext_PSSetShaderResources(dx->context, 0, ARRAYSIZE(empty), empty);
     return gx_dx11_clear(dx, clear[0], clear[1], clear[2], clear[3]);
 }
@@ -286,4 +286,35 @@ void gx_dx11_end_capture(GXDX11 *dx, const GXDX11Capture *capture) {
     dx->width = capture->width;
     dx->height = capture->height;
     dx->reverse_depth = capture->reverse_depth;
+}
+
+HRESULT gx_dx11_copy_color(GXDX11 *dx, UINT x, UINT y, UINT width, UINT height, ID3D11ShaderResourceView **copy) {
+    if (!dx->target || x >= dx->width || y >= dx->height ||
+        width == 0 || height == 0 || width > dx->width - x || height > dx->height - y) return E_INVALIDARG;
+    HRESULT hr = S_OK;
+    if (!*copy) {
+        const D3D11_TEXTURE2D_DESC desc = {
+            .Width = dx->width, .Height = dx->height, .MipLevels = 1, .ArraySize = 1,
+            .Format = DXGI_FORMAT_R8G8B8A8_UNORM, .SampleDesc = {1, 0},
+            .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+        };
+        ID3D11Texture2D *texture = NULL;
+        hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &texture);
+        if (SUCCEEDED(hr)) {
+            hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)texture, NULL, copy);
+            ID3D11Texture2D_Release(texture);
+        }
+        if (FAILED(hr)) return hr;
+    }
+    ID3D11Resource *source = NULL, *destination = NULL;
+    ID3D11RenderTargetView_GetResource(dx->target, &source);
+    ID3D11ShaderResourceView_GetResource(*copy, &destination);
+    ID3D11ShaderResourceView *empty = NULL;
+    ID3D11DeviceContext_PSSetShaderResources(dx->context, 6, 1, &empty);
+    ID3D11DeviceContext_OMSetRenderTargets(dx->context, 0, NULL, NULL);
+    const D3D11_BOX box = {x, y, 0, x + width, y + height, 1};
+    ID3D11DeviceContext_CopySubresourceRegion(dx->context, destination, 0, x, y, 0, source, 0, &box);
+    ID3D11Resource_Release(destination);
+    ID3D11Resource_Release(source);
+    return S_OK;
 }

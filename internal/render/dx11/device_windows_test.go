@@ -322,6 +322,31 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{G: 191, A: 255}) {
 		t.Fatalf("reflected pixel = %v, want the green reflection target", got)
 	}
+	if err := d.Clear([4]float32{1, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	background := new(Texture)
+	defer background.Close()
+	if err := d.CopyColor(background, width/4, height/4, width/2, height/2); err != nil {
+		t.Fatal(err)
+	}
+	normal, err := d.UploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{128, 128, 255, 255}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer normal.Close()
+	water.WaterBackground, water.WaterNormals = background, [2]*Texture{normal, normal}
+	water.Scene.ViewDepth[3] = 1
+	if err := d.DrawMesh(mesh, nil, clipFromObject, water); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got.R < 189 || got.R > 191 || got.G < 176 || got.G > 178 || got.B < 129 || got.B > 131 || got.A != 255 {
+		t.Fatalf("water pixel = %v, want the mixed reflection and refraction near {190 177 130 255}", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

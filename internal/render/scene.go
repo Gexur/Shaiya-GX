@@ -23,6 +23,10 @@ type dx11Instance struct {
 }
 
 type dx11ModelStyle struct {
+	waterBackground                 *Texture
+	waterNormals                    [2]*Texture
+	waterTime                       float32
+	waterBelow                      bool
 	reflection                      *Texture
 	reflectionWeight                float32
 	shadowMode                      uint32
@@ -42,6 +46,7 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
+	dx11CopyColor    func(ScreenRegion, *Texture) (*Texture, error)
 	dx11NewWater     func(int, int) (*WaterTarget, error)
 	dx11NewShadow    func() (*ShadowMap, error)
 	dx11Capture      func(int, int, func()) (*Texture, error)
@@ -233,6 +238,8 @@ func (s *Scene3D) DrawWater(m *Mesh, t *Texture, tileSize float32, tint [4]float
 		style := dx11ModelStyle{tint: tint, alphaRef: -1, blend: true, tileSize: max(tileSize, 1)}
 		if target := s.WaterReflection; target != nil && target.Ready() {
 			style.reflection, style.reflectionWeight = target.nativeTexture, .1
+			style.waterBackground = s.waterBackground
+			style.waterNormals, style.waterTime, style.waterBelow = s.WaterNormals, s.WaterTime, s.WaterBelow
 			if s.WaterBelow {
 				style.reflectionWeight = .5
 			}

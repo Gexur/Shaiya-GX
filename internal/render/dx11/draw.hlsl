@@ -53,6 +53,9 @@ cbuffer DrawConstants : register(b0) {
     float3 shadowPadding;
     float4 waterViewport;
     float waterReflect;
+    float waterTime;
+    uint waterNormals;
+    uint waterBelow;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -76,6 +79,9 @@ Texture2D terrainLight : register(t2);
 Texture2D terrainBlocks : register(t3);
 Texture2D<float> worldDepth : register(t4);
 Texture2D waterReflection : register(t5);
+Texture2D waterBackground : register(t6);
+Texture2D waterNormalA : register(t7);
+Texture2D waterNormalB : register(t8);
 SamplerState diffuseSampler : register(s0);
 SamplerState clampSampler : register(s1);
 
@@ -201,7 +207,29 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
     }
     if (waterReflect > 0.0) {
         float2 screenUV = fragment.position.xy * waterViewport.xy;
-        color.rgb = lerp(color.rgb, waterReflection.Sample(clampSampler, screenUV).rgb, waterReflect);
+        if (waterNormals != 0) {
+            float2 base = fragment.worldXZ * (2000.0 / 4096.0);
+            float2 n = waterNormalA.Sample(diffuseSampler, base * 0.15 + float2(0, waterTime * 0.045)).xy * 0.65;
+            n += waterNormalA.Sample(diffuseSampler, base * 0.17 + float2(0, waterTime * 0.015)).xy * 0.45;
+            n += waterNormalB.Sample(diffuseSampler, base * 0.50 + float2(0, waterTime * 0.090)).xy * 0.16;
+            n += waterNormalB.Sample(diffuseSampler, base * 0.55 + float2(0, waterTime * 0.030)).xy * 0.14;
+            n -= 0.7;
+            float divisor = max(fragment.scene.y, 0.1);
+            // DXGI render-target coordinates start at the top left.
+            float2 reflectedOffset = (n + float2(0, -0.25)) * float2(-0.128, 0.128) / divisor;
+            float2 refractedOffset = n * float2(0.07, -0.07) / divisor;
+            float3 water;
+            if (waterBelow != 0) {
+                water = waterReflection.Sample(clampSampler, screenUV + refractedOffset).rgb;
+            } else {
+                float3 reflected = waterReflection.Sample(clampSampler, screenUV + reflectedOffset).rgb;
+                float3 refracted = waterBackground.Sample(clampSampler, screenUV + refractedOffset).rgb;
+                water = lerp(lerp(refracted, reflected, 0.5), float3(0.25, 0.62, 0.40), 0.05);
+            }
+            color.rgb = lerp(color.rgb, water, 0.5);
+        } else {
+            color.rgb = lerp(color.rgb, waterReflection.Sample(clampSampler, screenUV).rgb, waterReflect);
+        }
     }
     color.rgb = apply_fog(color.rgb * fragment.scene.x, fragment.scene.y);
     return color;

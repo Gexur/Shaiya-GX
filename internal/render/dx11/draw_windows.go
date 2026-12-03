@@ -257,6 +257,10 @@ type Instance struct {
 const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
+	WaterBackground                 *Texture
+	WaterNormals                    [2]*Texture
+	WaterTime                       float32
+	WaterBelow                      bool
 	Reflection                      *Texture
 	ReflectionWeight                float32
 	ShadowMode                      uint32
@@ -292,12 +296,24 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	style.Scene.apply(&constants)
 	constants.shadow_mode = C.UINT(style.ShadowMode)
 	constants.uv_offset = [2]C.float{C.float(style.UVOffset[0]), C.float(style.UVOffset[1])}
-	var reflection *C.ID3D11ShaderResourceView
+	var water C.GXDX11Water
 	if style.Reflection != nil && style.Reflection.view != nil {
-		reflection = style.Reflection.view
+		water.reflection = style.Reflection.view
 		constants.water_reflect = C.float(style.ReflectionWeight)
 		constants.water_viewport[0] = 1 / C.float(d.native.width)
 		constants.water_viewport[1] = 1 / C.float(d.native.height)
+		if style.WaterBackground != nil {
+			water.background = style.WaterBackground.view
+		}
+		if style.WaterBelow {
+			constants.water_below = 1
+		}
+		a, b := style.WaterNormals[0], style.WaterNormals[1]
+		if a != nil && a.view != nil && b != nil && b.view != nil && (style.WaterBelow || water.background != nil) {
+			water.normal_a, water.normal_b = a.view, b.view
+			constants.water_normals = 1
+			constants.water_time = C.float(style.WaterTime)
+		}
 	}
 	var light *C.ID3D11ShaderResourceView
 	if style.Lightmap != nil && style.Lightmap.view != nil {
@@ -351,7 +367,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if style.PointMip {
 		pointMip = 1
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, reflection, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances))))
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances))))
 }
 
 type SpriteStyle struct {

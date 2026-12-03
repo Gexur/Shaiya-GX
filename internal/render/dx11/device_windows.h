@@ -66,6 +66,7 @@ typedef struct {
 
 HRESULT gx_dx11_new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target);
 void gx_dx11_free_target(GXDX11Target *target);
+HRESULT gx_dx11_copy_color(GXDX11 *dx, UINT x, UINT y, UINT width, UINT height, ID3D11ShaderResourceView **copy);
 HRESULT gx_dx11_begin_capture(GXDX11 *dx, const GXDX11Target *target, GXDX11Capture *capture, BOOL reverse, const float *clear);
 void gx_dx11_end_capture(GXDX11 *dx, const GXDX11Capture *capture);
 HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height);
@@ -126,7 +127,9 @@ typedef struct {
     float shadow_padding[3];
     float water_viewport[4];
     float water_reflect;
-    float water_padding[3];
+    float water_time;
+    UINT water_normals;
+    UINT water_below;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -148,8 +151,15 @@ HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
 typedef struct {
     float transform[16], world[16], view_depth[4], tint[4];
 } GXDX11Instance;
+typedef struct {
+    ID3D11ShaderResourceView *reflection;
+    ID3D11ShaderResourceView *background;
+    ID3D11ShaderResourceView *normal_a;
+    ID3D11ShaderResourceView *normal_b;
+} GXDX11Water;
+
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
-    UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light, ID3D11ShaderResourceView *reflection,
+    UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light, const GXDX11Water *water,
     const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
