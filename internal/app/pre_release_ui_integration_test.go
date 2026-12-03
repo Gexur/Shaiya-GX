@@ -84,7 +84,7 @@ func TestStatusAndPotionNativeFieldsGL(t *testing.T) {
 			a.statusUI.Expanded = true
 			a.state.Details.StatPoint = 2
 			packet := proto.NewWriter(proto.CharacterAdditionalStats)
-			for _, value := range [12]uint32{28, 22, 23, 24, 21, 25, 100, 110, 60, 65, 40, 30} {
+			for _, value := range [12]uint32{28, 18, 23, 24, 21, 25, 100, 110, 60, 65, 40, 30} {
 				packet.U32(value)
 			}
 			if _, err := a.state.Apply(packet.Bytes()); err != nil {
@@ -97,7 +97,7 @@ func TestStatusAndPotionNativeFieldsGL(t *testing.T) {
 			if !view.Known || view.Stats.Str != 28 || view.Base[0] != 20 || a.statusUI.Draft != (proto.StatPoints{1}) {
 				t.Fatalf("confirmed stats and base draft did not stay independent: %+v, draft %v", view, a.statusUI.Draft)
 			}
-			t.Log("rendered confirmed STR 28 alongside base STR 20 with one draft point")
+			t.Log("rendered base STR 20 with a +8 modifier and one independent draft point")
 		}
 		gl.Viewport(0, 0, 800, 600)
 		gl.ClearColor(.15, .15, .15, 1)

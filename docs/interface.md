@@ -376,6 +376,11 @@ the native temporary -6px offset is compensated before its final draw.
 Own kills come from 0x020E/0x0105 and other players' from 0x0522; a character
 without kills shows no icon.
 
+The Status window shows each base attribute in white. Base includes the
+class and race defaults, automatic level gains and assigned points.
+Equipment and combat effects contribute to the signed modifier beside it.
+Bonuses are yellow, penalties are red, and zero modifiers are omitted.
+
 In the expanded Status window, tap **+** to allocate one point or hold it to add ten points per second after a short delay. **Apply** sends the draft to World for confirmation.
 
 Status (T) shows server-confirmed kills, deaths, duel victories and defeats.

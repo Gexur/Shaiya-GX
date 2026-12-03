@@ -12,12 +12,12 @@ func TestStatusDisplayUsesConfirmedAttributes(t *testing.T) {
 		Base:  proto.StatPoints{20, 21, 22, 23, 24, 25},
 		Stats: proto.AdditionalStats{Str: 28, Rec: 32, Int: 17, Wis: 65536, Dex: 0, Luc: 38},
 	}
-	if got, want := state.displayedAttributes(), ([6]uint32{20, 22, 23, 24, 21, 25}); got != want {
+	if got, want := state.displayedAttributes(), ([6]statusAttribute{{20, 0}, {22, 0}, {23, 0}, {24, 0}, {21, 0}, {25, 0}}); got != want {
 		t.Fatalf("base attributes before the first snapshot = %v, want %v", got, want)
 	}
 	state.Known = true
-	if got, want := state.displayedAttributes(), ([6]uint32{28, 32, 17, 65536, 0, 38}); got != want {
-		t.Fatalf("confirmed attribute totals = %v, want %v", got, want)
+	if got, want := state.displayedAttributes(), ([6]statusAttribute{{20, 8}, {22, 10}, {23, -6}, {24, 65512}, {21, -21}, {25, 13}}); got != want {
+		t.Fatalf("confirmed base and signed attribute modifiers = %v, want %v", got, want)
 	}
 }
 

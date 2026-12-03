@@ -53,18 +53,24 @@ type StatusState struct {
 // Display order STR/REC/INT/WIS/DEX/LUC differs from the allocation wire order.
 var statOrder = [...]int{0, 2, 3, 4, 1, 5}
 
+type statusAttribute struct {
+	base  uint16
+	extra int64
+}
+
 // displayedAttributes returns the main grid in STR/REC/INT/WIS/DEX/LUC order.
-// The base allocation values are shown until an additional-stats snapshot arrives.
-func (s StatusState) displayedAttributes() [6]uint32 {
-	if s.Known {
-		d := s.Stats
-		return [6]uint32{d.Str, d.Rec, d.Int, d.Wis, d.Dex, d.Luc}
-	}
-	var base [6]uint32
+func (s StatusState) displayedAttributes() [6]statusAttribute {
+	d := s.Stats
+	total := [...]uint32{d.Str, d.Rec, d.Int, d.Wis, d.Dex, d.Luc}
+	var attributes [6]statusAttribute
 	for i, index := range statOrder {
-		base[i] = uint32(s.Base[index])
+		base := s.Base[index]
+		attributes[i].base = base
+		if s.Known {
+			attributes[i].extra = int64(total[i]) - int64(base)
+		}
 	}
-	return base
+	return attributes
 }
 
 func StatusOrigin(w, h int, expanded bool) (int, int) {
@@ -250,20 +256,28 @@ func (v *Status) buttons() []*Button {
 
 // The original field insets are 15 pixels tall on both status frames.
 func drawStatusValue(s render.QuadDrawer, f *Font, value string, x, y, width int, tint ...[4]float32) {
-	if value == "" {
-		return
-	}
-	const height = 15
-	textWidth := float32(f.Width(value))
-	textHeight := float32(f.Height)
-	scale := min(float32(1), float32(width-4)/max(1, textWidth), height/max(1, textHeight))
-	left := x + int((float32(width)-textWidth*scale)/2)
-	top := y + int((height-textHeight*scale)/2)
 	color := white
 	if len(tint) > 0 {
 		color = tint[0]
 	}
-	f.DrawScaled(s, value, float32(left), float32(top), scale, color, 0)
+	drawStatusValueParts(s, f, value, "", x, y, width, color, white)
+}
+
+func drawStatusValueParts(s render.QuadDrawer, f *Font, base, extra string, x, y, width int, baseTint, extraTint [4]float32) {
+	if base == "" {
+		return
+	}
+	const height = 15
+	baseWidth := float32(f.Width(base))
+	textWidth := baseWidth + float32(f.Width(extra))
+	textHeight := float32(f.Height)
+	scale := min(float32(1), float32(width-4)/max(1, textWidth), height/max(1, textHeight))
+	left := float32(x) + float32(int((float32(width)-textWidth*scale)/2))
+	top := float32(y + int((height-textHeight*scale)/2))
+	f.DrawScaled(s, base, left, top, scale, baseTint, 0)
+	if extra != "" {
+		f.DrawScaled(s, extra, left+baseWidth*scale, top, scale, extraTint, 0)
+	}
 }
 
 func (v *Status) Draw(s render.QuadDrawer, f *Font, w, h int, state StatusState) {
@@ -292,8 +306,20 @@ func (v *Status) Draw(s render.QuadDrawer, f *Font, w, h int, state StatusState)
 	text(state.Class, left, 79, columnWidth)
 	text(state.Title, left, 99, 183)
 	text(fmt.Sprintf("%d / %d", state.Details.Exp, state.Details.NextExp), left, 132, 183)
-	for i, value := range state.displayedAttributes() {
-		text(fmt.Sprint(value), left+i/3*(right-left), statusAttributeTop+i%3*statusAttributeStep, columnWidth)
+	for i, attr := range state.displayedAttributes() {
+		// The original draw routine (0x503ee0) centers the combined
+		// text, then colors only the signed modifier.
+		var extra string
+		tint := [4]float32{1, 1, 0, 1}
+		switch {
+		case attr.extra > 0:
+			extra = fmt.Sprintf(" + %d", attr.extra)
+		case attr.extra < 0:
+			extra = fmt.Sprintf(" - %d", -attr.extra)
+			tint = [4]float32{1, 0, 0, 1}
+		}
+		drawStatusValueParts(s, f, fmt.Sprint(attr.base), extra, mainX+left+i/3*(right-left),
+			y+statusAttributeTop+i%3*statusAttributeStep, columnWidth, white, tint)
 	}
 	text(fmt.Sprint(state.Points), right, 232, columnWidth)
 	for i, pool := range []Resource{{state.HP, state.Details.MaxHP}, {state.MP, state.Details.MaxMP}, {state.SP, state.Details.MaxSP}} {
