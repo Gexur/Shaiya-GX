@@ -440,6 +440,38 @@ func TestLuaWorldAI17PausesAttacksForFiveSeconds(t *testing.T) {
 	}
 }
 
+func TestLuaWorldAI19RecruitsAtEscapeOrigin(t *testing.T) {
+	sh, h := luaWorldFixture(t, 19)
+	ally := db.MustDefs().Mobs[2473]
+	sh.entities.Mobs = append(sh.entities.Mobs,
+		NewStaticMob(ally, 2473, 104, 100, nil, 0),
+		NewStaticMob(ally, 2473, 125, 100, nil, 0),
+	)
+	h.mob = &sh.entities.Mobs[0]
+	h.mob.AggroTarget = 99
+	eventOK(t, h, "attacked", 99)
+	h.mob.lua.attacked = true
+	for range 2 {
+		eventOK(t, h, "idle")
+	}
+	h.players[0].PosX = 125
+	h.mob.CurrentHP = 100
+	h.now = h.now.Add(time.Second)
+	eventOK(t, h, "idle")
+	if sh.entities.Mobs[1].AggroTarget != 99 || sh.entities.Mobs[2].AggroTarget != 0 {
+		t.Fatalf("AI 19 recruited the wrong mobs: near origin=%d near player=%d",
+			sh.entities.Mobs[1].AggroTarget, sh.entities.Mobs[2].AggroTarget)
+	}
+
+	// The player is still within the home leash, but beyond it from the fleeing mob.
+	h.mob.setPoint(navPoint{79, 0, 100})
+	h.mob.moveDuration = 0
+	h.refreshTarget()
+	if !h.mob.returningHome || h.mob.AggroTarget != 0 {
+		t.Fatal("AI 19 kept its target beyond the movement leash")
+	}
+}
+
 func TestLuaWorldCatalogRunsWithRealPrimitives(t *testing.T) {
 	codes := []uint8{104, 111, 112, 113, 114, 115, 116, 117, 118}
 	for code := uint8(0); code <= 36; code++ {

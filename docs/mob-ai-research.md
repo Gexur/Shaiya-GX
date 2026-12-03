@@ -135,7 +135,7 @@ an apparently declared later phase from executing (see anomalies).
 | 16 | `sorp3` | 5 | At HP ≤20%, seek a non-battle mob with radius argument 12, move to selected position, then recruit around target with radius 7 and advance stage in the original. GX recruits around the arrival point and resumes combat if no destination is found. |
 | 17 | `sorpnamed1` | 6 | HP ≤50%: attack mask 5, masked Battle for >5 s, then restore in the original. GX explicitly suppresses attacks for five seconds while allowing pursuit. HP ≤25% before final stage: skill 42, directional movement argument 15 after >1 s, await arrival, skill 63, then >1 s and final stage |
 | 18 | `sorpnamed2` | 5 | HP ≤45%: skill 95, >1.5 s, skill 40, >1 s, advance stage. HP ≤20%: strength 1.5 |
-| 19 | `sorp2` | 5 | Reactive entry; HP ≤40%: strength 1.5; HP ≤10% takes priority, records escape origin, recruits around target with radius 10, runs until escape distance ≥20 |
+| 19 | `sorp2` | 5 | Reactive entry; HP ≤40%: strength 1.5; HP ≤10% takes priority, records escape origin, recruits around target with radius 10 and runs until escape distance ≥20 in the original. GX centers the request on the fleeing mob. |
 | 20 | `croconamed1` | 2 | Stage-gated HP 80/50/30/15%: skill 127; skill 95 → >1 s →65; skill127; strength2. Script calls the native `IsEndBattle` stub (see caveat) |
 | 21 | `croconamed2` | 2 | Stage-gated HP 80/60/30/10%: skill18;178;95 → >1 s →72; attack-speed multiplier2 |
 | 22 | `croconamed3` | 2 | HP 85% at stage0:34;60% at stage1:115; **ungated** HP ≤35%:95 → >1 s →65. Later HP≤10%/stage3 defense2 branch can be shadowed |

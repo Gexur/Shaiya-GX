@@ -6,8 +6,8 @@
 -- Mob 1543: Erucan Clan Eremi.
 -- Mob 1545: Apisus Clan Loyiore.
 -- Reactive entry; HP ≤40%: strength 1.5; HP ≤10% takes priority, records escape origin, recruits
--- around target with radius 10, runs until escape distance ≥20
--- Original behavior is deliberate, including documented anomalies. See README.md.
+-- within 10 units of its escape origin, runs until escape distance ≥20
+-- GX centers this recruitment on the fleeing mob.
 
 local machine = require("core.machine")
 local num = require("core.numbers")
@@ -85,7 +85,7 @@ return machine.define({
                 v.stage = num.i32(2)
                 ctx:record_escape_origin()
                 v.target_user_id = num.u32(ctx:target_user_id())
-                ctx:recruit_around_user(v.target_user_id, num.f32(10.0))
+                ctx:recruit_around_mob(v.target_user_id, num.f32(10.0))
                 ctx:random_run()
             end,
             update = function(ctx, v)
