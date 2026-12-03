@@ -14,6 +14,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         {"BLENDWEIGHT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(GXDX11Vertex, weights), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"BLENDINDICES", 0, DXGI_FORMAT_R32G32B32_UINT, 0, offsetof(GXDX11Vertex, bones), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11Vertex, uv2), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 3, DXGI_FORMAT_R32_FLOAT, 0, offsetof(GXDX11Vertex, label_depth), D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     HRESULT hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_main",
         "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
@@ -108,13 +109,16 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->transform);
     ID3D11DeviceContext_VSSetShader(ctx, dx->vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, dx->pixel_shader, NULL, 0);
-    ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks};
+    ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks, NULL};
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, ARRAYSIZE(resources), resources);
     ID3D11SamplerState *samplers[] = {repeat ? dx->wrap_sampler : dx->sampler, dx->sampler};
     ID3D11DeviceContext_PSSetSamplers(ctx, 0, ARRAYSIZE(samplers), samplers);
     ID3D11DeviceContext_RSSetState(ctx, dx->raster);
     ID3D11DeviceContext_RSSetViewports(ctx, 1, &viewport);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? dx->depth : NULL);
+    if (constants->name_depth && !depth) {
+        ID3D11DeviceContext_PSSetShaderResources(ctx, 4, 1, &dx->depth_sample);
+    }
     ID3D11DepthStencilState *depth_state = dx->no_depth;
     if (depth) depth_state = (blend >= 0 || custom_blend) ? dx->read_depth : NULL;
     ID3D11DeviceContext_OMSetDepthStencilState(ctx, depth_state, 0);

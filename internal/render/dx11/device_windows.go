@@ -95,3 +95,13 @@ func check(operation string, result C.HRESULT) error {
 	}
 	return nil
 }
+
+// DepthAt synchronizes one scene depth sample for an explicit click.
+func (d *Device) DepthAt(x, y, width, height int) (float32, bool) {
+	if width != int(d.native.width) || height != int(d.native.height) || x < 0 || y < 0 || x >= width || y >= height {
+		return 0, false
+	}
+	var value C.float
+	hr := C.gx_dx11_depth_at(&d.native, C.UINT(x), C.UINT(y), &value)
+	return float32(value), hr >= 0
+}

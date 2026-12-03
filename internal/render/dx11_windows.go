@@ -111,7 +111,7 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 	var stream []dx11.Vertex
 	return &Sprites{
-		cap: maxQuads, nameDepth: -1,
+		cap: maxQuads, nameDepth: -1, dx11DepthAt: device.DepthAt,
 		dx11Draw: func(vertices []spriteVertex, texture, mask *Texture, options vulkan.SpriteOptions) error {
 			native, ok := texture.alternate.(*dx11.Texture)
 			if !ok {
@@ -128,7 +128,7 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 			for i, vertex := range vertices {
 				stream[i] = dx11.Vertex{
 					Position: [4]float32{2*vertex.Position[0]/options.Size[0] - 1, 1 - 2*vertex.Position[1]/options.Size[1], 0, 1},
-					UV:       vertex.UV, Color: vertex.Color, Flat: vertex.Label[1],
+					UV:       vertex.UV, Color: vertex.Color, Flat: vertex.Label[1], LabelDepth: vertex.Label[0],
 				}
 			}
 			scale := options.PixelScale
@@ -137,7 +137,7 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 			}
 			return device.DrawSprites(stream, native, nativeMask, dx11.SpriteStyle{
 				Circle:   [4]float32{options.Circle[0] * scale, options.Circle[1] * scale, options.Circle[2] * scale, scale},
-				Portrait: options.MaskMode, Grayscale: options.Grayscale, Repeat: options.Repeat, Blend: uint8(options.Blend),
+				Portrait: options.MaskMode, NameDepth: options.NameDepth, Grayscale: options.Grayscale, Repeat: options.Repeat, Blend: uint8(options.Blend),
 			})
 		},
 	}

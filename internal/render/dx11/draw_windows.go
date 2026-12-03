@@ -21,13 +21,14 @@ var drawShader string
 
 // Vertex is in object space for DrawMesh and Direct3D clip space for Draw.
 type Vertex struct {
-	Position [4]float32
-	UV       [2]float32
-	UV2      [2]float32
-	Color    [4]float32
-	Flat     float32
-	Weights  [3]float32
-	Bones    [3]uint32
+	Position   [4]float32
+	UV         [2]float32
+	UV2        [2]float32
+	Color      [4]float32
+	Flat       float32
+	LabelDepth float32
+	Weights    [3]float32
+	Bones      [3]uint32
 }
 
 // Texture is an immutable shader resource owned by its caller.
@@ -232,6 +233,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 }
 
 type SpriteStyle struct {
+	NameDepth bool
 	Circle    [4]float32
 	Portrait  int32
 	Grayscale bool
@@ -254,6 +256,9 @@ func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style Sp
 	}
 	for i, value := range style.Circle {
 		constants.circle[i] = C.float(value)
+	}
+	if style.NameDepth {
+		constants.name_depth = 1
 	}
 	if style.Grayscale {
 		constants.grayscale = 1

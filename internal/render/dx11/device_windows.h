@@ -11,6 +11,10 @@ typedef struct {
     IDXGISwapChain1 *swap;
     ID3D11RenderTargetView *target;
     ID3D11DepthStencilView *depth;
+    ID3D11ShaderResourceView *depth_sample;
+    ID3D11Texture2D *depth_texture;
+    ID3D11Texture2D *depth_pixel;
+    ID3D11Texture2D *depth_copy;
     ID3D11VertexShader *vertex_shader;
     ID3D11PixelShader *pixel_shader;
     ID3D11InputLayout *layout;
@@ -37,6 +41,7 @@ HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
 HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);
+HRESULT gx_dx11_depth_at(GXDX11 *dx, UINT x, UINT y, float *value);
 void gx_dx11_close(GXDX11 *dx);
 
 typedef struct {
@@ -44,6 +49,7 @@ typedef struct {
     float uv[2];
     float color[4];
     float flat;
+    float label_depth;
     float uv2[2];
     float weights[3];
     UINT bones[3];
@@ -64,6 +70,8 @@ typedef struct {
     float uv_offset[2];
     float lightmapped;
     float tiled_diffuse;
+    UINT name_depth;
+    float name_depth_padding[3];
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);

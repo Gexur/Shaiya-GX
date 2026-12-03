@@ -6,6 +6,7 @@ struct Vertex {
     float3 weights : BLENDWEIGHT;
     uint3 bones : BLENDINDICES;
     float2 uv2 : TEXCOORD2;
+    float labelDepth : TEXCOORD3;
 };
 
 struct Fragment {
@@ -15,6 +16,7 @@ struct Fragment {
     nointerpolation float flatColor : TEXCOORD1;
     float2 worldXZ : TEXCOORD2;
     float2 uv2 : TEXCOORD3;
+    nointerpolation float labelDepth : TEXCOORD4;
 };
 
 cbuffer DrawConstants : register(b0) {
@@ -32,6 +34,7 @@ cbuffer DrawConstants : register(b0) {
     float2 uvOffset;
     float lightmapped;
     float tiledDiffuse;
+    uint nameDepth;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -42,6 +45,7 @@ Texture2D diffuse : register(t0);
 Texture2D portraitMask : register(t1);
 Texture2D terrainLight : register(t2);
 Texture2D terrainBlocks : register(t3);
+Texture2D<float> worldDepth : register(t4);
 SamplerState diffuseSampler : register(s0);
 SamplerState clampSampler : register(s1);
 
@@ -60,6 +64,7 @@ Fragment vertex_main(Vertex vertex) {
     output.position = mul(clipFromObject, position);
     output.uv = vertex.uv + uvOffset;
     output.uv2 = vertex.uv2;
+    output.labelDepth = vertex.labelDepth;
     output.color = vertex.color;
     output.flatColor = vertex.flatColor;
     output.worldXZ = vertex.position.xz;
@@ -67,6 +72,10 @@ Fragment vertex_main(Vertex vertex) {
 }
 
 float4 pixel_main(Fragment fragment) : SV_TARGET {
+    if (nameDepth != 0 && fragment.labelDepth >= 0.0) {
+        float sceneDepth = worldDepth.Load(int3((int2)fragment.position.xy, 0));
+        clip(sceneDepth + 0.000001 - fragment.labelDepth);
+    }
     if (tileSize > 0.0) {
         if (layerBit != 0) {
             uint width, height;

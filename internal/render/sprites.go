@@ -15,8 +15,9 @@ import (
 // the space the original UI is laid out in. Blending is the D3D9 UI state
 // SRCALPHA / INVSRCALPHA.
 type Sprites struct {
-	dx11Draw  func([]spriteVertex, *Texture, *Texture, vulkan.SpriteOptions) error
-	dx11Error error
+	dx11DepthAt func(int, int, int, int) (float32, bool)
+	dx11Draw    func([]spriteVertex, *Texture, *Texture, vulkan.SpriteOptions) error
+	dx11Error   error
 
 	clipRect                   [4]float32
 	clipped                    bool

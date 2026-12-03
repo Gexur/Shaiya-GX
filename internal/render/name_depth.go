@@ -6,10 +6,16 @@ import "github.com/Spelunkern/Shaiya-GX/internal/render/gl"
 // like Phoenix's classic overlay. No per-label CPU readback or raycasts.
 func (s *Sprites) CaptureNameDepth(w, h int) {
 	s.InvalidateNameDepth()
-	if w <= 0 || h <= 0 || s.dx11Draw != nil {
+	if w <= 0 || h <= 0 {
 		return
 	}
 	s.Flush()
+	if s.dx11DepthAt != nil {
+		s.depthValid = true
+		s.depthFrame++
+		s.vulkanOptions.NameDepth = true
+		return
+	}
 	if s.vulkanFrame != nil {
 		s.depthReversed, s.depthValid = s.vulkanFrame.RequestNameDepth(w, h)
 		s.vulkanOptions.NameDepth, s.vulkanOptions.ReverseDepth = s.depthValid, s.depthReversed
@@ -56,6 +62,9 @@ func (s *Sprites) CaptureNameDepth(w, h int) {
 func (s *Sprites) InvalidateNameDepth() {
 	if s != nil {
 		s.depthValid, s.depthReadValid = false, false
+		if s.dx11DepthAt != nil {
+			s.vulkanOptions.NameDepth = false
+		}
 	}
 }
 
@@ -67,6 +76,20 @@ func (s *Sprites) NameDepth(depth float32) {
 // NameVisibleAt samples one pixel only on a click, using the same depth and
 // tolerance as the label shader. It avoids allowing clicks through walls.
 func (s *Sprites) NameVisibleAt(x, y, width, height int, depth float32) bool {
+	if s != nil && s.dx11DepthAt != nil {
+		if !s.depthValid {
+			return false
+		}
+		if !s.depthReadValid || s.depthReadX != x || s.depthReadY != y {
+			value, ok := s.dx11DepthAt(x, y, width, height)
+			if !ok {
+				return false
+			}
+			s.depthReadValue = value
+			s.depthReadX, s.depthReadY, s.depthReadValid = x, y, true
+		}
+		return s.depthReadValue+0.000001 >= depth
+	}
 	if s != nil && s.vulkanFrame != nil {
 		return s.vulkanNameVisibleAt(x, y, width, height, depth)
 	}
