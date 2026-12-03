@@ -28,6 +28,7 @@ func TestMagicSpotMissPacketReachesChatAndFloatingMiss(t *testing.T) {
 	}
 	a.confirmedSystemChat(w.Bytes(), 0)
 	a.confirmedSkillFeedback(proto.SkillUse)
+	a.releaseSpellHit()
 	if len(a.state.Chat) != 2 || a.state.Chat[1].MessageID != 1108 {
 		t.Fatal("missing native miss chat", a.state.Chat)
 	}

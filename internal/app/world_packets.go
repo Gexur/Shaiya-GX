@@ -324,6 +324,7 @@ func (a *App) applyWorldPresentation(p []byte, op proto.Opcode) {
 	a.confirmedBuffs(op)
 	a.confirmedSocial(op)
 	a.confirmedEffects(p)
+	a.releaseSpellHit()
 	a.confirmedSound(p)
 	a.confirmedBlessing(op)
 	a.confirmedChatBubble(op)

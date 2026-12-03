@@ -21,6 +21,7 @@ type skillProjectile struct {
 	// follow keeps mesh bodies (the Choir ring) attached to the flying
 	// effect instead of leaving a trail of world-space copies.
 	follow bool
+	hit    *spellHit
 }
 type skillImpact struct {
 	source           uint32     // caster; 0 when the effect has no owner
@@ -35,7 +36,7 @@ type skillImpact struct {
 // Native magic mode 2 (0x57e320 -> 0x450650 -> 0x40e760): start at
 // caster logical Y+0.7 (feet+1.6), wait 12 keys at default 30/s, then
 // speed=initial distance*5. Time already spent in release is not waited twice.
-// HP and other gameplay outcomes have already been applied from the server.
+// The missile carries the visible result to its arrival (spellHit).
 func (a *App) startSkillProjectile(r proto.SkillResult, file, impact, sound string) {
 	if len(a.wv.projectiles) >= 32 {
 		a.playEntitySound(r.Target, sound)
@@ -77,6 +78,9 @@ func (a *App) startSkillProjectile(r proto.SkillResult, file, impact, sound stri
 		}
 		p.setTransform(render.Basis(p.pos, dir, render.V3{0, 1, 0}))
 		p.instance.Update(flightElapsed)
+	}
+	if hit := a.wv.spellHit; hit != nil && hit.source == r.Source && hit.target == r.Target {
+		p.hit, a.wv.spellHit = hit, nil
 	}
 	a.wv.projectiles = append(a.wv.projectiles, p)
 }
@@ -151,6 +155,10 @@ func (a *App) updateResolvedEffects() {
 				a.startSkillImpact(p.source, p.target, p.impact, p.sequence)
 			}
 			p.setTransform(render.Basis(p.pos, dir, render.V3{0, 1, 0}))
+		}
+		if p.arrived && p.hit != nil {
+			a.landSpellHit(p.hit)
+			p.hit = nil
 		}
 		if p.age < p.delay && !p.arrived {
 			kept = append(kept, p)

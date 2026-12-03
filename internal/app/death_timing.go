@@ -21,6 +21,11 @@ func (a *App) blowPending(victim uint32) bool {
 			return true
 		}
 	}
+	for _, p := range v.projectiles {
+		if p.hit != nil && p.hit.target == victim {
+			return true
+		}
+	}
 	for _, p := range v.physicalProjectiles {
 		if p.result.Target == victim {
 			return true

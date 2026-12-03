@@ -151,6 +151,7 @@ type worldView struct {
 	projectiles                 []skillProjectile
 	physicalProjectiles         []physicalProjectile
 	physicalSkillQueued         bool
+	spellHit                    *spellHit // waits for this packet's missile
 	shownSelf, shownTarget      shownHealth
 	impacts                     []skillImpact
 	areaShowers                 []skillAreaShower

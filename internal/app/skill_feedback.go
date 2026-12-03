@@ -45,6 +45,9 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 			if a.queuePhysicalSkill(r, d, secondary) || a.deliverMeleeSkillHit(r, d, secondary) {
 				return
 			}
+			if !secondary && a.holdSpellHit(r, d) {
+				return
+			}
 			if d.Effect == 1 || d.Effect == 3 || d.Effect == 5 {
 				a.playCharacterDamageVoice(r.Target, r.Result, r.HP)
 			}

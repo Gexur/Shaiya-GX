@@ -19,6 +19,11 @@ func (a *App) pendingDamage(id uint32) uint32 {
 			sum += uint32(n.damage)
 		}
 	}
+	for _, p := range a.wv.projectiles {
+		if p.hit != nil && p.hit.target == id {
+			sum += uint32(p.hit.damage)
+		}
+	}
 	for _, p := range a.wv.physicalProjectiles {
 		if p.result.Target == id {
 			sum += uint32(p.result.HP)
