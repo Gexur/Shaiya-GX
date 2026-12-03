@@ -286,17 +286,45 @@ static HRESULT immutable_buffer(GXDX11 *dx, UINT bytes, UINT binding, const void
     return ID3D11Device_CreateBuffer(dx->device, &desc, &source, buffer);
 }
 
-HRESULT gx_dx11_map_atlas(GXDX11 *dx, const float *vertices, UINT count, ID3D11ShaderResourceView **view) {
-    ID3D11Buffer *buffer = NULL;
-    HRESULT hr = immutable_buffer(dx, count * 8 * sizeof(float), D3D11_BIND_SHADER_RESOURCE, vertices, &buffer);
-    if (FAILED(hr)) return hr;
-    const D3D11_SHADER_RESOURCE_VIEW_DESC desc = {
-        .Format = DXGI_FORMAT_R32G32B32A32_FLOAT, .ViewDimension = D3D11_SRV_DIMENSION_BUFFER,
-        .Buffer = {.FirstElement = 0, .NumElements = count * 2},
-    };
-    hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)buffer, &desc, view);
-    ID3D11Buffer_Release(buffer);
-    return hr;
+HRESULT gx_dx11_map_atlas(GXDX11 *dx, const float *vertices, UINT first, UINT count, UINT capacity,
+    ID3D11ShaderResourceView **view) {
+    const UINT stride = 8 * sizeof(float);
+    ID3D11Resource *buffer = NULL;
+    if (!capacity) {
+        ID3D11ShaderResourceView_GetResource(*view, &buffer);
+    } else {
+        const D3D11_BUFFER_DESC storage = {
+            .ByteWidth = capacity * stride, .Usage = D3D11_USAGE_DEFAULT,
+            .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+        };
+        ID3D11Buffer *replacement = NULL;
+        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &storage, NULL, &replacement);
+        if (FAILED(hr)) return hr;
+        buffer = (ID3D11Resource *)replacement;
+        const D3D11_SHADER_RESOURCE_VIEW_DESC desc = {
+            .Format = DXGI_FORMAT_R32G32B32A32_FLOAT, .ViewDimension = D3D11_SRV_DIMENSION_BUFFER,
+            .Buffer = {.FirstElement = 0, .NumElements = capacity * 2},
+        };
+        ID3D11ShaderResourceView *next = NULL;
+        hr = ID3D11Device_CreateShaderResourceView(dx->device, buffer, &desc, &next);
+        if (FAILED(hr)) {
+            ID3D11Resource_Release(buffer);
+            return hr;
+        }
+        if (*view) {
+            ID3D11Resource *previous = NULL;
+            ID3D11ShaderResourceView_GetResource(*view, &previous);
+            const D3D11_BOX old = {0, 0, 0, first * stride, 1, 1};
+            ID3D11DeviceContext_CopySubresourceRegion(dx->context, buffer, 0, 0, 0, 0, previous, 0, &old);
+            ID3D11Resource_Release(previous);
+            ID3D11ShaderResourceView_Release(*view);
+        }
+        *view = next;
+    }
+    const D3D11_BOX append = {first * stride, 0, 0, (first + count) * stride, 1, 1};
+    ID3D11DeviceContext_UpdateSubresource(dx->context, buffer, 0, &append, vertices, 0, 0);
+    ID3D11Resource_Release(buffer);
+    return S_OK;
 }
 
 HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,

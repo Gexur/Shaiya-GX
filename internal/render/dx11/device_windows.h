@@ -196,7 +196,7 @@ HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format,
     const D3D11_SUBRESOURCE_DATA *source, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
 HRESULT gx_dx11_stream_indices(GXDX11 *dx, const UINT *indices, UINT count);
-HRESULT gx_dx11_map_atlas(GXDX11 *dx, const float *vertices, UINT count, ID3D11ShaderResourceView **view);
+HRESULT gx_dx11_map_atlas(GXDX11 *dx, const float *vertices, UINT first, UINT count, UINT capacity, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_stream_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
     const UINT *indices, UINT index_count);
 HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,

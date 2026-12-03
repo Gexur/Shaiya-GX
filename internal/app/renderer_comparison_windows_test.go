@@ -51,7 +51,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	switch camera {
 	case "", "fixed":
 		camera = "fixed"
-	case "sweep":
+	case "sweep", "anchored", "orbit":
 	default:
 		t.Fatalf("unknown GX_MEASURE_CAMERA %q", camera)
 	}
@@ -230,15 +230,23 @@ func TestWindowsRendererComparison(t *testing.T) {
 			t.Fatal("comparison window closed")
 		}
 		a.Update(&platform.Input{}, width, height, 1.0/60)
-		if actors > 0 || camera == "sweep" {
-			var side float32
-			if camera == "sweep" && a.SceneReady() {
-				side = 12 * float32(math.Sin(float64(cameraFrame)*2*math.Pi/120))
+		if actors > 0 || camera != "fixed" {
+			angle := float64(cameraFrame) * 2 * math.Pi / 120
+			sin := float32(math.Sin(angle))
+			eye, target := render.V3{0, 8, -17}, render.V3{0, 2, 10}
+			switch camera {
+			case "sweep":
+				eye[0], target[0] = sin*12, sin*4.8
+			case "orbit":
+				cos := float32(math.Cos(angle))
+				eye[0], eye[2] = sin*17, -cos*17
+				target[0], target[2] = -sin*10, cos*10
+			}
+			if a.SceneReady() {
 				cameraFrame++
 			}
 			a.wv.cameraReady = true
-			a.wv.cameraEye = pos.Add(render.V3{side, 8, -17})
-			a.wv.cameraTarget = pos.Add(render.V3{side * .4, 2, 10})
+			a.wv.cameraEye, a.wv.cameraTarget = pos.Add(eye), pos.Add(target)
 		}
 		if err := draw(a); err != nil {
 			t.Fatal(err)

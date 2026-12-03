@@ -10,30 +10,52 @@ import (
 	"unsafe"
 )
 
-const MaxMapIndices = 65536
+const (
+	MaxMapIndices  = 65536
+	MaxMapVertices = 1 << 20
+)
 
 // MapVertex stores position and normal, each with one texture coordinate.
 type MapVertex [2][4]float32
 
 type MapAtlas struct {
-	view *C.ID3D11ShaderResourceView
+	view            *C.ID3D11ShaderResourceView
+	count, capacity int
 }
 
 func (a *MapAtlas) Close() {
 	if a.view != nil {
 		C.gx_dx11_release_texture(a.view)
-		a.view = nil
+		*a = MapAtlas{}
 	}
 }
 
-func (d *Device) UploadMapAtlas(a *MapAtlas, vertices []MapVertex) error {
-	var view *C.ID3D11ShaderResourceView
-	if err := check("upload map atlas", C.gx_dx11_map_atlas(&d.native,
-		(*C.float)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)), &view)); err != nil {
+// AppendMapAtlas uploads only the newly discovered meshes. Resizing copies the
+// resident prefix on the GPU and preserves all previously assigned offsets.
+func (d *Device) AppendMapAtlas(a *MapAtlas, vertices []MapVertex) error {
+	if len(vertices) == 0 {
+		return nil
+	}
+	total := a.count + len(vertices)
+	if total > MaxMapVertices {
+		return fmt.Errorf("DX11 map atlas exceeds %d vertices", MaxMapVertices)
+	}
+	capacity := 0
+	if total > a.capacity {
+		capacity = max(a.capacity, 1024)
+		for total > capacity {
+			capacity *= 2
+		}
+	}
+	if err := check("append map atlas", C.gx_dx11_map_atlas(&d.native,
+		(*C.float)(unsafe.Pointer(&vertices[0])), C.UINT(a.count), C.UINT(len(vertices)),
+		C.UINT(capacity), &a.view)); err != nil {
 		return err
 	}
-	a.Close()
-	a.view = view
+	if capacity != 0 {
+		a.capacity = capacity
+	}
+	a.count = total
 	return nil
 }
 

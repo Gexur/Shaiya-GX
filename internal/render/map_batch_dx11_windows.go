@@ -8,19 +8,20 @@ import (
 
 type dx11MapAtlas struct {
 	dx11.MapAtlas
-	vertices []dx11.MapVertex
-	offsets  map[*dx11.Mesh]int32
+	vertexCount int
+	offsets     map[*dx11.Mesh]int32
 }
 
 // newDX11MapBatch keeps the transparent queue in submission order. Each
 // packed vertex references its original placement and material on the GPU.
 func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 	var indices []uint32
+	var pending []dx11.MapVertex
 	var placements []dx11.Instance
 	var materials []*Texture
 	var textures [8]*dx11.Texture
 	return func(s *Scene3D, b *MapBatch) error {
-		const atlasLimit, indexLimit = 1 << 20, dx11.MaxMapIndices
+		const indexLimit = dx11.MaxMapIndices
 		atlas, _ := b.dx11Geometry.(*dx11MapAtlas)
 		if atlas == nil {
 			atlas = &dx11MapAtlas{offsets: make(map[*dx11.Mesh]int32)}
@@ -28,7 +29,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 		}
 		// Keep offsets stable for the life of the world. Only newly visible
 		// source meshes trigger an upload of the packed vertex buffer.
-		start := len(atlas.vertices)
+		pending = pending[:0]
 		for _, draw := range b.draws {
 			if draw.lightmap != nil {
 				continue
@@ -41,17 +42,16 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch) error {
 				continue
 			}
 			geometry, _ := source.MapGeometry()
-			if len(geometry) == 0 || len(atlas.vertices)+len(geometry) > atlasLimit {
+			if len(geometry) == 0 || atlas.vertexCount+len(pending)+len(geometry) > dx11.MaxMapVertices {
 				continue
 			}
-			atlas.offsets[source] = int32(len(atlas.vertices))
-			atlas.vertices = append(atlas.vertices, geometry...)
+			atlas.offsets[source] = int32(atlas.vertexCount + len(pending))
+			pending = append(pending, geometry...)
 		}
-		if len(atlas.vertices) != start {
-			if err := device.UploadMapAtlas(&atlas.MapAtlas, atlas.vertices); err != nil {
-				return err
-			}
+		if err := device.AppendMapAtlas(&atlas.MapAtlas, pending); err != nil {
+			return err
 		}
+		atlas.vertexCount += len(pending)
 		defer func() {
 			clear(materials)
 			materials = materials[:0]
