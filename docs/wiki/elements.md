@@ -28,8 +28,10 @@ Original SysMsg 5204–5207 supplies Fire/Water/Earth/Wind; 5270 supplies
 non-elemental. The original client formatter `0x0041e240` and Roman conversion
 `0x005bf240` establish family and I/II display. Monster target icons use the
 original `enemy_elemental` sheet. The target window and nameplate update
-when the server changes, removes or restores the selected monster's defensive
-element. A neutral monster has no elemental icon in the target window.
+when the selected monster's AI changes, removes or restores its element.
+Attribute Extraction still removes the element for combat calculations while
+the target indicator continues to show the monster's AI-controlled element.
+A monster with a neutral AI-controlled element has no elemental icon.
 The icon shows the element family for both tiers. Spell particles still use their authored
 native recipes; no replacement element-specific art is invented.
 

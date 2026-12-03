@@ -155,10 +155,8 @@ func buildMobSpeed(m *MapMob) []byte {
 	return w.MustFinish()
 }
 
-func (m *MapMob) defensiveElement(noElement bool) uint8 {
-	if noElement && !m.elementRestored {
-		return 0
-	}
+// scriptedDefensiveElement is the template element with any AI override.
+func (m *MapMob) scriptedDefensiveElement() uint8 {
 	if m.lua.elementSet {
 		return m.lua.element
 	}
@@ -194,7 +192,10 @@ func mobCombatOf(m *MapMob) mobCombat {
 		c.Attack[k] += o.Cat[k].Attack
 		c.Evasion[k] += int64(o.Cat[k].Evasion) * 100
 	}
-	c.Attrib = m.defensiveElement(o.NoElement)
+	c.Attrib = m.scriptedDefensiveElement()
+	if o.NoElement && !m.elementRestored {
+		c.Attrib = 0
+	}
 	return c
 }
 

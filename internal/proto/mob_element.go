@@ -2,7 +2,7 @@ package proto
 
 import "fmt"
 
-// GXMobElement reports the selected mob's current defensive element.
+// GXMobElement reports the selected mob's template element with any AI override.
 // A zero element explicitly indicates that no element is active.
 const GXMobElement Opcode = 0x7F30
 

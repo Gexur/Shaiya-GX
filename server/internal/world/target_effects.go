@@ -45,7 +45,7 @@ func (s *Session) tickTargetEffects(now time.Time) {
 		if s.player.knows(viewMob, s.effectWatchID) {
 			if m, ok := MobByID(s.char.MapID, s.effectWatchID); ok && m.CurrentHP > 0 {
 				valid = true
-				element := m.defensiveElement(m.mods().NoElement)
+				element := m.scriptedDefensiveElement()
 				state := [2]uint32{m.ID, uint32(element)}
 				if state != s.targetElementSent {
 					s.targetElementSent = state

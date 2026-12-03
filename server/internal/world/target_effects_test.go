@@ -72,7 +72,7 @@ func readMobElement(t *testing.T, wire <-chan []byte, id uint32, value uint8) {
 	}
 }
 
-func TestSelectedMobElementFollowsAIAndRemoval(t *testing.T) {
+func TestSelectedMobElementFollowsAIThroughDebuffs(t *testing.T) {
 	_, h := luaWorldFixture(t, 33)
 	m := h.mob
 	m.def.Attrib = 2
@@ -99,15 +99,39 @@ func TestSelectedMobElementFollowsAIAndRemoval(t *testing.T) {
 		eventOK(t, h, "idle")
 	}
 
-	m.Effects = []MobEffect{{Def: &db.SkillDef{TypeDetail: detailNoElement2}, endsAt: h.now.Add(time.Second)}}
+	readEffects := func(want int) {
+		t.Helper()
+		select {
+		case frame := <-wire:
+			if proto.Op(frame) != proto.TargetEffects {
+				t.Fatalf("expected only the effect snapshot, got opcode %04X", proto.Op(frame))
+			}
+			got, err := proto.DecodeTargetEffects(frame)
+			if err != nil || len(got.Effects) != want {
+				t.Fatalf("effect snapshot: got %v, err %v, want %d effects", got, err, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing effect snapshot")
+		}
+	}
+	m.Effects = []MobEffect{{Def: &db.SkillDef{SkillID: 60011, SkillLevel: 1, TypeDetail: detailNoElement2}, endsAt: h.now.Add(time.Second)}}
+	if got := mobCombatOf(m).Attrib; got != 0 {
+		t.Fatalf("element removal did not affect damage: %d", got)
+	}
 	s.tickTargetEffects(h.now)
-	readMobElement(t, wire, id, 0)
+	readEffects(1)
 	h.now = h.now.Add(2 * time.Second)
 	tickMobEffects(h.now)
 	s.tickTargetEffects(h.now)
-	readMobElement(t, wire, id, 5)
+	readEffects(0)
+
+	if _, err := h.Call("set_defensive_element", []any{int64(0)}); err != nil {
+		t.Fatal(err)
+	}
+	s.tickTargetEffects(h.now.Add(time.Second))
+	readMobElement(t, wire, id, 0)
 
 	eventOK(t, h, "reset")
-	s.tickTargetEffects(h.now.Add(time.Second))
+	s.tickTargetEffects(h.now.Add(2 * time.Second))
 	readMobElement(t, wire, id, 2)
 }
