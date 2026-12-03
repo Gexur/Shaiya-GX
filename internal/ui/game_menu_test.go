@@ -215,9 +215,16 @@ func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
 	choices := platform.RendererChoices()
-	for _, api := range choices[1:] {
+	if !platform.RendererConfigurable {
 		click(listButtonX+5, apiRowY+4)
-		click(listPopupX+20, apiRowY+16+PlayerMenuTextInset+int(api)*PlayerMenuRowHeight+4)
+		if menu.DisplayPopupOpen() {
+			t.Fatal("Linux exposed a renderer selector")
+		}
+		return
+	}
+	for i, api := range choices[1:] {
+		click(listButtonX+5, apiRowY+4)
+		click(listPopupX+20, apiRowY+16+PlayerMenuTextInset+(i+1)*PlayerMenuRowHeight+4)
 		if menu.Settings.Renderer != api || menu.SavedSettings().Renderer != platform.RendererAuto {
 			t.Fatalf("render selection was not pending until confirmation: %v", menu.Settings.Renderer)
 		}
@@ -267,6 +274,9 @@ func TestGraphicsDropdownsCloseOnLeaveAndSwitchDirectly(t *testing.T) {
 	at(20, 400, false, false)
 	if menu.DisplayPopupOpen() {
 		t.Fatal("leaving the list kept it open")
+	}
+	if !platform.RendererConfigurable {
+		return
 	}
 	at(listButtonX+5, apiRowY+4, true, false)
 	at(listPopupX+20, apiRowY+16+PlayerMenuTextInset+PlayerMenuRowHeight+4, false, true)

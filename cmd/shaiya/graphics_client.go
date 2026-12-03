@@ -23,8 +23,10 @@ type graphicsStartupError struct{ error }
 func (e graphicsStartupError) Unwrap() error { return e.error }
 
 func tryClientRenderer(preference platform.RendererPreference, run func(platform.RendererPreference) error) error {
-	switch preference {
-	case platform.RendererOpenGL, platform.RendererVulkan, platform.RendererDX11:
+	if !platform.RendererConfigurable {
+		return run(platform.RendererVulkan)
+	}
+	if preference == platform.RendererVulkan || preference == platform.RendererDX11 {
 		return run(preference)
 	}
 	err := run(platform.RendererVulkan)
@@ -32,9 +34,9 @@ func tryClientRenderer(preference platform.RendererPreference, run func(platform
 	if !errors.As(err, &startup) {
 		return err
 	}
-	log.Printf("Vulkan 1.3 startup failed: %v. Trying OpenGL 3.3.", err)
-	if fallback := run(platform.RendererOpenGL); fallback != nil {
-		return errors.Join(fmt.Errorf("Vulkan 1.3: %w", err), fmt.Errorf("OpenGL 3.3: %w", fallback))
+	log.Printf("Vulkan 1.3 startup failed: %v. Trying Direct3D 11.", err)
+	if fallback := run(platform.RendererDX11); fallback != nil {
+		return errors.Join(fmt.Errorf("Vulkan 1.3: %w", err), fmt.Errorf("Direct3D 11: %w", fallback))
 	}
 	return nil
 }

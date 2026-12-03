@@ -4,7 +4,7 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
-- Render the Linux and Windows client with native Vulkan 1.3 and embedded shaders. Retire the graphics API selector. Current client and server packages target Windows and Linux.
+- Use Vulkan 1.3 on Linux and Windows. Windows Auto mode falls back to Direct3D 11 at startup, and Windows players can override the renderer in `CONFIG.INI`. Retire the OpenGL 3.3 option from the playable client.
 
 ## gx-v0.1.21 — 2026-11-26
 

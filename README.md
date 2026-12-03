@@ -5,9 +5,9 @@ development tools inspired by Shaiya 5.4. It provides a foundation for
 building MMORPGs.
 
 GX is written in Go for its readable syntax and straightforward development
-workflow. The client prioritizes Vulkan 1.3 and can use OpenGL 3.3 for
-compatibility. The server uses SQLite as its embedded database. GX runs natively on Linux and
-Windows, with Linux as the primary development platform.
+workflow. The client uses Vulkan 1.3 on Linux and Windows. The Windows client
+can also use Direct3D 11 on older graphics hardware. The server uses SQLite as
+its embedded database.
 
 See the [build guide](docs/building.md) to get started. GX Studio is the
 companion editor for game data and maps.
@@ -23,7 +23,8 @@ The [gx-v0.1.28 complete portable build](https://drive.google.com/file/d/1BzxHvy
 bundles the Windows and Linux clients, GX Server, game data, a development
 database for local play, and tools including GX Studio. Everything is ready
 to use after extraction. You can get started without building from source
-or setting up a separate database.
+or setting up a separate database. The Direct3D 11 fallback described below
+applies to builds from the current source.
 
 1. Extract the entire package to a writable folder. Keep `Client/` and
    `Server/` intact.
@@ -39,7 +40,7 @@ provides binary updates for an existing installation. Follow the
 [portable setup and upgrade guide](docs/client-portable.md) to apply
 updates while preserving your game data and server database.
 
-[First-run guide](docs/quickstart.md)
+[First-run guide](docs/quickstart.md) · [Minimum system requirements](#minimum-system-requirements)
 
 ## Community
 
@@ -65,3 +66,22 @@ Shaiya GX is distributed under the [BSD 3-Clause License](LICENSE). See the
 Keep the copyright and license notices when redistributing GX. Do not use
 the author's or contributors' names to brand, endorse, or promote projects
 built with this code.
+
+
+## Minimum system requirements
+
+| Platform | Operating system and architecture | GPU and driver |
+| --- | --- | --- |
+| Windows | Windows 10 or later, x86-64 | Vulkan 1.3 with dynamic rendering and synchronization2, or Direct3D 11 feature level 11_0 (Shader Model 5.0). |
+| Linux | x86-64 desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39). | Hardware-accelerated Vulkan 1.3 with dynamic rendering and synchronization2. |
+
+The client needs a writable install directory and space for the loose `data/`
+folder. Allow about 2 GB for the client and standard game data. The complete
+portable package also includes the server and tools and requires additional space.
+Memory and frame rate vary with resolution, graphics settings and crowd size.
+
+The Windows client built from this branch defaults to `AUTO`. It tries Vulkan
+first and switches to Direct3D 11 if Vulkan fails during startup. Set
+`RENDERER=VULKAN` or `RENDERER=DX11` under `[GX]` in `CONFIG.INI` to force
+an API. The Linux client always uses Vulkan. See the
+[portable setup guide](docs/client-portable.md) for details.

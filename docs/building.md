@@ -32,15 +32,14 @@ The script builds `build/client/Shaiya GX.exe`, the client utilities in
 
 ## Graphics and runtime requirements
 
-The game client prioritizes native Vulkan 1.3 on Linux and Windows. An
-OpenGL 3.3 Core driver can run the compatibility renderer. The client embeds its SPIR-V
-shaders. Regenerate them after shader changes with
-`go generate ./internal/render/shaders` and `glslc` on PATH.
+The game client requires Vulkan 1.3 with dynamic rendering and synchronization2
+on Linux. The Windows client tries Vulkan first in Auto mode and falls back to
+Direct3D 11 feature level 11_0 if Vulkan fails during startup. Force Direct3D 11
+by setting `RENDERER=DX11` under `[GX]` in `CONFIG.INI` or for one launch with
+`& '.\build\client\Shaiya GX.exe' -renderer dx11`.
 
-The Windows executable also supports Direct3D 11. Select it in the
-graphics settings and restart the client, or set it for one launch with
-`& '.\build\client\Shaiya GX.exe' -renderer dx11`. Automatic selection
-continues to prefer Vulkan, with OpenGL as its compatibility fallback.
+The client embeds its shaders. Regenerate the SPIR-V shaders after shader
+changes with `go generate ./internal/render/shaders` and `glslc` on PATH.
 
 To try the Windows executable under Wine with an existing loose data directory,
 run:

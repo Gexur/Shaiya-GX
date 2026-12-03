@@ -517,8 +517,10 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 		}
 		f.Draw(s, modeLabel, x+displayBoxX+4, y+resolutionY, white, 61)
 		m.displayButton.Draw(s)
-		m.api.button.Draw(s)
-		f.Draw(s, rendererName(m.Settings.Renderer), x+listBoxX+2, y+apiRowY, white, listBoxWidth-2)
+		if platform.RendererConfigurable {
+			m.api.button.Draw(s)
+			f.Draw(s, rendererName(m.Settings.Renderer), x+listBoxX+2, y+apiRowY, white, listBoxWidth-2)
+		}
 		f.Draw(s, fpsLimitLabel(m.Settings.FPSLimit), x+listBoxX+2, y+fpsRowY, white, listBoxWidth-2)
 		m.fps.button.Draw(s)
 		if m.DisplayError != "" {

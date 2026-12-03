@@ -12,7 +12,9 @@ import (
 
 func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 	s := ui.DefaultClientSettings()
-	s.Renderer = platform.RendererOpenGL
+	if platform.RendererConfigurable {
+		s.Renderer = platform.RendererDX11
+	}
 	s.DisplayMode.Width, s.DisplayMode.Height = 1360, 768
 	s.Music, s.Effects, s.Ambient = .25, .5, 0
 	s.Details, s.VisualDistance, s.Glow = 0, 1, 2
@@ -21,10 +23,13 @@ func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 	s.Spare[3] = true
 	s.Bindings[4] = 65
 	raw := encodeConfigINI(s)
-	for _, want := range []string{"[VIDEO]\r\nSIZE_X=1360", "TEXTURE=LOW", "RANGE=MIDDLE", "CLOAK=FALSE", "VOL_BGM=25", "INV_MOUSE=TRUE", "RENDERER=OPENGL", "[KEYS]"} {
+	for _, want := range []string{"[VIDEO]\r\nSIZE_X=1360", "TEXTURE=LOW", "RANGE=MIDDLE", "CLOAK=FALSE", "VOL_BGM=25", "INV_MOUSE=TRUE", "[KEYS]"} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("missing %q in\n%s", want, raw)
 		}
+	}
+	if hasRenderer := strings.Contains(string(raw), "RENDERER=DX11"); hasRenderer != platform.RendererConfigurable {
+		t.Fatalf("renderer presence in saved CONFIG.INI = %t", hasRenderer)
 	}
 	got, err := decodeConfigINI(raw)
 	if err != nil || got != s {
@@ -80,14 +85,27 @@ func TestConfigINIIgnoresLegacyGraphicsAPI(t *testing.T) {
 func TestStartupRendererReadsOnlyGraphicsPreference(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GX_CONFIG_DIR", dir)
-	if renderer, err := StartupRenderer(); renderer != platform.RendererAuto || err != nil {
+	fallback := platform.RendererVulkan
+	if platform.RendererConfigurable {
+		fallback = platform.RendererAuto
+	}
+	if renderer, err := StartupRenderer(); renderer != fallback || err != nil {
 		t.Fatalf("missing CONFIG.INI: renderer=%v error=%v", renderer, err)
 	}
-	raw := []byte("[VIDEO]\nSIZE_X=invalid\n[gx]\nrenderer=opengl\n")
-	if err := os.WriteFile(filepath.Join(dir, "CONFIG.INI"), raw, 0600); err != nil {
-		t.Fatal(err)
+	dx11 := fallback
+	if platform.RendererConfigurable {
+		dx11 = platform.RendererDX11
 	}
-	if renderer, err := StartupRenderer(); renderer != platform.RendererOpenGL || err != nil {
-		t.Fatalf("saved renderer=%v error=%v", renderer, err)
+	for _, tc := range []struct {
+		ini  string
+		want platform.RendererPreference
+	}{{"dx11", dx11}, {"opengl", fallback}} {
+		raw := []byte("[VIDEO]\nSIZE_X=invalid\n[gx]\nrenderer=" + tc.ini + "\n")
+		if err := os.WriteFile(filepath.Join(dir, "CONFIG.INI"), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if renderer, err := StartupRenderer(); renderer != tc.want || err != nil {
+			t.Fatalf("saved renderer=%q got %v, error=%v; want %v", tc.ini, renderer, err, tc.want)
+		}
 	}
 }

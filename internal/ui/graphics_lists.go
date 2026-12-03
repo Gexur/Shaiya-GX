@@ -151,7 +151,7 @@ func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
 	}
 	if in.Pressed && !(open >= 0 && popup.contains(in.MouseX, in.MouseY)) {
 		for i := range dropCount {
-			if i == dropResolution && m.displayButton.Disabled {
+			if i == dropResolution && m.displayButton.Disabled || i == dropAPI && !platform.RendererConfigurable {
 				continue
 			}
 			if r, _ := m.dropRects(i, x, y); r.contains(in.MouseX, in.MouseY) {
