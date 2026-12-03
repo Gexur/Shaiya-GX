@@ -6,6 +6,11 @@ static void release_target(GXDX11 *dx) {
         ID3D11ShaderResourceView *none = NULL;
         ID3D11DeviceContext_PSSetShaderResources(dx->context, 4, 1, &none);
     }
+    if (dx->preview_depth) {
+        ID3D11DepthStencilView_Release(dx->preview_depth);
+        dx->preview_depth = NULL;
+    }
+    gx_dx11_end_preview(dx);
     if (dx->depth_copy) {
         ID3D11Texture2D_Release(dx->depth_copy);
         dx->depth_copy = NULL;
@@ -214,4 +219,28 @@ HRESULT gx_dx11_depth_at(GXDX11 *dx, UINT x, UINT y, float *value) {
         ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->depth_pixel, 0);
     }
     return hr;
+}
+
+HRESULT gx_dx11_preview(GXDX11 *dx, float x, float y, float width, float height) {
+    if (!dx->target || width <= 0 || height <= 0 || dx->preview_viewport.Width > 0) return E_INVALIDARG;
+    if (!dx->preview_depth) {
+        const D3D11_TEXTURE2D_DESC desc = {
+            .Width = dx->width, .Height = dx->height, .MipLevels = 1, .ArraySize = 1,
+            .Format = DXGI_FORMAT_D32_FLOAT, .SampleDesc = {1, 0},
+            .BindFlags = D3D11_BIND_DEPTH_STENCIL,
+        };
+        ID3D11Texture2D *texture = NULL;
+        HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &texture);
+        if (FAILED(hr)) return hr;
+        hr = ID3D11Device_CreateDepthStencilView(dx->device, (ID3D11Resource *)texture, NULL, &dx->preview_depth);
+        ID3D11Texture2D_Release(texture);
+        if (FAILED(hr)) return hr;
+    }
+    ID3D11DeviceContext_ClearDepthStencilView(dx->context, dx->preview_depth, D3D11_CLEAR_DEPTH, 1.0f, 0);
+    dx->preview_viewport = (D3D11_VIEWPORT){x, y, width, height, 0, 1};
+    return S_OK;
+}
+
+void gx_dx11_end_preview(GXDX11 *dx) {
+    dx->preview_viewport.Width = 0;
 }

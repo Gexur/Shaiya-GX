@@ -105,3 +105,14 @@ func (d *Device) DepthAt(x, y, width, height int) (float32, bool) {
 	hr := C.gx_dx11_depth_at(&d.native, C.UINT(x), C.UINT(y), &value)
 	return float32(value), hr >= 0
 }
+
+// InViewport draws a UI model with depth independent of the world.
+func (d *Device) InViewport(x, y, width, height int, draw func()) error {
+	result := C.gx_dx11_preview(&d.native, C.float(x), C.float(y), C.float(width), C.float(height))
+	if err := check("begin preview viewport", result); err != nil {
+		return err
+	}
+	defer C.gx_dx11_end_preview(&d.native)
+	draw()
+	return nil
+}

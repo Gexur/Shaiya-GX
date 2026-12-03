@@ -100,6 +100,8 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext *ctx = dx->context;
     const UINT stride = sizeof(GXDX11Vertex), offset = 0;
     const D3D11_VIEWPORT viewport = {0, 0, (float)dx->width, (float)dx->height, 0, 1};
+    BOOL preview = dx->preview_viewport.Width > 0;
+    ID3D11DepthStencilView *depth_view = preview ? dx->preview_depth : dx->depth;
     ID3D11DeviceContext_IASetInputLayout(ctx, dx->layout);
     ID3D11DeviceContext_IASetVertexBuffers(ctx, 0, 1, &vertices, &stride, &offset);
     ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -114,8 +116,8 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11SamplerState *samplers[] = {repeat ? dx->wrap_sampler : dx->sampler, dx->sampler};
     ID3D11DeviceContext_PSSetSamplers(ctx, 0, ARRAYSIZE(samplers), samplers);
     ID3D11DeviceContext_RSSetState(ctx, dx->raster);
-    ID3D11DeviceContext_RSSetViewports(ctx, 1, &viewport);
-    ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? dx->depth : NULL);
+    ID3D11DeviceContext_RSSetViewports(ctx, 1, preview ? &dx->preview_viewport : &viewport);
+    ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? depth_view : NULL);
     if (constants->name_depth && !depth) {
         ID3D11DeviceContext_PSSetShaderResources(ctx, 4, 1, &dx->depth_sample);
     }

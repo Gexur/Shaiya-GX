@@ -11,6 +11,8 @@ typedef struct {
     IDXGISwapChain1 *swap;
     ID3D11RenderTargetView *target;
     ID3D11DepthStencilView *depth;
+    ID3D11DepthStencilView *preview_depth;
+    D3D11_VIEWPORT preview_viewport;
     ID3D11ShaderResourceView *depth_sample;
     ID3D11Texture2D *depth_texture;
     ID3D11Texture2D *depth_pixel;
@@ -39,6 +41,8 @@ HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height);
 HRESULT gx_dx11_resize(GXDX11 *dx, UINT width, UINT height);
 HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a);
+HRESULT gx_dx11_preview(GXDX11 *dx, float x, float y, float width, float height);
+void gx_dx11_end_preview(GXDX11 *dx);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
 HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);
 HRESULT gx_dx11_depth_at(GXDX11 *dx, UINT x, UINT y, float *value);

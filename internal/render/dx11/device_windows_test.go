@@ -106,6 +106,31 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != want {
 		t.Fatalf("occluded label changed center pixel to %v from %v", got, want)
 	}
+	previewProjection := clipFromObject
+	previewProjection[14] = .75
+	var drawErr error
+	err = d.InViewport(width/2-20, height/2-20, 40, 40, func() {
+		drawErr = d.DrawMesh(mesh, nil, previewProjection, MeshStyle{Tint: [4]float32{1, 0, 0, 1}})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drawErr != nil {
+		t.Fatal(drawErr)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("preview pixel = %v, want opaque red above world depth", got)
+	}
+	if got := frame.RGBAAt(width/2, height/2+30); got != want {
+		t.Fatalf("preview overflowed its viewport: pixel = %v, want %v", got, want)
+	}
+	if got, ok := d.DepthAt(width/2, height/2, width, height); !ok || got != .25 {
+		t.Fatalf("depth after preview = %v, valid=%t, want .25", got, ok)
+	}
 	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
 		t.Fatal(err)
 	}

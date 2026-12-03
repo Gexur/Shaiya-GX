@@ -80,7 +80,8 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var terrainRanges []dx11.IndexRange
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
-		dx11Clear: device.ClearColor,
+		dx11Clear:    device.ClearColor,
+		dx11Viewport: device.InViewport,
 		dx11Mesh: func(vertices []Vertex, indices []uint32) (*Mesh, error) {
 			return NewDX11Mesh(device, vertices, indices)
 		},

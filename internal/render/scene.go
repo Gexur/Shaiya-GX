@@ -22,6 +22,7 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
+	dx11Viewport  func(int, int, int, int, func()) error
 	dx11Clear     func([4]float32) error
 	dx11Mesh      func([]Vertex, []uint32) (*Mesh, error)
 	dx11Sky       bool
