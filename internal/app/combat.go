@@ -305,6 +305,7 @@ func (a *App) drawCombat(w, h int) {
 			log.Printf("target definition: %v", err)
 			a.assets.Missing[err.Error()] = true
 		}
+		view.TargetElement = e.DefensiveElement(view.TargetElement)
 		view.TargetHP.Current = uint32(max(e.HP, 0))
 		view.TargetKnown = e.HealthKnown
 	} else if e != nil && e.Kind == game.KindUser && e.Shape != nil {

@@ -155,6 +155,19 @@ func buildMobSpeed(m *MapMob) []byte {
 	return w.MustFinish()
 }
 
+func (m *MapMob) defensiveElement(noElement bool) uint8 {
+	if noElement && !m.elementRestored {
+		return 0
+	}
+	if m.lua.elementSet {
+		return m.lua.element
+	}
+	if m.def != nil {
+		return m.def.Attrib
+	}
+	return 0
+}
+
 // mobCombatOf is mobCombatFor with the mob's applied skills.
 func mobCombatOf(m *MapMob) mobCombat {
 	if m.def == nil {
@@ -171,9 +184,6 @@ func mobCombatOf(m *MapMob) mobCombat {
 	if m.lua.initialized {
 		c.DamageFactor = m.lua.damage
 		physicalGuard = int64(float32(d.Defense) * m.lua.defense)
-		if m.lua.elementSet {
-			c.Attrib = m.lua.element
-		}
 	}
 	physicalGuard += int64(o.Cat[attackMelee].Defense)
 	c.Guard[attackMelee] = boundedCombatStat(physicalGuard)
@@ -184,9 +194,7 @@ func mobCombatOf(m *MapMob) mobCombat {
 		c.Attack[k] += o.Cat[k].Attack
 		c.Evasion[k] += int64(o.Cat[k].Evasion) * 100
 	}
-	if o.NoElement && !m.elementRestored {
-		c.Attrib = 0
-	}
+	c.Attrib = m.defensiveElement(o.NoElement)
 	return c
 }
 

@@ -323,6 +323,8 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		case "set_recovery_multiplier":
 			o.recovery = v
 		}
+	case "clear_defensive_element":
+		o.elementSet = false
 	case "set_defensive_element":
 		v := int(n(0))
 		if v < 0 || v > 8 {

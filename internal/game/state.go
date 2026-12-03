@@ -35,6 +35,14 @@ const (
 	KindNpc
 )
 
+// DefensiveElement uses the template until the server reports the live value.
+func (e *Entity) DefensiveElement(template uint8) uint8 {
+	if e.MobElementKnown {
+		return e.MobElement
+	}
+	return template
+}
+
 // Entity is anything placed in view.
 type Entity struct {
 	ClimbMode                    uint8
@@ -46,6 +54,8 @@ type Entity struct {
 	MobHeightKnown               bool
 	MobCountry                   uint8
 	MobCountryKnown              bool
+	MobElement                   uint8
+	MobElementKnown              bool
 	MobMoveDurationMS            uint32
 	MobAttackSpeed, MobMoveSpeed uint8
 	Sitting                      bool
@@ -849,6 +859,14 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			return fail(fmt.Errorf("invalid AP card credit"))
 		}
 		s.LastAPCardCredit = credit
+	case proto.GXMobElement:
+		id, element, err := proto.DecodeMobElement(p)
+		if err != nil {
+			return fail(err)
+		}
+		if e := s.Entities[id]; e != nil && e.Kind == KindMob {
+			e.MobElement, e.MobElementKnown = element, true
+		}
 	case proto.GXTargetHealth:
 		result, err := proto.DecodeTargetHealth(p)
 		if err != nil {

@@ -79,6 +79,7 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | `set_recovery_multiplier(f)` | Native recovery ratio; do not reinterpret as immediate percentage-maxHP healing |
 | `enable_recovery(flag)` | Integer0/1, original recovery enable |
 | `set_recovery_interval_ms(ms)` | Original recovery period |
+| `clear_defensive_element()` | Restores the mob template element, subject to active removal effects |
 | `set_defensive_element(code)` | Native m_nAttrDef, including original Kirhiross1..5 sequence |
 | `select_attack_type(code)` | Four-category native field: an index selects one;4 enables all;5 clears all. No invented damage gate (no combat reader observed in this executable) |
 | `enable_all_attack_types()` | Restore the four native attack-category flags |

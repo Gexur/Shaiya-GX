@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/clientlog"
+	"github.com/Spelunkern/Shaiya-GX/internal/element"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/pvprank"
@@ -779,8 +780,8 @@ func (a *App) drawPlayerNames(w, h int) {
 			}
 			mob := actor.actor
 			marker := ""
-			if element := mob.Definition.Element; e.ID == a.state.Target && int(element) < len(mobMarkers) {
-				marker = mobMarkers[element]
+			if e.ID == a.state.Target {
+				marker = mobMarkers[element.Family(e.DefensiveElement(mob.Definition.Element))]
 			}
 			label(mob.Name, mob.MonsterPlateAnchor(), ui.RGBColor(ui.MobNameRGB(mob.Level, slot.Level)), 0, playerPlate{}, marker, a.catalogNameSuffix(e))
 		case game.KindNpc:

@@ -12,7 +12,7 @@ function M.new()
         "set_attack_speed_multiplier","recruit_around_user","recruit_around_mob","summon_legacy","select_attack_type",
         "set_battle_type","say_legacy","announce_legacy","select_escape_direction",
         "enable_all_attack_types","record_escape_origin","set_recovery_multiplier","enable_recovery",
-        "set_recovery_interval_ms","set_defensive_element","select_target_user","begin_hit_count",
+        "set_recovery_interval_ms","set_defensive_element","clear_defensive_element","select_target_user","begin_hit_count",
         "end_hit_count","reset_hit_count","heal","use_mob_skill","battle","random_walk","random_run",
         "move_to_selected_position","clear_target_flags","return_home","idle_wander","attack_ai",
         "recruit_idle","reset_generic","disable_lua_callbacks","update_instance_portal","announce",

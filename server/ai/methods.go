@@ -56,6 +56,7 @@ var methods = []string{
 	"set_battle_type",
 	"set_damage_multiplier",
 	"set_defensive_element",
+	"clear_defensive_element",
 	"set_invulnerable",
 	"set_physical_defense_multiplier",
 	"set_recovery_interval_ms",

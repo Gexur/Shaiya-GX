@@ -27,6 +27,7 @@ func (s *Session) handleTargetEffects(p []byte) {
 	}
 	s.effectWatchKind, s.effectWatchID = kind, id
 	s.targetHealthSent = [3]uint32{}
+	s.targetElementSent = [2]uint32{}
 	s.effectWatchAt = time.Time{}
 	s.effectWatchHash = [32]byte{}
 	s.tickTargetEffects(time.Now())
@@ -44,6 +45,15 @@ func (s *Session) tickTargetEffects(now time.Time) {
 		if s.player.knows(viewMob, s.effectWatchID) {
 			if m, ok := MobByID(s.char.MapID, s.effectWatchID); ok && m.CurrentHP > 0 {
 				valid = true
+				element := m.defensiveElement(m.mods().NoElement)
+				state := [2]uint32{m.ID, uint32(element)}
+				if state != s.targetElementSent {
+					s.targetElementSent = state
+					w := packet.New(packet.Opcode(proto.GXMobElement))
+					w.U32(m.ID)
+					w.U8(element)
+					s.send(w.MustFinish(), "GX selected mob defensive element")
+				}
 				for _, b := range m.Effects {
 					if n := left(b.endsAt); n > 0 {
 						effects = append(effects, proto.TargetEffect{Skill: b.Def.SkillID, Level: b.Def.SkillLevel, Remaining: n})
