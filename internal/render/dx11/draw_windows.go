@@ -536,6 +536,12 @@ type IndexRange struct {
 	First, Count uint32
 }
 
+type TerrainLayer struct {
+	Tile, Mask *Texture
+	TileSize   float32
+	LayerBit   uint32
+}
+
 type TerrainStyle struct {
 	Scene    SceneStyle
 	TileSize float32
@@ -572,6 +578,20 @@ func (d *Device) compactTerrain(mesh *Mesh, ranges []IndexRange) error {
 
 // DrawTerrain binds the section material once and draws its visible cell ranges.
 func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, transform [16]float32, style TerrainStyle, ranges []IndexRange) (int, error) {
+	return d.drawTerrain(mesh, tile, mask, light, blocks, transform, style, ranges, nil)
+}
+
+// DrawTerrainOverlays submits ordered layers over one indexed terrain selection.
+func (d *Device) DrawTerrainOverlays(mesh *Mesh, layers []TerrainLayer, light, blocks *Texture, transform [16]float32, state SceneStyle, ranges []IndexRange) (int, error) {
+	if len(layers) < 2 || len(layers) > 7 {
+		return 0, fmt.Errorf("DX11 terrain overlay group requires 2 to 7 layers")
+	}
+	first := layers[0]
+	return d.drawTerrain(mesh, first.Tile, first.Mask, light, blocks, transform,
+		TerrainStyle{Scene: state, TileSize: first.TileSize, LayerBit: first.LayerBit}, ranges, layers)
+}
+
+func (d *Device) drawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, transform [16]float32, style TerrainStyle, ranges []IndexRange, layers []TerrainLayer) (int, error) {
 	if mesh == nil || mesh.vertex == nil || tile == nil || tile.view == nil ||
 		mask == nil || mask.view == nil || style.TileSize <= 0 {
 		return 0, fmt.Errorf("DX11 terrain requires a mesh, mask, tile and positive tile size")
@@ -613,8 +633,26 @@ func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 			nativeRanges = (*C.GXDX11Range)(unsafe.Pointer(&ranges[0]))
 		}
 	}
+	var instances [7]Instance
+	var tiles, masks [7]*C.ID3D11ShaderResourceView
+	if len(layers) != 0 {
+		if len(ranges) > 1 {
+			return 0, nil
+		}
+		for i, layer := range layers {
+			if layer.Tile == nil || layer.Tile.view == nil || layer.Mask == nil || layer.Mask.view == nil || layer.TileSize <= 0 {
+				return 0, fmt.Errorf("invalid DX11 terrain overlay %d", i)
+			}
+			tiles[i], masks[i] = layer.Tile.view, layer.Mask.view
+			instances[i].ViewDepth[0] = layer.TileSize
+			if blocksView != nil {
+				instances[i].Palette[0] = int32(layer.LayerBit)
+			}
+		}
+		constants.terrain_layers = 1
+	}
 	return max(1, len(ranges)), check("draw terrain", C.gx_dx11_draw_terrain(&d.native, mesh.vertex, index, count,
-		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges))))
+		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges)), (*C.GXDX11Instance)(unsafe.Pointer(&instances[0])), &tiles[0], &masks[0], C.UINT(len(layers))))
 }
 
 // SetSkinPalette uploads the matrices for subsequent skinned draws.

@@ -248,18 +248,21 @@ func (w *World) Draw(s *render.Scene3D) {
 	w.DrawTranslucentVANI(s)
 }
 
-// DrawOpaque renders terrain and the world geometry that writes depth.
-func (w *World) DrawOpaque(s *render.Scene3D) {
+// DrawOpaque renders opaque geometry and returns the terrain draw count.
+func (w *World) DrawOpaque(s *render.Scene3D) int {
 	w.clearBlendedVANI()
 	if len(w.mapBatch.Transforms) == 0 {
 		w.prepareMapBatch()
 	}
+	terrainDraws := 0
 	if w.stream != nil {
-		w.stream.draw(s)
+		terrainDraws = w.stream.draw(s)
 	}
+	beforeTerrain := render.DrawCalls()
 	for _, sec := range w.Sections {
 		drawSection(s, sec)
 	}
+	terrainDraws += render.DrawCalls() - beforeTerrain
 	frustum := render.ViewFrustum(s.View, s.VisibilityProjection())
 	w.drawDG(s, frustum)
 	for _, rotor := range w.rotors {
@@ -280,6 +283,7 @@ func (w *World) DrawOpaque(s *render.Scene3D) {
 	for _, vani := range w.vanis {
 		vani.drawCulled(s, w.elapsed, frustum)
 	}
+	return terrainDraws
 }
 
 // Update advances only visual world animation; server state is unaffected.

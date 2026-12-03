@@ -169,6 +169,8 @@ type worldView struct {
 type worldDrawBreakdown struct {
 	WorldGeometry    int  `json:"main_map_geometry"`
 	MapOpaque        int  `json:"map_opaque"`
+	MapTerrain       int  `json:"map_terrain"`
+	ReflectedTerrain int  `json:"reflection_terrain"`
 	MapTranslucent   int  `json:"map_translucent"`
 	Reflected        int  `json:"reflection_pass"`
 	ReflectionReused bool `json:"reflection_reused"`
@@ -944,6 +946,7 @@ func (a *App) drawWorldView(w, h int) {
 		}
 	}
 	beforeReflection := render.DrawCalls()
+	v.draws.ReflectedTerrain = 0
 	if v.waterReflection != nil && waterVisible && !underwater {
 		view := s.View
 		// Widen by two target texels for bilinear filtering and scissor rounding.
@@ -1052,10 +1055,13 @@ func (a *App) drawWorldContents(eye render.V3, underwater bool) {
 		v.world.Sky.DrawWeather(s, eye, v.weather.blend)
 	}
 	beforeMap := render.DrawCalls()
-	v.world.DrawOpaque(s)
+	terrain := v.world.DrawOpaque(s)
 	if s.ClipPlane == [4]float32{} {
+		v.draws.MapTerrain = terrain
 		v.draws.MapOpaque = render.DrawCalls() - beforeMap
 		v.draws.WorldGeometry = v.draws.MapOpaque
+	} else {
+		v.draws.ReflectedTerrain = terrain
 	}
 	if a.editorPreview {
 		a.drawLayoutObjectPreview()

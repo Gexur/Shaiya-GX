@@ -157,6 +157,49 @@ func TestDX11FieldTerrain(t *testing.T) {
 		t.Fatalf("upload second sprite texture: %v", assets.RenderError())
 	}
 	defer blue.Delete()
+	overlayMask := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{
+		W: 1, H: 1, Pix: []byte{255, 255, 255, 128},
+	}}, false)
+	if !overlayMask.Valid() {
+		t.Fatalf("upload overlay mask: %v", assets.RenderError())
+	}
+	defer overlayMask.Delete()
+	layers := []render.TerrainSplat{
+		{Tile: texture, Mask: mask, TileSize: tileSize},
+		{Tile: green, Mask: overlayMask, TileSize: 4},
+		{Tile: blue, Mask: overlayMask, TileSize: 8},
+	}
+	drawLayers := func(grouped bool, wantCalls int) *image.RGBA {
+		t.Helper()
+		if err := device.Clear([4]float32{1, 0, 1, 1}); err != nil {
+			t.Fatal(err)
+		}
+		before := render.DrawCalls()
+		scene.Begin()
+		if grouped {
+			scene.DrawTerrainSplats(mesh, layers, nil, nil, 0)
+		} else {
+			for i, layer := range layers {
+				scene.DrawTerrainLayer(mesh, layer, nil, nil, i == 0)
+			}
+		}
+		scene.End()
+		if err := scene.DX11Error(); err != nil {
+			t.Fatal(err)
+		}
+		if calls := render.DrawCalls() - before; calls != wantCalls {
+			t.Fatalf("terrain layers used %d draws, want %d", calls, wantCalls)
+		}
+		frame, err := device.Capture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return frame
+	}
+	serial, grouped := drawLayers(false, 3), drawLayers(true, 2)
+	if !bytes.Equal(serial.Pix, grouped.Pix) {
+		t.Fatal("grouped terrain changed the pixels from ordered layer draws")
+	}
 	sprites := render.NewDX11Sprites(16, device)
 	defer sprites.Delete()
 	sprites.Begin(width, height)

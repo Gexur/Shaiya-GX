@@ -62,7 +62,7 @@ func (s *Scene3D) DrawTerrainSplats(m *Mesh, layers []TerrainSplat, light, layer
 		s.drawTerrainRanges(m, base, light, nil, true, ranges)
 	}
 	layers = layers[1:]
-	if s.dx11Terrain != nil || !s.drawTerrainOverlays(m, layers, light, layerBlocks, ranges) {
+	if !s.drawTerrainOverlays(m, layers, light, layerBlocks, ranges) {
 		for _, layer := range layers {
 			if ranges == 0 {
 				s.DrawTerrainLayer(m, layer, light, layerBlocks, false)
@@ -79,6 +79,21 @@ func (s *Scene3D) DrawTerrainSplats(m *Mesh, layers []TerrainSplat, light, layer
 func (s *Scene3D) drawTerrainOverlays(m *Mesh, layers []TerrainSplat, light, layerBlocks *Texture, ranges int) bool {
 	if len(layers) < 2 || len(layers) > terrainOverlayLimit || s.Shadow {
 		return false
+	}
+	if s.dx11Terrain != nil {
+		if s.dx11TerrainOverlays == nil || s.dx11Error != nil {
+			return false
+		}
+		var spans []TerrainRange
+		if ranges != 0 {
+			spans = s.dx11Ranges[:ranges]
+		}
+		world := Identity()
+		view := s.modelView(world)
+		done, err := s.dx11TerrainOverlays(m, layers, light, layerBlocks, view.Mul(s.projection),
+			s.dx11State(world, view, 1, false, true), spans)
+		s.dx11Error = err
+		return done || err != nil
 	}
 	if s.UsesVulkan() {
 		return s.drawVulkanTerrainOverlays(m, layers, light, layerBlocks, ranges)

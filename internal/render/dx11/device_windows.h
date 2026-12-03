@@ -188,7 +188,7 @@ typedef struct {
     UINT water_below;
     float screen_size[2];
     UINT map_batch;
-    float screen_padding;
+    UINT terrain_layers;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -203,18 +203,20 @@ HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count
     const UINT *indices, UINT index_count, ID3D11Buffer **vertex, ID3D11Buffer **index);
 HRESULT gx_dx11_terrain_indices(GXDX11 *dx, const UINT *indices, UINT count, ID3D11Buffer **buffer);
 typedef struct { UINT first, count; } GXDX11Range;
-
-HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index, UINT count,
-    ID3D11ShaderResourceView *tile, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light,
-    ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
-    const GXDX11Range *ranges, UINT range_count);
-HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count);
-HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
-#define GX_DX11_MAX_INSTANCES 256
 typedef struct {
     float transform[16], world[16], view_depth[4], tint[4];
     INT palette[4];
 } GXDX11Instance;
+
+HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index, UINT count,
+    ID3D11ShaderResourceView *tile, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light,
+    ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
+    const GXDX11Range *ranges, UINT range_count, const GXDX11Instance *layers,
+    ID3D11ShaderResourceView *const *tiles, ID3D11ShaderResourceView *const *masks, UINT layer_count);
+HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count);
+HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
+#define GX_DX11_MAX_INSTANCES 256
+
 typedef struct {
     ID3D11ShaderResourceView *reflection;
     ID3D11ShaderResourceView *background;

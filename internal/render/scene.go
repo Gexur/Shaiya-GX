@@ -46,22 +46,23 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
-	dx11CopyColor    func(ScreenRegion, *Texture) (*Texture, error)
-	dx11NewWater     func(int, int) (*WaterTarget, error)
-	dx11NewShadow    func() (*ShadowMap, error)
-	dx11Capture      func(int, int, func()) (*Texture, error)
-	dx11InstanceData []dx11Instance
-	dx11Viewport     func(int, int, int, int, func()) error
-	dx11Clear        func([4]float32) error
-	dx11Mesh         func([]Vertex, []uint32) (*Mesh, error)
-	dx11Sky          bool
-	dx11Instances    []M4
-	dx11Terrain      func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
-	dx11Ranges       []TerrainRange
-	dx11MapBatch     func(*Scene3D, *MapBatch) error
-	dx11Model        func(*Mesh, *Texture, M4, dx11ModelStyle) error
-	dx11Error        error
-	dx11Glow         func(int) error
+	dx11CopyColor       func(ScreenRegion, *Texture) (*Texture, error)
+	dx11NewWater        func(int, int) (*WaterTarget, error)
+	dx11NewShadow       func() (*ShadowMap, error)
+	dx11Capture         func(int, int, func()) (*Texture, error)
+	dx11InstanceData    []dx11Instance
+	dx11Viewport        func(int, int, int, int, func()) error
+	dx11Clear           func([4]float32) error
+	dx11Mesh            func([]Vertex, []uint32) (*Mesh, error)
+	dx11Sky             bool
+	dx11Instances       []M4
+	dx11TerrainOverlays func(*Mesh, []TerrainSplat, *Texture, *Texture, M4, dx11SceneState, []TerrainRange) (bool, error)
+	dx11Terrain         func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
+	dx11Ranges          []TerrainRange
+	dx11MapBatch        func(*Scene3D, *MapBatch) error
+	dx11Model           func(*Mesh, *Texture, M4, dx11ModelStyle) error
+	dx11Error           error
+	dx11Glow            func(int) error
 
 	LimitCrowdUploads     bool
 	coreEffectUploadBytes int

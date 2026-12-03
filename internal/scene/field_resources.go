@@ -398,11 +398,12 @@ func (w *World) warmFieldMeshes(s *render.Scene3D) {
 	}
 }
 
-func (s *fieldStream) draw(r *render.Scene3D) {
-	s.drawWithClipCulling(r, true)
+func (s *fieldStream) draw(r *render.Scene3D) int {
+	return s.drawWithClipCulling(r, true)
 }
 
-func (s *fieldStream) drawWithClipCulling(r *render.Scene3D, clipCulling bool) {
+func (s *fieldStream) drawWithClipCulling(r *render.Scene3D, clipCulling bool) int {
+	beforeTerrain := render.DrawCalls()
 	frustum := render.ViewFrustum(r.View, r.VisibilityProjection())
 	for _, batch := range s.terrainBatches {
 		batch.ranges = batch.ranges[:0]
@@ -426,6 +427,7 @@ func (s *fieldStream) drawWithClipCulling(r *render.Scene3D, clipCulling bool) {
 		drawTerrainBatch(r, batch)
 	}
 
+	terrainDraws := render.DrawCalls() - beforeTerrain
 	s.lodInstances, s.submittedTriangles, s.detailCulled = 0, 0, 0
 	for _, batch := range s.modelBatches {
 		for i := range 3 {
@@ -523,6 +525,7 @@ func (s *fieldStream) drawWithClipCulling(r *render.Scene3D, clipCulling bool) {
 			asset.draw(r, s.world.elapsed)
 		}
 	}
+	return terrainDraws
 }
 
 // Both paths maintain the model, LOD and material order. Animated placements

@@ -61,7 +61,7 @@ cbuffer DrawConstants : register(b0) {
     uint waterBelow;
     float2 screenSize;
     uint mapBatch;
-    float screenPadding;
+    uint terrainLayers;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -279,15 +279,21 @@ struct TerrainFragment {
     float2 worldXZ : TEXCOORD1;
     float viewZ : TEXCOORD2;
     float mapClip : SV_ClipDistance0;
+    nointerpolation uint overlaySlot : TEXCOORD3;
+    nointerpolation uint overlayBit : TEXCOORD4;
+    nointerpolation float overlayTileSize : TEXCOORD5;
 };
 
-TerrainFragment vertex_terrain(Vertex vertex) {
+TerrainFragment vertex_terrain(Vertex vertex, uint instanceID : SV_InstanceID) {
     TerrainFragment output;
     output.position = mul(clipFromObject, vertex.position);
     output.uv = vertex.uv;
     output.worldXZ = vertex.position.xz;
     output.viewZ = dot(viewDepth, vertex.position);
     output.mapClip = dot(clipPlane, mul(world, vertex.position));
+    output.overlaySlot = instanceID;
+    output.overlayBit = terrainLayers != 0 ? uint(instances[instanceID].palette.x) : layerBit;
+    output.overlayTileSize = terrainLayers != 0 ? instances[instanceID].viewDepth.x : tileSize;
     return output;
 }
 
@@ -301,17 +307,37 @@ float4 pixel_terrain_base(TerrainFragment fragment) : SV_TARGET {
     return float4(terrain_color(fragment), 1.0);
 }
 
+Texture2D terrainMasks[7] : register(t19);
+
+float sample_terrain_mask(TerrainFragment fragment, float2 dx, float2 dy) {
+    switch (fragment.overlaySlot) {
+    case 1: return terrainMasks[1].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    case 2: return terrainMasks[2].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    case 3: return terrainMasks[3].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    case 4: return terrainMasks[4].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    case 5: return terrainMasks[5].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    case 6: return terrainMasks[6].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    default: return terrainMasks[0].SampleGrad(clampSampler, fragment.uv, dx, dy).a;
+    }
+}
+
 float4 pixel_terrain_overlay(TerrainFragment fragment) : SV_TARGET {
-    if (layerBit != 0) {
+    float2 maskDX = ddx(fragment.uv), maskDY = ddy(fragment.uv);
+    float2 uv = fragment.worldXZ / fragment.overlayTileSize;
+    float2 tileDX = ddx(uv), tileDY = ddy(uv);
+    if (fragment.overlayBit != 0) {
         uint width, height;
         terrainBlocks.GetDimensions(width, height);
         int2 block = clamp((int2)(fragment.worldXZ / 32.0), int2(0, 0), int2(width, height) - 1);
         uint bits = (uint)round(terrainBlocks.Load(int3(block, 0)).r * 255.0);
-        if ((bits & layerBit) == 0) discard;
+        if ((bits & fragment.overlayBit) == 0) discard;
     }
-    float alpha = portraitMask.Sample(clampSampler, fragment.uv).a;
+    float alpha = terrainLayers != 0 ? sample_terrain_mask(fragment, maskDX, maskDY) : portraitMask.Sample(clampSampler, fragment.uv).a;
     clip(alpha - alphaRef);
-    return float4(terrain_color(fragment), alpha);
+    if (terrainLayers == 0) return float4(terrain_color(fragment), alpha);
+    float3 color = sample_sprite(fragment.overlaySlot, uv, tileDX, tileDY).rgb;
+    if (hasLight != 0) color *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
+    return float4(apply_fog(color, fragment.viewZ), alpha);
 }
 
 float4 draw_pixel(Fragment fragment, bool modelOnly) {

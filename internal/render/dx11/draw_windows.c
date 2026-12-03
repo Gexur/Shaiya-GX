@@ -467,11 +467,28 @@ HRESULT gx_dx11_terrain_indices(GXDX11 *dx, const UINT *indices, UINT count, ID3
 HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index, UINT count,
     ID3D11ShaderResourceView *tile, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light,
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
-    const GXDX11Range *ranges, UINT range_count) {
+    const GXDX11Range *ranges, UINT range_count, const GXDX11Instance *layers,
+    ID3D11ShaderResourceView *const *tiles, ID3D11ShaderResourceView *const *masks, UINT layer_count) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
     ID3D11PixelShader *pixel = blend ? dx->terrain_overlay : dx->terrain_base;
     bind_draw(dx, vertex, tile, blend ? mask : NULL, light, blocks, TRUE, blend ? 0 : -1, TRUE, constants, NULL, FALSE, TRUE, pixel);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
+    if (layer_count) {
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)dx->instances,
+            0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+        if (FAILED(hr)) return hr;
+        memcpy(mapped.pData, layers, layer_count * sizeof(*layers));
+        ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->instances, 0);
+        ID3D11DeviceContext_VSSetConstantBuffers(dx->context, 2, 1, &dx->instances);
+        ID3D11DeviceContext_PSSetShaderResources(dx->context, 10, layer_count, tiles);
+        ID3D11DeviceContext_PSSetShaderResources(dx->context, 19, layer_count, masks);
+        ID3D11DeviceContext_DrawIndexedInstanced(dx->context,
+            range_count ? ranges[0].count : count, layer_count, range_count ? ranges[0].first : 0, 0, 0);
+        ID3D11ShaderResourceView *empty[7] = {0};
+        ID3D11DeviceContext_PSSetShaderResources(dx->context, 19, layer_count, empty);
+        return S_OK;
+    }
     if (range_count == 0) {
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
     } else {

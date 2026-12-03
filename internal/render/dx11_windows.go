@@ -119,6 +119,17 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var terrainRanges []dx11.IndexRange
 	var streamed []dx11.Vertex
 	var instances [dx11.MaxInstances]dx11.Instance
+	compactRanges := func(ranges []TerrainRange) []dx11.IndexRange {
+		terrainRanges = slices.Grow(terrainRanges[:0], len(ranges))
+		for _, span := range ranges {
+			if n := len(terrainRanges); n > 0 && terrainRanges[n-1].First+terrainRanges[n-1].Count == span.First {
+				terrainRanges[n-1].Count += span.Count
+			} else {
+				terrainRanges = append(terrainRanges, dx11.IndexRange{First: span.First, Count: span.Count})
+			}
+		}
+		return terrainRanges
+	}
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
 		dx11MapBatch: newDX11MapBatch(device),
@@ -181,22 +192,28 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 			if !ok {
 				return fmt.Errorf("DX11 terrain requires a DX11 mesh")
 			}
-			terrainRanges = slices.Grow(terrainRanges[:0], len(ranges))
-			for _, span := range ranges {
-				if n := len(terrainRanges); n > 0 && terrainRanges[n-1].First+terrainRanges[n-1].Count == span.First {
-					terrainRanges[n-1].Count += span.Count
-				} else {
-					terrainRanges = append(terrainRanges, dx11.IndexRange{First: span.First, Count: span.Count})
-				}
-			}
 			calls, err := device.DrawTerrain(native, dx11Texture(layer.Tile), dx11Texture(layer.Mask),
 				dx11Texture(light), dx11Texture(blocks), transform,
-				dx11.TerrainStyle{Scene: nativeDX11Scene(state), TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges)
+				dx11.TerrainStyle{Scene: nativeDX11Scene(state), TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, compactRanges(ranges))
 			if err != nil {
 				return err
 			}
 			drawCalls += calls
 			return nil
+		},
+		dx11TerrainOverlays: func(mesh *Mesh, layers []TerrainSplat, light, blocks *Texture, transform M4, state dx11SceneState, ranges []TerrainRange) (bool, error) {
+			native, ok := mesh.alternate.(*dx11.Mesh)
+			if !ok {
+				return false, fmt.Errorf("DX11 terrain overlays require a DX11 mesh")
+			}
+			var packed [terrainOverlayLimit]dx11.TerrainLayer
+			for i, layer := range layers {
+				packed[i] = dx11.TerrainLayer{Tile: dx11Texture(layer.Tile), Mask: dx11Texture(layer.Mask), TileSize: layer.TileSize, LayerBit: layer.LayerBit}
+			}
+			calls, err := device.DrawTerrainOverlays(native, packed[:len(layers)], dx11Texture(light), dx11Texture(blocks), transform,
+				nativeDX11Scene(state), compactRanges(ranges))
+			drawCalls += calls
+			return calls > 0, err
 		},
 		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
 			return drawDX11Mesh(device, mesh, texture, clipFromObject, style, instances[:])
