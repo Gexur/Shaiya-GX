@@ -179,8 +179,7 @@ float4 sample_sprite(uint slot, float2 uv, float2 dx, float2 dy) {
     }
 }
 
-float4 pixel_main(Fragment fragment) : SV_TARGET {
-    float2 spriteDX = ddx(fragment.uv), spriteDY = ddy(fragment.uv);
+void clip_model(Fragment fragment) {
     clip(fragment.scene.z);
     if (fragment.scene.w > 0.0) {
         const float thresholds[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
@@ -188,44 +187,51 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         float threshold = (thresholds[pixel.y * 4 + pixel.x] + 0.5) / 16.0;
         if (1.0 - fragment.scene.w <= threshold) discard;
     }
-    if (nameDepth != 0 && fragment.labelDepth >= 0.0) {
+}
+
+float4 pixel_terrain(Fragment fragment) : SV_TARGET {
+    clip(fragment.scene.z);
+    if (layerBit != 0) {
+        uint width, height;
+        terrainBlocks.GetDimensions(width, height);
+        int2 block = clamp((int2)(fragment.worldXZ / 32.0), int2(0, 0), int2(width, height) - 1);
+        uint bits = (uint)round(terrainBlocks.Load(int3(block, 0)).r * 255.0);
+        if ((bits & layerBit) == 0) discard;
+    }
+    float alpha = portraitMask.Sample(clampSampler, fragment.uv).a;
+    clip(alpha - alphaRef);
+    float3 tile = diffuse.Sample(diffuseSampler, fragment.worldXZ / tileSize).rgb;
+    if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
+    return float4(apply_fog(tile, fragment.scene.y), alphaRef < 0.0 ? 1.0 : alpha);
+}
+
+float4 draw_pixel(Fragment fragment, bool modelOnly) {
+    float2 spriteDX = ddx(fragment.uv), spriteDY = ddy(fragment.uv);
+    clip_model(fragment);
+    if (!modelOnly && nameDepth != 0 && fragment.labelDepth >= 0.0) {
         float sceneDepth = worldDepth.Load(int3(int2(fragment.position.xy * nameDepthScale), 0));
         if (reverseDepth != 0) sceneDepth = 1.0 - sceneDepth;
         clip(sceneDepth + 0.000001 - fragment.labelDepth);
     }
-    if (tileSize > 0.0) {
-        if (layerBit != 0) {
-            uint width, height;
-            terrainBlocks.GetDimensions(width, height);
-            int2 block = clamp((int2)(fragment.worldXZ / 32.0), int2(0, 0), int2(width, height) - 1);
-            uint bits = (uint)round(terrainBlocks.Load(int3(block, 0)).r * 255.0);
-            if ((bits & layerBit) == 0) discard;
-        }
-        float alpha = portraitMask.Sample(clampSampler, fragment.uv).a;
-        clip(alpha - alphaRef);
-        float3 tile = diffuse.Sample(diffuseSampler, fragment.worldXZ / tileSize).rgb;
-        if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
-        return float4(apply_fog(tile, fragment.scene.y), alphaRef < 0.0 ? 1.0 : alpha);
-    }
     float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / max(tiledDiffuse, 0.000001) : fragment.uv;
     float4 sampleColor;
-    if (spriteSlots != 0) {
+    if (!modelOnly && spriteSlots != 0) {
         sampleColor = sample_sprite(fragment.textureSlot, uv, spriteDX, spriteDY);
     } else {
         sampleColor = diffuse.Sample(diffuseSampler, uv);
     }
-    if (shadowMode == 1) {
+    if (!modelOnly && shadowMode == 1) {
         if (sampleColor.a <= alphaRef) discard;
         return float4(1, 1, 1, 1);
     }
-    if (shadowMode == 2) {
+    if (!modelOnly && shadowMode == 2) {
         if (any(uv < 0) || any(uv > 1)) discard;
         if (lightmapped != 0 && terrainLight.Sample(clampSampler, fragment.uv2).a <= alphaRef) discard;
         float alpha = sampleColor.r * tint.a;
         if (fogEnd > fogStartColor.w) alpha *= saturate((fogEnd - fragment.scene.y) / (fogEnd - fogStartColor.w));
         return float4(0, 0, 0, alpha);
     }
-    if (portrait != 0) {
+    if (!modelOnly && portrait != 0) {
         float2 dx = ddx(fragment.uv);
         float2 dy = ddy(fragment.uv);
         sampleColor = 0;
@@ -243,8 +249,8 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         }
     }
     float4 color = (fragment.flatColor != 0 ? float4(1, 1, 1, 1) : sampleColor) * fragment.color * tint;
-    if (grayscale != 0) color.rgb = dot(color.rgb, float3(0.299, 0.587, 0.114));
-    if (circle.z > 0) {
+    if (!modelOnly && grayscale != 0) color.rgb = dot(color.rgb, float3(0.299, 0.587, 0.114));
+    if (!modelOnly && circle.z > 0) {
         float radius = length(fragment.position.xy - circle.xy);
         color.a *= 1.0 - smoothstep(circle.z - circle.w, circle.z, radius);
     }
@@ -255,7 +261,7 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
     } else {
         if (color.a <= alphaRef) discard;
     }
-    if (waterReflect > 0.0) {
+    if (!modelOnly && waterReflect > 0.0) {
         float2 screenUV = fragment.position.xy * waterViewport.xy;
         if (waterNormals != 0) {
             float2 base = fragment.worldXZ * (2000.0 / 4096.0);
@@ -283,4 +289,12 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
     }
     color.rgb = apply_fog(color.rgb * fragment.scene.x, fragment.scene.y);
     return color;
+}
+
+float4 pixel_main(Fragment fragment) : SV_TARGET {
+    return draw_pixel(fragment, false);
+}
+
+float4 pixel_model(Fragment fragment) : SV_TARGET {
+    return draw_pixel(fragment, true);
 }

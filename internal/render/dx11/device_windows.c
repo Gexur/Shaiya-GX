@@ -175,6 +175,8 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->post_shader) ID3D11PixelShader_Release(dx->post_shader);
     if (dx->fullscreen_shader) ID3D11VertexShader_Release(dx->fullscreen_shader);
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);
+    if (dx->terrain_shader) ID3D11PixelShader_Release(dx->terrain_shader);
+    if (dx->model_shader) ID3D11PixelShader_Release(dx->model_shader);
     if (dx->pixel_shader) ID3D11PixelShader_Release(dx->pixel_shader);
     if (dx->vertex_shader) ID3D11VertexShader_Release(dx->vertex_shader);
     if (dx->swap) IDXGISwapChain1_Release(dx->swap);
