@@ -57,9 +57,9 @@ func TestLevelUpAndReset(t *testing.T) {
 	}
 	ch.Wis += 10
 	ch.StatPoint -= 10
-	ch.KillLevel = 4
+	ch.Str, ch.StatPoint = 32000, 32000
 	resetStats(ch)
-	if ch.Int != 15+2+9 || ch.Wis != 12+2 || ch.StatPoint != 81 || ch.KillLevel != 4 {
+	if ch.Int != 15+2+9 || ch.Wis != 12+2 || ch.StatPoint != 81 || ch.Str != class.Base.Str+9*class.PerLevel.Str {
 		t.Errorf("reset: int %d wis %d stat %d", ch.Int, ch.Wis, ch.StatPoint)
 	}
 }

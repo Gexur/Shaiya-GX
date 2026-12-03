@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/pvprank"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 )
 
@@ -144,19 +145,23 @@ func sittingRecovery(maxValue uint32, extraPct int32, flat uint32) uint32 {
 	return uint32(max(v, 0))
 }
 
-// resetStats restores the configured base and automatic gains, refunding
-// allocated points while preserving unspent points and reward claims.
+// resetStats rebuilds attributes and the spendable budget from progression
+// and the recorded PvP claims.
 func resetStats(ch *db.Character) bool {
 	class, ok := db.MustDefs().Classes[db.ClassKey{Race: ch.Race, Job: ch.Class}]
 	if !ok {
 		return false
 	}
-	allocated := int(ch.Str) + int(ch.Dex) + int(ch.Rec) + int(ch.Int) + int(ch.Wis) + int(ch.Luc)
 	b := class.Base
 	ch.Str, ch.Dex, ch.Rec, ch.Int, ch.Wis, ch.Luc = b.Str, b.Dex, b.Rec, b.Int, b.Wis, b.Luc
-	addLevelAttributes(ch, class.PerLevel, uint32(max(ch.Level, 1)-1))
-	base := int(ch.Str) + int(ch.Dex) + int(ch.Rec) + int(ch.Int) + int(ch.Wis) + int(ch.Luc)
-	ch.StatPoint = uint16(min(math.MaxInt16, int(ch.StatPoint)+max(0, allocated-base)))
+	levels := uint32(max(ch.Level, 1) - 1)
+	addLevelAttributes(ch, class.PerLevel, levels)
+	var pvpPoints uint16
+	for stage := uint8(1); stage <= min(ch.KillLevel, pvprank.RewardCount); stage++ {
+		_, points, _, _ := pvprank.Reward(stage)
+		pvpPoints += points
+	}
+	ch.StatPoint = addLevelPoints(pvpPoints, class.StatPointsPerLevel, levels)
 	return true
 }
 

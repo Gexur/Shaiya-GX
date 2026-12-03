@@ -173,7 +173,8 @@ claim grants nothing; GX initializes its failed delta to zero. Gold addition
 saturates at uint32 maximum. No client-supplied count, point amount or gold
 amount is accepted.
 
-A GX stat reset refunds allocated points and preserves the claim stages and earned counters. Claim stage 32 marks completion of the 31 available rewards; it is
+A GX stat reset restores class and level attributes, and rebuilds the free stat pool
+from level progression and claimed PvP rewards. Claim stages and earned counters are preserved. Claim stage 32 marks completion of the 31 available rewards; it is
 not an extra display rank. The final rank remains visible with disabled claim
 controls, including after reconnecting. The client updates Title, stat pool,
 gold and claim controls from confirmed packets, including re-entry and reset.

@@ -403,7 +403,8 @@ GX uses all 31 client-table ranks and reward stages, with kills/deaths capped
 at 1,000,000 by explicit request. The unified stat points by rank and all
 death-benefit amounts come from the verified EP5 client tables; no high-rank
 placeholder values are used. A stat reset preserves earned counters and both claimed reward stages.
-Allocated points return to the unspent pool.
+The unspent stat pool is rebuilt from level progression and claimed PvP stat rewards.
+Custom changes to attributes and free stat points are discarded.
 The kill progress strip shows kills divided by the next claim threshold;
 the death-benefit strip shows the next claim level divided by 31. Their
 native widths are 153px and 200px, using the red and violet atlas strips.

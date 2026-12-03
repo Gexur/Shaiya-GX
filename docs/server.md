@@ -143,7 +143,9 @@ awarded on level-up. Restart GX World to apply changes.
 
 Existing character records keep their saved attributes and points. Future
 level-ups use the configured gains. A stat reset rebuilds the base attributes
-from the current table and refunds any excess allocated points. A skill
+from the current table and rebuilds the unspent pool from level grants and
+claimed PvP stat rewards. Custom changes to saved attributes or unspent
+stat points are discarded. A skill
 reset recalculates the skill-point budget from the configured level gains. Base HP,
 MP and SP by job and level still come from `PS_GameDefs_StatusDefs`.
 

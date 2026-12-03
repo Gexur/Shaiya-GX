@@ -125,6 +125,7 @@ func TestStatAllocationPublishesCurrentDerivedStats(t *testing.T) {
 
 func TestStatResetStonePublishesCurrentDerivedStats(t *testing.T) {
 	fixture, add := forgeRuleSession(t)
+	fixture.char.Level, fixture.char.StatPoint, fixture.char.SkillPoint = 10, 32000, 47
 	fixture.char.Str, fixture.char.Rec, fixture.char.Int, fixture.char.Wis = 180, 165, 160, 150
 	if err := db.SaveCharacter(fixture.char); err != nil {
 		t.Fatal(err)
@@ -172,7 +173,13 @@ func TestStatResetStonePublishesCurrentDerivedStats(t *testing.T) {
 		got.MinMagic != after.MinMagic || got.MaxMagic != after.MaxMagic || got.Defense != after.Defense || got.Resistance != after.Resistance {
 		t.Fatalf("client derived stats after reset = %+v, World = %+v", got, after)
 	}
-	if state.Slots[0].Str != s.char.Str || state.Details.StatPoint != s.char.StatPoint || len(s.items) != 0 {
-		t.Fatal("reset did not refund points and consume the stone")
+	const levelPoints = 81
+	if state.Slots[0].Str != s.char.Str || state.Details.StatPoint != levelPoints ||
+		s.char.StatPoint != levelPoints || s.char.SkillPoint != 47 || len(s.items) != 0 {
+		t.Fatal("reset did not rebuild the level budget, preserve skill points and consume the stone")
+	}
+	saved, err := db.CharacterByID(s.char.ID)
+	if err != nil || saved.StatPoint != levelPoints || saved.Str != s.char.Str {
+		t.Fatalf("reset was not persisted: points=%d str=%d err=%v", saved.StatPoint, saved.Str, err)
 	}
 }

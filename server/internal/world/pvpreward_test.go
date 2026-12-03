@@ -41,13 +41,13 @@ func TestPvPRewardStagesCannotBeReplayedOrSkipped(t *testing.T) {
 		if ch.StatPoint != 734 {
 			t.Fatal("redeemed stat total")
 		}
-		ch.StatPoint -= 4
+		ch.StatPoint = 32000
 		ch.Str, ch.Dex, ch.Rec, ch.Int, ch.Wis, ch.Luc = startingStats(ch.Race, ch.Class)
-		ch.Str += 19 // fifteen automatic level points and four allocated rewards
+		ch.Str = 32000 // a GM override must not add to the reconstructed budget
 		for range 2 {
 			resetStats(&ch)
-			if ch.StatPoint != 734 || ch.KillLevel != pvprank.RewardCount || ch.DeadLevel != pvprank.RewardCount || ch.Kills != pvprank.CounterCap {
-				t.Fatal("reset lost points or claims", ch)
+			if ch.StatPoint != 734+15*9 || ch.KillLevel != pvprank.RewardCount || ch.DeadLevel != pvprank.RewardCount || ch.Kills != pvprank.CounterCap {
+				t.Fatal("reset did not reconstruct level and claimed PvP points", ch)
 			}
 			if _, _, ok := claimPvPReward(ch, false); ok {
 				t.Fatal("reset allowed a previously claimed reward")
