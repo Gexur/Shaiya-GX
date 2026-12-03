@@ -752,7 +752,7 @@ func (a *App) drawPlayerNames(w, h int) {
 				continue
 			}
 			name := actor.shape.Name
-			pos, offset := a.playerNameplateAnchor(e.ID, actor.character, actor.shape.Race, e.Dead || e.Sitting, e.Vehicle)
+			pos, offset := a.playerNameplateAnchor(e.ID, actor.character, actor.shape.Race, a.visiblyDead(e) || e.Sitting, e.Vehicle)
 			tint := white
 			if hasSlot && slot.Race/2 != e.Shape.Race/2 {
 				tint = ui.RGBColor(0xff0000)
@@ -774,7 +774,7 @@ func (a *App) drawPlayerNames(w, h int) {
 			label(caption, pos, guildCaptionColor(a.state, e.GuildID, e.ID, name), offset+captionOffset, playerPlate{}, "", "")
 		case game.KindMob:
 			actor := v.mobs[e.ID]
-			if (!settings.MonsterNames || e.ID != a.state.Target && e.ID != hoveredMob) || e.Dead || actor == nil || actor.actor == nil || actor.pos.Sub(v.pos).Len() > 100 {
+			if (!settings.MonsterNames || e.ID != a.state.Target && e.ID != hoveredMob) || a.visiblyDead(e) || actor == nil || actor.actor == nil || actor.pos.Sub(v.pos).Len() > 100 {
 				continue
 			}
 			mob := actor.actor
@@ -803,7 +803,7 @@ func (a *App) drawPlayerNames(w, h int) {
 	}
 	// Your own plate is the nearest one and goes on top.
 	if hasSlot && v.self != nil && settings.OwnName {
-		pos, offset := a.playerNameplateAnchor(a.state.SelfID, v.self, slot.Race, a.state.Self.Dead || a.state.Self.Sitting, a.state.Self.Vehicle)
+		pos, offset := a.playerNameplateAnchor(a.state.SelfID, v.self, slot.Race, a.state.Self.Dead && !a.deathHeld(a.state.SelfID) || a.state.Self.Sitting, a.state.Self.Vehicle)
 		if v.selfGhost != nil && a.state.Self.Dead {
 			// Same split as other players: name on the body, full plate on the spirit.
 			label(slot.Name, pos, white, offset, playerPlate{}, "", "")

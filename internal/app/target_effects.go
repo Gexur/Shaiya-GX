@@ -24,7 +24,7 @@ func (a *App) updateTargetEffects() {
 	kind := uint8(0)
 	if id == a.state.SelfID && id != 0 {
 		kind = proto.TargetEffectUser
-	} else if e := a.state.Entities[id]; e != nil && !e.Dead {
+	} else if e := a.state.Entities[id]; e != nil && !a.visiblyDead(e) {
 		if e.Kind == game.KindMob {
 			kind = proto.TargetEffectMob
 		} else if e.Kind == game.KindUser {

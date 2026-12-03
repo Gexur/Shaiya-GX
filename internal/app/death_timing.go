@@ -43,6 +43,10 @@ func (a *App) deathHeld(victim uint32) bool {
 	return held
 }
 
+// visiblyDead reports a death that has started on screen. A victim whose
+// lethal blow is still in the air keeps its name, plate and target effects.
+func (a *App) visiblyDead(e *game.Entity) bool { return e.Dead && !a.deathHeld(e.ID) }
+
 // noticeDeath handles a death packet and reports whether it waits for a blow.
 func (a *App) noticeDeath(victim uint32) bool {
 	if !a.blowPending(victim) {

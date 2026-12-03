@@ -48,11 +48,17 @@ func TestDeadMobLeavesTheTargetFrameWhenItFalls(t *testing.T) {
 	a.wv.pendingNumbers = []pendingNumber{{target: 2}}
 	a.noticeDeath(2)
 	a.updateDeathWaits()
+	if a.visiblyDead(a.state.Entities[2]) {
+		t.Fatal("name dropped before the killing blow landed")
+	}
 	if a.state.Target != 2 {
 		t.Fatal("target dropped before the killing blow landed")
 	}
 	a.wv.pendingNumbers = nil
 	a.updateDeathWaits()
+	if !a.visiblyDead(a.state.Entities[2]) {
+		t.Fatal("name kept after the monster fell")
+	}
 	if a.state.Target != 0 {
 		t.Fatal("target kept after the monster fell")
 	}
