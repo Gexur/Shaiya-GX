@@ -1486,3 +1486,23 @@ Offscreen captures of login, character selection, field, inventory and graphics
 options matched byte for byte. Three round trips between maps 1 and 15 returned
 to the same allocation counts. This was not measured on Windows.
 
+### Vulkan geometry in device memory
+
+On discrete adapters, meshes and streamed map pages live in device memory. The
+CPU writes them into staging chunks that the next submission copies before any
+draw. Meshes rewritten at run time stay in host memory, and a CPU copy of each
+device-local mesh feeds map packing. Integrated adapters keep host memory.
+`GX_VK_HOST_GEOMETRY=1` restores host memory for comparison.
+
+Linux, RTX 3050, offscreen 1920x1080, medians of six alternating rounds:
+
+| Scene | GPU p50 host → device | Serial submit and wait p50 | Extra VRAM |
+| --- | ---: | ---: | ---: |
+| Field, map 1 | 1.04 → 0.97 ms | 1.34 → 1.26 ms | 30 MiB |
+| Field with 200 actors | 2.12 → 1.73 ms | 2.66 → 2.23 ms | 63 MiB |
+| Dungeon, map 15 | 2.37 → 1.60 ms | 3.32 → 2.52 ms | 9 MiB |
+
+Paced walks with streaming on maps 1, 2, 18 and 19 showed no additional frames
+above 16.7 ms and similar p99 and worst frames. Process memory was equal or
+lower. Offscreen captures matched byte for byte. Windows was not measured.
+
