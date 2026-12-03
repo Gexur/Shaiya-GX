@@ -137,6 +137,16 @@ func TestDX11FieldTerrain(t *testing.T) {
 			}
 		}
 	}
+	clear := color.RGBA{R: 255, B: 255, A: 255}
+	scene.ClipPlane = [4]float32{1, 0, 0, -center}
+	clipped := drawTerrain(mesh, nil, 1)
+	left := clipped.RGBAAt(width/4, height/2) == clear
+	right := clipped.RGBAAt(width*3/4, height/2) == clear
+	if left == right {
+		t.Fatalf("terrain clip plane should clear one side, got left=%t right=%t", left, right)
+	}
+	scene.ClipPlane = [4]float32{}
+	drawTerrain(mesh, nil, 1)
 	green := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{0, 255, 0, 255}}}, false)
 	if !green.Valid() {
 		t.Fatalf("upload UI texture: %v", assets.RenderError())

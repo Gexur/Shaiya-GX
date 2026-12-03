@@ -26,13 +26,26 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateInputLayout(dx->device, elements, ARRAYSIZE(elements),
         ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), &dx->layout);
     if (vertex) ID3D10Blob_Release(vertex);
+    if (SUCCEEDED(hr)) {
+        if (*errors) {
+            ID3D10Blob_Release(*errors);
+            *errors = NULL;
+        }
+        vertex = NULL;
+        hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_terrain",
+            "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateVertexShader(dx->device,
+            ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->terrain_vertex);
+        if (vertex) ID3D10Blob_Release(vertex);
+    }
     const struct {
         const char *entry;
         ID3D11PixelShader **output;
     } variants[] = {
         {"pixel_main", &dx->pixel_shader},
         {"pixel_model", &dx->model_shader},
-        {"pixel_terrain", &dx->terrain_shader},
+        {"pixel_terrain_base", &dx->terrain_base},
+        {"pixel_terrain_overlay", &dx->terrain_overlay},
     };
     for (UINT i = 0; SUCCEEDED(hr) && i < ARRAYSIZE(variants); ++i) {
         if (*errors) {
@@ -148,7 +161,8 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, &dx->transform);
     ID3D11DeviceContext_VSSetConstantBuffers(ctx, 1, 1, &dx->palette);
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->transform);
-    ID3D11DeviceContext_VSSetShader(ctx, dx->vertex_shader, NULL, 0);
+    BOOL terrain = pixel == dx->terrain_base || pixel == dx->terrain_overlay;
+    ID3D11DeviceContext_VSSetShader(ctx, terrain ? dx->terrain_vertex : dx->vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, pixel, NULL, 0);
     ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks, NULL, NULL, NULL, NULL, NULL};
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, ARRAYSIZE(resources), resources);
@@ -366,7 +380,8 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
     const GXDX11Range *ranges, UINT range_count) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
-    bind_draw(dx, vertex, tile, mask, light, blocks, TRUE, blend ? 0 : -1, TRUE, constants, NULL, FALSE, TRUE, dx->terrain_shader);
+    ID3D11PixelShader *pixel = blend ? dx->terrain_overlay : dx->terrain_base;
+    bind_draw(dx, vertex, tile, blend ? mask : NULL, light, blocks, TRUE, blend ? 0 : -1, TRUE, constants, NULL, FALSE, TRUE, pixel);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
     if (range_count == 0) {
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);

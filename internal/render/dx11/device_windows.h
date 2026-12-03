@@ -27,7 +27,9 @@ typedef struct {
     ID3D11VertexShader *vertex_shader;
     ID3D11PixelShader *pixel_shader;
     ID3D11PixelShader *model_shader;
-    ID3D11PixelShader *terrain_shader;
+    ID3D11VertexShader *terrain_vertex;
+    ID3D11PixelShader *terrain_base;
+    ID3D11PixelShader *terrain_overlay;
     ID3D11InputLayout *layout;
     ID3D11VertexShader *fullscreen_shader;
     ID3D11PixelShader *post_shader;

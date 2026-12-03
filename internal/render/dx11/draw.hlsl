@@ -189,8 +189,35 @@ void clip_model(Fragment fragment) {
     }
 }
 
-float4 pixel_terrain(Fragment fragment) : SV_TARGET {
-    clip(fragment.scene.z);
+struct TerrainFragment {
+    float4 position : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float2 worldXZ : TEXCOORD1;
+    float viewZ : TEXCOORD2;
+    float mapClip : SV_ClipDistance0;
+};
+
+TerrainFragment vertex_terrain(Vertex vertex) {
+    TerrainFragment output;
+    output.position = mul(clipFromObject, vertex.position);
+    output.uv = vertex.uv;
+    output.worldXZ = vertex.position.xz;
+    output.viewZ = dot(viewDepth, vertex.position);
+    output.mapClip = dot(clipPlane, mul(world, vertex.position));
+    return output;
+}
+
+float3 terrain_color(TerrainFragment fragment) {
+    float3 tile = diffuse.Sample(diffuseSampler, fragment.worldXZ / tileSize).rgb;
+    if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
+    return apply_fog(tile, fragment.viewZ);
+}
+
+float4 pixel_terrain_base(TerrainFragment fragment) : SV_TARGET {
+    return float4(terrain_color(fragment), 1.0);
+}
+
+float4 pixel_terrain_overlay(TerrainFragment fragment) : SV_TARGET {
     if (layerBit != 0) {
         uint width, height;
         terrainBlocks.GetDimensions(width, height);
@@ -200,9 +227,7 @@ float4 pixel_terrain(Fragment fragment) : SV_TARGET {
     }
     float alpha = portraitMask.Sample(clampSampler, fragment.uv).a;
     clip(alpha - alphaRef);
-    float3 tile = diffuse.Sample(diffuseSampler, fragment.worldXZ / tileSize).rgb;
-    if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
-    return float4(apply_fog(tile, fragment.scene.y), alphaRef < 0.0 ? 1.0 : alpha);
+    return float4(terrain_color(fragment), alpha);
 }
 
 float4 draw_pixel(Fragment fragment, bool modelOnly) {
