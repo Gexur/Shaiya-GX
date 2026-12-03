@@ -316,11 +316,28 @@ func (s *Assets) readTexture(file string) decodedTexture {
 // CLAMP stretches the last texel over whole roofs, walls and model surfaces.
 // UI atlases, terrain masks and lightmaps retain Texture's clamp addressing.
 func (s *Assets) modelTexture(file string) *render.Texture {
-	t := s.Texture(file)
-	if t != nil {
-		t.SetWrap(true)
+	key := "model:" + strings.ToLower(file)
+	if t, ok := s.textures[key]; ok {
+		return t
 	}
-	return t
+	var tex *render.Texture
+	if decoded := s.readTexture(file); decoded.err == nil {
+		// Game.exe 0x53dbd0 asks D3DX for a full chain (MipLevels -1) and the
+		// model sampler blends levels (MIPFILTER LINEAR). Authored levels are
+		// kept; without the missing ones, distant cutouts turn to grain.
+		source := decoded.texture
+		if chain, err := img.CompleteMipChain(source); err == nil {
+			source = chain
+		}
+		tex = s.uploadTexture(source, false)
+	}
+	if tex == nil {
+		s.Missing[file] = true
+	} else {
+		tex.SetWrap(true)
+	}
+	s.textures[key] = tex
+	return tex
 }
 
 // Part is one textured mesh of a model.
