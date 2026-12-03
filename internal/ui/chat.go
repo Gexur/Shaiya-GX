@@ -242,6 +242,30 @@ func (c *ChatPanel) Contains(mx, my, h int) bool {
 	return false
 }
 
+func (c *ChatPanel) resizePaneAt(mx, my, h int) int {
+	if mx < 25 || mx >= chatWidth {
+		return -1
+	}
+	for pane := range c.panes {
+		y, _, _ := c.paneGeometry(h, pane)
+		if my >= y-4 && my < y+5 {
+			return pane
+		}
+	}
+	return -1
+}
+
+// Resizing reports whether the user is currently dragging a chat pane edge.
+func (c *ChatPanel) Resizing() bool { return c.resizing }
+
+// ResizeHovered reports whether the pointer is over a chat pane top resize edge.
+func (c *ChatPanel) ResizeHovered(mx, my, h int) bool {
+	if c.OptionsOpen() || c.recipientsOpen && c.recentHit(mx, my, h) >= 0 {
+		return false
+	}
+	return c.resizePaneAt(mx, my, h) >= 0
+}
+
 func (c *ChatPanel) Update(in *platform.Input, h int) bool {
 	c.Resized = false
 	c.ChannelChanged = false
@@ -264,14 +288,11 @@ func (c *ChatPanel) Update(in *platform.Input, h int) bool {
 		return true
 	}
 	now := time.Now()
-	if in.Pressed && in.MouseX >= 25 && in.MouseX < chatWidth {
-		for pane := range c.panes {
-			y, _, _ := c.paneGeometry(h, pane)
-			if in.MouseY >= y-4 && in.MouseY < y+5 {
-				c.resizing = true
-				c.resizePane, c.resizeY, c.resizeStart = pane, in.MouseY, c.Rows[pane]
-				return true
-			}
+	if in.Pressed {
+		if pane := c.resizePaneAt(in.MouseX, in.MouseY, h); pane >= 0 {
+			c.resizing = true
+			c.resizePane, c.resizeY, c.resizeStart = pane, in.MouseY, c.Rows[pane]
+			return true
 		}
 	}
 	c.controls(h)

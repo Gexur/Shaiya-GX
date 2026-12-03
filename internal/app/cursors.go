@@ -51,15 +51,27 @@ func (a *App) CursorIndex(w, h int) int {
 	if a.skills.drag.active || a.inventory.dragging || a.wv.localActionDrag.active {
 		return 4
 	}
+	if a.menuOpen || a.wv.mapView.full {
+		return 0
+	}
+	if a.chatUI != nil && a.chatUI.Resizing() {
+		return platform.CursorResizeV
+	}
 	in := &platform.Input{MouseX: a.lastMouseX, MouseY: a.lastMouseY, Clicked: true}
 	if c := a.playerContext; c.open && pointInside(in, c.x, c.y, c.width, c.height) {
 		return 0
 	}
-	if a.barCovered(in, w, h) || a.menuOpen || a.chatOpen || a.wv.mapView.full {
+	if a.barCovered(in, w, h) {
 		return 0
 	}
 	if a.actionBar != nil && a.actionBar.Contains(in.MouseX, in.MouseY, w, h) {
 		return 0 // the original never swaps the arrow over the bars
+	}
+	if a.chatUI != nil && a.chatUI.ResizeHovered(in.MouseX, in.MouseY, h) {
+		return platform.CursorResizeV
+	}
+	if a.chatOpen {
+		return 0
 	}
 	x, y := 8, 8
 	tx, ty := 256, 0

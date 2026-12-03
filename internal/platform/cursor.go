@@ -5,14 +5,21 @@ import (
 	"image"
 )
 
+// CursorResizeV is the OS vertical resize cursor used when hovering or dragging chat pane edges.
+const CursorResizeV = 7
+
 // Cursors owns OS cursor handles; its lifetime must end before glfw.Terminate.
 type Cursors struct {
-	handles [7]*glfw.Cursor
+	handles [8]*glfw.Cursor
 	window  *Window
 	current int
 }
 
-func NewCursors(w *Window) *Cursors { return &Cursors{window: w, current: -1} }
+func NewCursors(w *Window) *Cursors {
+	c := &Cursors{window: w, current: -1}
+	c.handles[CursorResizeV] = glfw.CreateStandardCursor(glfw.ResizeNSCursor)
+	return c
+}
 func (c *Cursors) Load(index int, pixels []byte, width, height, hx, hy int) {
 	if index < 0 || index >= len(c.handles) {
 		return

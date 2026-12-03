@@ -356,3 +356,63 @@ func TestPortalContactUsesTheActorOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestChatResizeCursor(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	const w, h = 1024, 768
+	// Default Rows {5, 5} at h=768: lower y = 768-84-144 = 540, upper y = 540-2-112 = 426.
+	for _, y := range []int{426, 540} {
+		for _, open := range []bool{false, true} {
+			a.chatOpen = open
+			a.lastMouseX, a.lastMouseY = 100, y
+			if got := a.CursorIndex(w, h); got != platform.CursorResizeV {
+				t.Fatalf("chatOpen=%v y=%d: CursorIndex = %d, want %d", open, y, got, platform.CursorResizeV)
+			}
+		}
+	}
+	a.chatOpen = false
+	for _, pt := range [][2]int{{10, 426}, {100, 421}, {100, 431}} {
+		a.lastMouseX, a.lastMouseY = pt[0], pt[1]
+		if got := a.CursorIndex(w, h); got != 0 {
+			t.Fatalf("outside edge %v: CursorIndex = %d, want 0", pt, got)
+		}
+	}
+	a.lastMouseX, a.lastMouseY = 100, 426
+	a.menuOpen = true
+	if got := a.CursorIndex(w, h); got != 0 {
+		t.Fatalf("menuOpen: CursorIndex = %d, want 0", got)
+	}
+	a.menuOpen = false
+	a.inventory.open = true
+	a.inventoryUI.Position.Move(50, 350, w, h, ui.InventoryWidth, ui.InventoryHeight)
+	if got := a.CursorIndex(w, h); got != 0 {
+		t.Fatalf("covered by inventory: CursorIndex = %d, want 0", got)
+	}
+	a.inventory.open = false
+	a.updateChatPointer(&platform.Input{MouseX: 8, MouseY: 650, Pressed: true, MouseDown: true}, w, h)
+	a.updateChatPointer(&platform.Input{MouseX: 8, MouseY: 650, Clicked: true}, w, h)
+	if !a.chatUI.OptionsOpen() {
+		t.Fatal("chat options did not open")
+	}
+	a.lastMouseX, a.lastMouseY = 100, 426
+	if got := a.CursorIndex(w, h); got != 0 {
+		t.Fatalf("options open: CursorIndex = %d, want 0", got)
+	}
+	a.updateChatPointer(&platform.Input{Keys: []platform.Key{platform.KeyEscape}}, w, h)
+	if !a.updateChatPointer(&platform.Input{MouseX: 100, MouseY: 540, Pressed: true, MouseDown: true}, w, h) || !a.chatUI.Resizing() {
+		t.Fatal("chat resize drag did not start")
+	}
+	a.chatOpen = true
+	a.lastMouseX, a.lastMouseY = 500, 300
+	if got := a.CursorIndex(w, h); got != platform.CursorResizeV {
+		t.Fatalf("during drag: CursorIndex = %d, want %d", got, platform.CursorResizeV)
+	}
+	a.updateChatPointer(&platform.Input{MouseX: 500, MouseY: 300, Clicked: true}, w, h)
+	if a.chatUI.Resizing() {
+		t.Fatal("chat resize drag did not end")
+	}
+	if got := a.CursorIndex(w, h); got != 0 {
+		t.Fatalf("after drag release: CursorIndex = %d, want 0", got)
+	}
+}
