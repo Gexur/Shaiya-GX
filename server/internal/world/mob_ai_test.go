@@ -498,6 +498,29 @@ func TestLuaWorldAI31ClearsStrengthOnEncounterReset(t *testing.T) {
 	}
 }
 
+func TestLuaWorldAI32ClearsRecoveryOnEncounterReset(t *testing.T) {
+	_, h := luaWorldFixture(t, 32)
+	h.mob.AggroTarget = 99
+	eventOK(t, h, "attacked", 99)
+	h.mob.lua.attacked = true
+	for range 320 {
+		h.now = h.now.Add(time.Second)
+		tickMobCombat(h.now, h.players, 64)
+		if h.mob.lua.defense == .55 {
+			break
+		}
+	}
+	if h.mob.lua.defense != .55 || h.mob.lua.recovery != .35 || !h.mob.lua.recoverEnabled {
+		t.Fatal("Blizabeth never entered the special recovery phase")
+	}
+	h.players[0].Invisible = true
+	h.now = h.now.Add(time.Second)
+	tickMobCombat(h.now, h.players, 64)
+	if h.mob.lua.defense != 1 || h.mob.lua.recovery != 1 || h.mob.lua.recoverEnabled {
+		t.Fatal("Blizabeth kept special recovery modifiers after losing combat")
+	}
+}
+
 func TestLuaWorldCatalogRunsWithRealPrimitives(t *testing.T) {
 	codes := []uint8{104, 111, 112, 113, 114, 115, 116, 117, 118}
 	for code := uint8(0); code <= 36; code++ {

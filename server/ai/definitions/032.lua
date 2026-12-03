@@ -10,6 +10,12 @@
 local machine = require("core.machine")
 local num = require("core.numbers")
 
+local function end_recovery(ctx)
+    ctx:set_recovery_multiplier(num.f32(1.0))
+    ctx:set_physical_defense_multiplier(num.f32(1.0))
+    ctx:enable_recovery(0)
+end
+
 return machine.define({
     id = 32,
     name = "Belizabeth",
@@ -21,6 +27,7 @@ return machine.define({
     states = {
         -- Init: original named phase, preserving transition priority.
         ["Init"] = {
+            enter = end_recovery,
             transitions = {
                 { to = "Idle" },
             },
@@ -119,11 +126,7 @@ return machine.define({
         },
         -- HpChageCancel: original named phase, preserving transition priority.
         ["HpChageCancel"] = {
-            enter = function(ctx, v)
-                ctx:set_recovery_multiplier(num.f32(1.0))
-                ctx:set_physical_defense_multiplier(num.f32(1.0))
-                ctx:enable_recovery(0)
-            end,
+            enter = end_recovery,
             transitions = {
                 { to = "Say1", check = function(ctx, v)
                     v.secondary_clock_ms = num.u32(ctx:time_ms())
