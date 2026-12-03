@@ -39,13 +39,16 @@ func NewDX11TerrainMesh(device *dx11.Device, vertices []Vertex, indices []uint32
 	return uploadDX11Mesh(device.UploadTerrainMesh, vertices, indices)
 }
 
-func uploadDX11Mesh(upload func([]dx11.Vertex, []uint32) (*dx11.Mesh, error), vertices []Vertex, indices []uint32) (*Mesh, error) {
+func uploadDX11Mesh(upload func([]dx11.StaticVertex, []uint32) (*dx11.Mesh, error), vertices []Vertex, indices []uint32) (*Mesh, error) {
 	m := &Mesh{immutable: true}
 	m.updateBounds(vertices)
 	if len(vertices) == 0 || len(indices) == 0 {
 		return m, nil
 	}
-	payload := fillDX11Vertices(nil, vertices)
+	payload := make([]dx11.StaticVertex, len(vertices))
+	for i, vertex := range vertices {
+		payload[i] = dx11.StaticVertex{Position: vertex.Pos, Normal: vertex.Normal, UV: vertex.UV, UV2: vertex.UV2}
+	}
 	native, err := upload(payload, indices)
 	if err != nil {
 		return nil, err

@@ -37,18 +37,30 @@ type Vertex struct {
 	TextureSlot uint32
 }
 
-// Native uploads copy Vertex values directly, so enforce the shared layout.
+// StaticVertex contains the authored attributes of an unskinned world mesh.
+type StaticVertex struct {
+	Position [3]float32
+	Normal   [3]float32
+	UV       [2]float32
+	UV2      [2]float32
+}
+
+// Native uploads copy vertex values directly, so enforce the shared layouts.
 var (
-	_ [unsafe.Sizeof(Vertex{})]byte               = [unsafe.Sizeof(C.GXDX11Vertex{})]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Normal)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.normal)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.UV)]byte          = [unsafe.Offsetof(C.GXDX11Vertex{}.uv)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.UV2)]byte         = [unsafe.Offsetof(C.GXDX11Vertex{}.uv2)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Color)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.color)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Flat)]byte        = [unsafe.Offsetof(C.GXDX11Vertex{}.flat)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.LabelDepth)]byte  = [unsafe.Offsetof(C.GXDX11Vertex{}.label_depth)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Weights)]byte     = [unsafe.Offsetof(C.GXDX11Vertex{}.weights)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Bones)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.bones)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.TextureSlot)]byte = [unsafe.Offsetof(C.GXDX11Vertex{}.texture_slot)]byte{}
+	_ [unsafe.Sizeof(StaticVertex{})]byte          = [unsafe.Sizeof(C.GXDX11StaticVertex{})]byte{}
+	_ [unsafe.Offsetof(StaticVertex{}.Normal)]byte = [unsafe.Offsetof(C.GXDX11StaticVertex{}.normal)]byte{}
+	_ [unsafe.Offsetof(StaticVertex{}.UV)]byte     = [unsafe.Offsetof(C.GXDX11StaticVertex{}.uv)]byte{}
+	_ [unsafe.Offsetof(StaticVertex{}.UV2)]byte    = [unsafe.Offsetof(C.GXDX11StaticVertex{}.uv2)]byte{}
+	_ [unsafe.Sizeof(Vertex{})]byte                = [unsafe.Sizeof(C.GXDX11Vertex{})]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Normal)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.normal)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.UV)]byte           = [unsafe.Offsetof(C.GXDX11Vertex{}.uv)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.UV2)]byte          = [unsafe.Offsetof(C.GXDX11Vertex{}.uv2)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Color)]byte        = [unsafe.Offsetof(C.GXDX11Vertex{}.color)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Flat)]byte         = [unsafe.Offsetof(C.GXDX11Vertex{}.flat)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.LabelDepth)]byte   = [unsafe.Offsetof(C.GXDX11Vertex{}.label_depth)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Weights)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.weights)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Bones)]byte        = [unsafe.Offsetof(C.GXDX11Vertex{}.bones)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.TextureSlot)]byte  = [unsafe.Offsetof(C.GXDX11Vertex{}.texture_slot)]byte{}
 )
 
 // Texture is an immutable shader resource owned by its caller.
@@ -176,44 +188,57 @@ func (d *Device) Draw(vertices []Vertex, texture *Texture, depth bool) error {
 
 // Mesh keeps immutable indexed geometry on the device.
 type Mesh struct {
-	device        *Device
-	bytes         uint64
-	vertex, index *C.ID3D11Buffer
-	count         C.UINT
-	borrowed      bool
-	mapVertices   []MapVertex
-	mapIndices    []uint32
-	terrainSource []uint32
-	terrainRanges []IndexRange
-	terrainIndex  *C.ID3D11Buffer
-	terrainCount  C.UINT
+	staticGeometry C.BOOL
+	device         *Device
+	bytes          uint64
+	vertex, index  *C.ID3D11Buffer
+	count          C.UINT
+	borrowed       bool
+	mapVertices    []MapVertex
+	mapIndices     []uint32
+	terrainSource  []uint32
+	terrainRanges  []IndexRange
+	terrainIndex   *C.ID3D11Buffer
+	terrainCount   C.UINT
 }
 
 func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
-	if d.native.swap == nil || len(vertices) == 0 || len(vertices) > 1<<24 ||
+	return d.uploadMesh(unsafe.Pointer(unsafe.SliceData(vertices)), len(vertices), unsafe.Sizeof(Vertex{}), indices)
+}
+
+func (d *Device) uploadStaticMesh(vertices []StaticVertex, indices []uint32) (*Mesh, error) {
+	mesh, err := d.uploadMesh(unsafe.Pointer(unsafe.SliceData(vertices)), len(vertices), unsafe.Sizeof(StaticVertex{}), indices)
+	if err == nil {
+		mesh.staticGeometry = 1
+	}
+	return mesh, err
+}
+
+func (d *Device) uploadMesh(vertices unsafe.Pointer, vertexCount int, stride uintptr, indices []uint32) (*Mesh, error) {
+	if d.native.swap == nil || vertexCount == 0 || vertexCount > 1<<24 ||
 		len(indices) == 0 || len(indices) > 1<<26 || len(indices)%3 != 0 {
 		return nil, fmt.Errorf("DX11 mesh requires an open device and complete indexed triangles")
 	}
 	for _, index := range indices {
-		if index >= uint32(len(vertices)) {
-			return nil, fmt.Errorf("DX11 mesh index %d exceeds vertex count %d", index, len(vertices))
+		if index >= uint32(vertexCount) {
+			return nil, fmt.Errorf("DX11 mesh index %d exceeds vertex count %d", index, vertexCount)
 		}
 	}
 	mesh := &Mesh{count: C.UINT(len(indices))}
-	result := C.gx_dx11_mesh(d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
+	result := C.gx_dx11_mesh(d.native, vertices, C.UINT(vertexCount), C.UINT(stride),
 		(*C.UINT)(unsafe.Pointer(&indices[0])), mesh.count, &mesh.vertex, &mesh.index)
 	if err := check("upload mesh", result); err != nil {
 		return nil, err
 	}
 	mesh.device = d
-	mesh.bytes = uint64(len(vertices))*uint64(unsafe.Sizeof(Vertex{})) + uint64(len(indices))*4
+	mesh.bytes = uint64(vertexCount)*uint64(stride) + uint64(len(indices))*4
 	d.assetMemory.Meshes += mesh.bytes
 	return mesh, nil
 }
 
 // UploadMapMesh retains static geometry for ordered map batches.
-func (d *Device) UploadMapMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
-	mesh, err := d.UploadMesh(vertices, indices)
+func (d *Device) UploadMapMesh(vertices []StaticVertex, indices []uint32) (*Mesh, error) {
+	mesh, err := d.uploadStaticMesh(vertices, indices)
 	if err == nil && len(indices) <= MaxMapIndices {
 		mesh.mapVertices = make([]MapVertex, len(vertices))
 		for i, v := range vertices {
@@ -232,8 +257,8 @@ func (m *Mesh) MapGeometry() ([]MapVertex, []uint32) {
 }
 
 // UploadTerrainMesh retains the original indices to compact visible cell ranges.
-func (d *Device) UploadTerrainMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
-	mesh, err := d.UploadMesh(vertices, indices)
+func (d *Device) UploadTerrainMesh(vertices []StaticVertex, indices []uint32) (*Mesh, error) {
+	mesh, err := d.uploadStaticMesh(vertices, indices)
 	if err == nil {
 		mesh.terrainSource = slices.Clone(indices)
 	}
@@ -456,7 +481,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if style.MapAtlas != nil {
 		atlas = style.MapAtlas.view
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances)), slots, C.UINT(len(style.MapTextures)), atlas))
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(d.native, mesh.vertex, mesh.index, mesh.count, mesh.staticGeometry, diffuse, light, water, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances)), slots, C.UINT(len(style.MapTextures)), atlas))
 }
 
 type SpriteStyle struct {
@@ -677,7 +702,7 @@ func (d *Device) drawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 		}
 		constants.terrain_layers = 1
 	}
-	return max(1, len(ranges)), check("draw terrain", C.gx_dx11_draw_terrain(d.native, mesh.vertex, index, count,
+	return max(1, len(ranges)), check("draw terrain", C.gx_dx11_draw_terrain(d.native, mesh.vertex, index, count, mesh.staticGeometry,
 		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges)), (*C.GXDX11Instance)(unsafe.Pointer(&instances[0])), &tiles[0], &masks[0], C.UINT(len(layers))))
 }
 

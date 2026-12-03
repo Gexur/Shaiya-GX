@@ -11,6 +11,23 @@ struct Vertex {
     uint textureSlot : TEXCOORD4;
 };
 
+struct StaticVertex {
+    float3 position : POSITION;
+    float3 normal : NORMAL;
+    float2 uv : TEXCOORD0;
+    float2 uv2 : TEXCOORD2;
+};
+
+Vertex expand_static_vertex(StaticVertex input) {
+    Vertex vertex = (Vertex)0;
+    vertex.position = float4(input.position, 1);
+    vertex.normal = input.normal;
+    vertex.uv = input.uv;
+    vertex.uv2 = input.uv2;
+    vertex.color = 1;
+    return vertex;
+}
+
 struct Fragment {
     float4 position : SV_POSITION;
     float2 uv : TEXCOORD0;
@@ -316,6 +333,14 @@ TerrainFragment vertex_terrain(Vertex vertex, uint instanceID : SV_InstanceID) {
     output.overlayBit = terrainLayers != 0 ? uint(instances[instanceID].palette.x) : layerBit;
     output.overlayTileSize = terrainLayers != 0 ? instances[instanceID].viewDepth.x : tileSize;
     return output;
+}
+
+Fragment vertex_static(StaticVertex vertex, uint instanceID : SV_InstanceID) {
+    return vertex_main(expand_static_vertex(vertex), instanceID);
+}
+
+TerrainFragment vertex_static_terrain(StaticVertex vertex, uint instanceID : SV_InstanceID) {
+    return vertex_terrain(expand_static_vertex(vertex), instanceID);
 }
 
 float3 terrain_color(TerrainFragment fragment) {
