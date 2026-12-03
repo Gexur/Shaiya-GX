@@ -336,6 +336,9 @@ func (s *Session) clearBuffsOnDeath() {
 		gone = append(gone, b)
 	}
 	s.buffs = kept
+	if s.player != nil {
+		s.player.setBattlefieldRunes(s.buffs)
+	}
 	s.syncVisibility()
 	for _, id := range removed {
 		w := packet.New(packet.BuffRemove)

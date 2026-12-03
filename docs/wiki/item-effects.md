@@ -41,6 +41,20 @@ Increase EXP and the Sun EXP Stones each give +50%. Blue Dragon, White Tiger
 and Red Phoenix each give +20% monster EXP as their sole benefit. Dedicated
 EXP-loss protection and mob-gold skills use their own abilities.
 
+## Battlefield Rune
+
+Ability 48 grants a flat bonus to each PvP kill credited to the buff's owner,
+including shared party credit. A value of 4 adds four to the usual one. If
+several rune buffs are active, the highest bonus applies. The bonus affects the
+PvP kill counter and rank progress. Quest objectives and faction blessing
+still count one for each normal kill credit. Duels use their separate counters.
+
+Battlefield Rune (1 Hour) is item `100/255`. It applies hidden skill `327/1`
+for one hour, with a bonus of 1 and death persistence. Using another copy
+refreshes the timer. The server catalog stores the full skill ID in the item's
+Range field. Native Item.SData stores its low byte (71), which GX expands for
+this item. Keep AttackTime at 1 for the skill level.
+
 ## Permanent equipment bonuses
 
 | SQL field | Current use |

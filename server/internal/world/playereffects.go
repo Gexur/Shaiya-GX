@@ -68,6 +68,9 @@ func (s *Session) addEffect(def *db.SkillDef, casterMob uint32, sourceUser ...ui
 		b.CasterUser = sourceUser[0]
 	}
 	s.buffs = append(s.buffs, b)
+	if s.player != nil {
+		s.player.setBattlefieldRunes(s.buffs)
+	}
 	if b.Form.kind != proto.FormNone {
 		s.tickTransform()
 	}
@@ -234,6 +237,9 @@ func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string
 	s.buffs = kept
 	if len(removed) == 0 {
 		return
+	}
+	if s.player != nil {
+		s.player.setBattlefieldRunes(s.buffs)
 	}
 	for _, b := range removed {
 		s.removeElement(b)

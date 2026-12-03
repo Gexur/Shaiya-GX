@@ -57,6 +57,9 @@ var classProgressionMigration string
 //go:embed retire_cosmetic_items.sql
 var retireCosmeticItemsMigration string
 
+//go:embed battlefield_rune.sql
+var battlefieldRuneMigration string
+
 var migrations = []migration{
 	{1, "atomic_session_handoff", `CREATE TABLE IF NOT EXISTS GX_SessionHandoff(UserUID INTEGER PRIMARY KEY,Identity BLOB NOT NULL,AESMaterial BLOB NOT NULL,SessionID INTEGER NOT NULL,ExpiresAt INTEGER NOT NULL)`},
 	{2, "indexed_account_lookup", `CREATE INDEX IF NOT EXISTS GX_Users_UserID ON PS_UserData_Users_Master(UserID)`},
@@ -239,6 +242,7 @@ var migrations = []migration{
 	{40, "class_progression", classProgressionMigration},
 	{41, "rename_class_stats", `ALTER TABLE PS_GameDefs_ClassProgression RENAME TO PS_GameDefs_ClassStats`},
 	{42, "retire_cosmetic_items", retireCosmeticItemsMigration},
+	{43, "battlefield_rune", battlefieldRuneMigration},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.

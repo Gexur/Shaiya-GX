@@ -15,11 +15,15 @@ Encrypted original SData and plaintext binary tables are supported. Categories
 1–4 are visible tabs. Category 0 preserves hidden legacy products. Codes fit
 20 ASCII bytes. Packed item IDs use type * 1000 + type ID.
 
-The local testing catalog retains all 310 products, including the added supplies
-and kits; 226 are visible and every price is zero. Stackable supplies deliver up
+The local testing catalog includes supplies and kits priced at zero points.
+Stackable supplies deliver up
 to 255 per occupied bundle slot; non-stackable items remain single. Purchase,
 gift and claim storage remain authoritative in SQL. Native inventory icons are
 used when a testing product has no authored mall icon.
+
+For PvP testing, the Basics tab includes **Battlefield Rune (1 Hour)** for
+0 points. Product `GX_BattlefieldRune` delivers one item `100255`.
+See [Item effects](item-effects.md#battlefield-rune) for duration and kill credit.
 
 The maximum item stack is 255. The client uses the native `Item.SData`
 definitions, and the full portable packager synchronizes their stack fields
@@ -68,7 +72,7 @@ balance rolls back the entire operation. Invalid, empty, duplicate and unknown
 item products are rejected while loading definitions.
 
 The opt-in `TestEntireMallCatalogAgainstIsolatedGX` probe purchases, gifts and
-claims all 310 native products over encrypted connections, comparing actual item
+claims every native product over encrypted connections, comparing actual item
 identities and totals with Cash.SData and client stack limits. It requires two
 disposable GM accounts and `SHAIYA_TEST_ALL_MALL=1`; never use personal accounts.
 This checks delivery, quantities and persistence, not every item's gameplay effect.

@@ -90,12 +90,14 @@ func newBuff(id uint32, def *db.SkillDef, now, ends time.Time, log logPrinter) A
 	if def.TypeEffect == typeEffectBuff && def.TypeDetail == detailDetection {
 		b.nextTickAt = now // the first sweep is immediate
 	}
-	if def.TypeDetail == 82 || def.TypeDetail == 91 || def.TypeDetail == detailAbilityDown || def.TypeDetail == detailAbilityDown2 || isPotential(def) {
-		for i, t := range def.AbilityType {
-			b.Abilities[i] = buffAbility{t, int32(def.AbilityValue[i])}
-			if !applyAbility(&EquipmentStats{}, def.TypeEffect, t, 0) {
-				log.Printf("GX Server World buff ability_type=%d not modeled (value=%d) skill_id=%d", t, def.AbilityValue[i], def.SkillID)
-			}
+	hasStatAbilities := def.TypeDetail == 82 || def.TypeDetail == 91 || def.TypeDetail == detailAbilityDown || def.TypeDetail == detailAbilityDown2 || isPotential(def)
+	for i, t := range def.AbilityType {
+		if !hasStatAbilities && !(def.TypeEffect == typeEffectBuff && t == abilityBattlefieldRune) {
+			continue
+		}
+		b.Abilities[i] = buffAbility{t, int32(def.AbilityValue[i])}
+		if !applyAbility(&EquipmentStats{}, def.TypeEffect, t, 0) {
+			log.Printf("GX Server World buff ability_type=%d not modeled (value=%d) skill_id=%d", t, def.AbilityValue[i], def.SkillID)
 		}
 	}
 	return b

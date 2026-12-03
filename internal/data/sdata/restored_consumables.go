@@ -21,6 +21,8 @@ func InertItemBox(id uint32) bool {
 // restoreConsumableSkill expands a legacy byte-sized item reference to its GX skill ID.
 func restoreConsumableSkill(id uint32, skill uint16) uint16 {
 	switch {
+	case id == 100255 && skill == 71:
+		return 327
 	case id >= 44099 && id <= 44101 && skill == 20:
 		return 276
 	case id >= 44102 && id <= 44104 && skill == 21:

@@ -103,6 +103,8 @@ type ConnectedPlayer struct {
 	userHits         []pendingUserHit
 	combatMailClosed bool
 	pvpKillCount     uint32
+	pvpKillBonus     uint32
+	battlefieldRunes []battlefieldRune // guarded by mailMu
 	duelEnds         []pendingDuelEnd
 	duelWins         int
 	itemGrants       []db.Item
@@ -344,6 +346,7 @@ func RegisterPlayer(ch db.Character, items []db.Item, isAdmin bool, faction uint
 		p.owner = owner[0]
 		if p.owner != nil {
 			p.owner.syncQuestIDs(p)
+			p.setBattlefieldRunes(p.owner.buffs)
 		}
 	}
 	p.lifeState.Store(1)

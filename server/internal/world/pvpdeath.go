@@ -84,20 +84,22 @@ func pvpExp(deadLevel, killerLevel uint16) uint32 {
 	return uint32(max(v, 1))
 }
 
-// pvpKill is a kill credited to a user's session (KillPCTo).
-type pvpKill struct{ VictimID uint32 }
-
-func (p *ConnectedPlayer) QueuePvPKill(k pvpKill) {
-	p.mailMu.Lock()
-	p.pvpKillCount = min(satAdd(p.pvpKillCount, 1), pvpKillCap)
-	p.mailMu.Unlock()
-}
-func (p *ConnectedPlayer) takePvPKillCount() uint32 {
+// QueuePvPKill captures the rune bonus when the kill is credited, before
+// the recipient's session drains its mail.
+func (p *ConnectedPlayer) QueuePvPKill() {
 	p.mailMu.Lock()
 	defer p.mailMu.Unlock()
-	n := p.pvpKillCount
-	p.pvpKillCount = 0
-	return n
+	p.pvpKillCount = min(satAdd(p.pvpKillCount, 1), pvpKillCap)
+	bonus := battlefieldRuneBonus(p.battlefieldRunes, time.Now())
+	p.pvpKillBonus = min(satAdd(p.pvpKillBonus, bonus), pvpKillCap)
+}
+
+func (p *ConnectedPlayer) takePvPKillCount() (count, bonus uint32) {
+	p.mailMu.Lock()
+	defer p.mailMu.Unlock()
+	count, bonus = p.pvpKillCount, p.pvpKillBonus
+	p.pvpKillCount, p.pvpKillBonus = 0, 0
+	return count, bonus
 }
 
 // QueueItemGrant hands an item straight to a user (ItemGet).
@@ -146,8 +148,8 @@ func (s *Session) tickPvP() {
 }
 
 // killPCTo is CUser::KillPCTo on this (the killing) user.
-func (s *Session) killPCTo() { s.killPCToCount(1) }
-func (s *Session) killPCToCount(count uint32) {
+func (s *Session) killPCTo() { s.killPCToCount(1, 0) }
+func (s *Session) killPCToCount(count, bonus uint32) {
 	if count == 0 {
 		return
 	}
@@ -158,10 +160,10 @@ func (s *Session) killPCToCount(count uint32) {
 	if ch.Kills >= pvpKillCap {
 		return
 	}
-	added := min(count, pvpKillCap-ch.Kills)
+	added := min(satAdd(count, bonus), pvpKillCap-ch.Kills)
 	ch.Kills += added
 	s.persist()
-	addKillCountBatch(s.faction, added, s.log) // CWorld::AddKillCount for the killer's country
+	addKillCountBatch(s.faction, min(count, added), s.log) // CWorld::AddKillCount for the killer's country
 	s.send(buildKillCountUpdate(0, ch.Kills), "0x020E kills")
 	w := packet.New(0x0522)
 	w.U32(ch.ID)
@@ -229,7 +231,7 @@ func (s *Session) deathByUser() {
 		if i == 0 {
 			s.killPCFrom(m)
 		} else {
-			m.QueuePvPKill(pvpKill{VictimID: ch.ID})
+			m.QueuePvPKill()
 		}
 		s.notifyKill(m)
 	}
@@ -247,7 +249,7 @@ func (s *Session) notifyKill(killer *ConnectedPlayer) {
 // user's death count.
 func (s *Session) killPCFrom(killer *ConnectedPlayer) {
 	ch := s.char
-	killer.QueuePvPKill(pvpKill{VictimID: ch.ID})
+	killer.QueuePvPKill()
 	if ch.Deaths >= pvpDeathCap {
 		return
 	}
