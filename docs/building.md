@@ -37,6 +37,18 @@ OpenGL 3.3 Core driver can run the compatibility renderer. The client embeds its
 shaders. Regenerate them after shader changes with
 `go generate ./internal/render/shaders` and `glslc` on PATH.
 
+The Windows executable also supports Direct3D 11. Select it in the
+graphics settings and restart the client, or set it for one launch with
+`& '.\build\client\Shaiya GX.exe' -renderer dx11`. Automatic selection
+continues to prefer Vulkan, with OpenGL as its compatibility fallback.
+
+To try the Windows executable under Wine with an existing loose data directory,
+run:
+
+```sh
+wine './build/client/Shaiya GX.exe' -renderer dx11 -data 'Z:/path/to/data'
+```
+
 Run `'./build/client/Shaiya GX' -vk-check` on Linux or
 `& '.\build\client\Shaiya GX.exe' -vk-check` in PowerShell to verify device
 startup and sprite rendering without game artwork. Add `-vk-validation`
