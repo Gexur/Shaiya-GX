@@ -194,6 +194,35 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width*3/4, height/2); got != (color.RGBA{G: 255, A: 255}) {
 		t.Fatalf("right instance pixel = %v, want opaque green", got)
 	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	clockwise, err := d.UploadMesh([]Vertex{
+		{Position: [4]float32{-1, -1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{0, 1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{1, -1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
+	}, []uint32{0, 1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clockwise.Close()
+	raster := MeshStyle{Tint: [4]float32{1, 0, 0, 1}, CullBack: true}
+	if err := d.DrawMesh(clockwise, nil, clipFromObject, raster); err != nil {
+		t.Fatal(err)
+	}
+	behind := clipFromObject
+	behind[14] = .1
+	raster.Tint = [4]float32{0, 1, 0, 1}
+	if err := d.DrawMesh(mesh, nil, behind, raster); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("clockwise face pixel = %v, want opaque red", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

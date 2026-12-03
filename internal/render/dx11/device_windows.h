@@ -32,6 +32,8 @@ typedef struct {
     ID3D11SamplerState *sampler;
     ID3D11SamplerState *wrap_sampler;
     ID3D11RasterizerState *raster;
+    ID3D11RasterizerState *raster_cull;
+    ID3D11SamplerState *point_mip[2];
     ID3D11DepthStencilState *no_depth;
     ID3D11DepthStencilState *read_depth;
     ID3D11BlendState *blend[3];
@@ -125,7 +127,7 @@ typedef struct {
 } GXDX11Instance;
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
-    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, const GXDX11Instance *instances, UINT instance_count);
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,

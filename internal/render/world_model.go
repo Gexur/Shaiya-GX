@@ -31,7 +31,9 @@ func endModelFaces(culled bool) {
 
 func (s *Scene3D) DrawWorldModel(m *Mesh, t *Texture, world M4, alphaRef float32) {
 	if s.UsesDX11() {
-		s.DrawModel(m, t, world, alphaRef, false)
+		if !s.meshOccluded(m, world) {
+			s.DrawVisibleWorldModel(m, t, world, alphaRef)
+		}
 		return
 	}
 	if s.UsesVulkan() {
@@ -48,7 +50,7 @@ func (s *Scene3D) DrawWorldModel(m *Mesh, t *Texture, world M4, alphaRef float32
 // DrawVisibleWorldModel accepts geometry already tested against its mesh bounds.
 func (s *Scene3D) DrawVisibleWorldModel(m *Mesh, t *Texture, world M4, alphaRef float32) {
 	if s.UsesDX11() {
-		s.drawVisibleModel(m, t, world, alphaRef, false, true)
+		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, lit: true, cullBack: m != nil && m.CullBack})
 		return
 	}
 	if s.UsesVulkan() {
@@ -65,7 +67,7 @@ func (s *Scene3D) WorldMeshHidden(m *Mesh, world M4) bool { return s.meshOcclude
 func (s *Scene3D) DrawWorldInstanced(m *Mesh, t *Texture, alphaRef float32) {
 	if s.UsesDX11() {
 		s.submitDX11Instances(m, t, s.dx11Instances, nil,
-			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, lit: true})
+			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, lit: true, cullBack: m != nil && m.CullBack})
 		return
 	}
 	if s.UsesVulkan() {

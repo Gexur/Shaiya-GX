@@ -12,6 +12,7 @@ import (
 )
 
 type Texture struct {
+	dx11World       bool
 	alternate       interface{ Close() }
 	Opaque          bool // proven full alpha coverage at every authored mip
 	EmptyMask       bool // all terrain alpha samples are below the overlay threshold

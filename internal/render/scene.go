@@ -22,6 +22,7 @@ type dx11Instance struct {
 }
 
 type dx11ModelStyle struct {
+	cullBack                        bool
 	instances                       []dx11Instance
 	scene                           dx11SceneState
 	lit, replaceAlpha               bool
@@ -292,7 +293,9 @@ func (s *Scene3D) DrawModel(m *Mesh, t *Texture, world M4, alphaRef float32, ble
 // DrawEquipment uses the clockwise front faces of the native rigid item pass.
 func (s *Scene3D) DrawEquipment(m *Mesh, t *Texture, world M4, alphaRef float32, blend bool) {
 	if s.UsesDX11() {
-		s.DrawModel(m, t, world, alphaRef, blend)
+		if !s.meshOccluded(m, world) {
+			s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, blend: blend, lit: true, cullBack: true})
+		}
 		return
 	}
 	if s.vulkanFrame != nil {
@@ -642,7 +645,7 @@ func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 		return
 	}
 	if s.UsesDX11() {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true, lit: lit, replaceAlpha: true})
+		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true, lit: lit, replaceAlpha: true, cullBack: true})
 		return
 	}
 	if s.UsesVulkan() {

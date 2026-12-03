@@ -226,6 +226,7 @@ type Instance struct {
 const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
+	CullBack, PointMip              bool
 	Instances                       []Instance
 	Scene                           SceneStyle
 	TileSize                        float32
@@ -301,7 +302,14 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		constants.use_instances = 1
 		instances = (*C.GXDX11Instance)(unsafe.Pointer(&style.Instances[0]))
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth, source, destination, instances, C.UINT(len(style.Instances))))
+	var cullBack, pointMip C.BOOL
+	if style.CullBack {
+		cullBack = 1
+	}
+	if style.PointMip {
+		pointMip = 1
+	}
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances))))
 }
 
 type SpriteStyle struct {

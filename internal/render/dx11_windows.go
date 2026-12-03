@@ -22,6 +22,7 @@ func UploadDX11Texture(device *dx11.Device, source, pixels img.Texture, world bo
 		t.W, t.H = pixels.RGBA.W, pixels.RGBA.H
 	}
 	if world {
+		t.dx11World = true
 		t.Opaque = img.Opaque(source)
 		t.EmptyMask = !t.Opaque && img.TerrainMaskEmpty(source)
 	}
@@ -67,7 +68,8 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 	}
 	options := dx11.MeshStyle{
 		Scene: nativeDX11Scene(style.scene), Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
-		TileSize:    style.tileSize,
+		TileSize: style.tileSize, CullBack: style.cullBack,
+		PointMip:    texture != nil && texture.dx11World && !texture.vulkanBlendMips,
 		Repeat:      style.tileSize > 0 || style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
 		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination,
 		NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
@@ -223,13 +225,13 @@ func NewDX11Skinner(device *dx11.Device) *Skinner {
 			}
 			return device.SetSkinPalette(&palette)
 		},
-		dx11Draw: func(mesh *SkinMesh, texture *Texture, transform M4, state dx11SceneState, alphaRef, opacity float32, _ bool) error {
+		dx11Draw: func(mesh *SkinMesh, texture *Texture, transform M4, state dx11SceneState, alphaRef, opacity float32, twoSided bool) error {
 			native, ok := mesh.alternate.(*dx11.Mesh)
 			if !ok {
 				return fmt.Errorf("DX11 skin draw requires a DX11 mesh")
 			}
 			if err := device.DrawMesh(native, dx11Texture(texture), transform, dx11.MeshStyle{
-				Scene: nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount,
+				Scene: nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount, CullBack: !twoSided,
 			}); err != nil {
 				return err
 			}
