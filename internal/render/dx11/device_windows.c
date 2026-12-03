@@ -159,6 +159,7 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->instances) ID3D11Buffer_Release(dx->instances);
     if (dx->palette) ID3D11Buffer_Release(dx->palette);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);
+    if (dx->indices) ID3D11Buffer_Release(dx->indices);
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);
     if (dx->pixel_shader) ID3D11PixelShader_Release(dx->pixel_shader);

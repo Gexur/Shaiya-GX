@@ -414,6 +414,19 @@ func (s *Scene3D) DrawStreamedTinted(vertices []Vertex, indices []uint32, textur
 	if texture == nil {
 		return
 	}
+	if s.UsesDX11() {
+		if s.dx11Error != nil || len(vertices) == 0 || len(indices) == 0 {
+			return
+		}
+		mesh, err := s.dx11Mesh(vertices, indices)
+		if err != nil {
+			s.dx11Error = err
+			return
+		}
+		defer mesh.Delete()
+		s.DrawTinted(mesh, texture, Identity(), tint, true, false)
+		return
+	}
 	style := vulkanSceneStyle{mode: 3, tint: tint, blend: vulkan.MeshAlpha, noDepthWrite: true}
 	style.textures[0] = texture
 	s.queueStreamedWorld(vertices, indices, Identity(), style, false)

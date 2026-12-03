@@ -156,31 +156,42 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_OMSetBlendState(ctx, custom_blend ? custom_blend : (blend >= 0 ? dx->blend[blend] : dx->opaque), NULL, UINT_MAX);
 }
 
-static HRESULT stream_vertices(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count) {
+static HRESULT stream_buffer(GXDX11 *dx, UINT binding, const void *data, UINT count, UINT stride,
+    ID3D11Buffer **buffer, UINT *capacity) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
-    if (count > dx->vertex_capacity) {
-        UINT capacity = dx->vertex_capacity ? dx->vertex_capacity : 1024;
-        while (count > capacity) capacity *= 2;
+    if (count > *capacity) {
+        UINT next = *capacity ? *capacity : 1024;
+        while (count > next) next *= 2;
         const D3D11_BUFFER_DESC desc = {
-            .ByteWidth = capacity * sizeof(GXDX11Vertex), .Usage = D3D11_USAGE_DYNAMIC,
-            .BindFlags = D3D11_BIND_VERTEX_BUFFER, .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
+            .ByteWidth = next * stride, .Usage = D3D11_USAGE_DYNAMIC,
+            .BindFlags = binding, .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
         };
-        ID3D11Buffer *buffer = NULL;
-        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &desc, NULL, &buffer);
+        ID3D11Buffer *replacement = NULL;
+        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &desc, NULL, &replacement);
         if (FAILED(hr)) return hr;
-        if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
-        dx->vertices = buffer;
-        dx->vertex_capacity = capacity;
+        if (*buffer) ID3D11Buffer_Release(*buffer);
+        *buffer = replacement;
+        *capacity = next;
     }
-
-    ID3D11DeviceContext *ctx = dx->context;
     D3D11_MAPPED_SUBRESOURCE mapped;
-    HRESULT hr = ID3D11DeviceContext_Map(ctx, (ID3D11Resource *)dx->vertices, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)*buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     if (FAILED(hr)) return hr;
-    memcpy(mapped.pData, vertices, count * sizeof(*vertices));
-    ID3D11DeviceContext_Unmap(ctx, (ID3D11Resource *)dx->vertices, 0);
-
+    memcpy(mapped.pData, data, (size_t)count * stride);
+    ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)*buffer, 0);
     return S_OK;
+}
+
+static HRESULT stream_vertices(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count) {
+    return stream_buffer(dx, D3D11_BIND_VERTEX_BUFFER, vertices, count, sizeof(*vertices),
+        &dx->vertices, &dx->vertex_capacity);
+}
+
+HRESULT gx_dx11_stream_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
+    const UINT *indices, UINT index_count) {
+    HRESULT hr = stream_vertices(dx, vertices, vertex_count);
+    if (FAILED(hr)) return hr;
+    return stream_buffer(dx, D3D11_BIND_INDEX_BUFFER, indices, index_count, sizeof(*indices),
+        &dx->indices, &dx->index_capacity);
 }
 
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,

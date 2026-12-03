@@ -266,6 +266,38 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 240, G: 64, B: 16, A: 255}) {
 		t.Fatalf("cutout pixel = %v, want source RGB with opaque frame alpha", got)
 	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	geometry := append([]Vertex(nil), label...)
+	for i := range geometry {
+		geometry[i].Position[2] = 0
+		geometry[i].Color = [4]float32{1, 1, 1, 1}
+	}
+	for i, instance := range instances {
+		streamed, err := d.StreamMesh(geometry, []uint32{0, 1, 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.DrawMesh(streamed, nil, instance.Transform, MeshStyle{Tint: instance.Tint}); err != nil {
+			t.Fatal(err)
+		}
+		streamed.Close()
+		geometry[2].Position[1] = .75
+		if i == 0 {
+			geometry[0].Position[0] -= .05
+		}
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/4, height/2); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("first streamed mesh pixel = %v, want opaque red", got)
+	}
+	if got := frame.RGBAAt(width*3/4, height/2); got != (color.RGBA{G: 255, A: 255}) {
+		t.Fatalf("second streamed mesh pixel = %v, want opaque green", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

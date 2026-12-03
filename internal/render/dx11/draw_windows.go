@@ -162,6 +162,7 @@ func (d *Device) Draw(vertices []Vertex, texture *Texture, depth bool) error {
 type Mesh struct {
 	vertex, index *C.ID3D11Buffer
 	count         C.UINT
+	borrowed      bool
 }
 
 func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
@@ -183,7 +184,31 @@ func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) 
 	return mesh, nil
 }
 
+// StreamMesh uploads transient geometry. Draw the returned mesh before the
+// next vertex upload on this device, which can reuse the same buffer storage.
+func (d *Device) StreamMesh(vertices []Vertex, indices []uint32) (*Mesh, error) {
+	if len(vertices) == 0 || len(vertices) > 1<<24 || len(indices) == 0 || len(indices) > 1<<26 || len(indices)%3 != 0 {
+		return nil, fmt.Errorf("DX11 stream requires complete indexed triangles")
+	}
+	for _, index := range indices {
+		if index >= uint32(len(vertices)) {
+			return nil, fmt.Errorf("DX11 stream index %d exceeds vertex count %d", index, len(vertices))
+		}
+	}
+	count := C.UINT(len(indices))
+	result := C.gx_dx11_stream_mesh(&d.native, (*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
+		(*C.UINT)(unsafe.Pointer(&indices[0])), count)
+	if err := check("stream mesh", result); err != nil {
+		return nil, err
+	}
+	return &Mesh{vertex: d.native.vertices, index: d.native.indices, count: count, borrowed: true}, nil
+}
+
 func (m *Mesh) Close() {
+	if m.borrowed {
+		*m = Mesh{}
+		return
+	}
 	if m.vertex != nil {
 		C.gx_dx11_release_buffer(m.vertex)
 		C.gx_dx11_release_buffer(m.index)

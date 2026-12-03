@@ -25,6 +25,8 @@ typedef struct {
     ID3D11PixelShader *pixel_shader;
     ID3D11InputLayout *layout;
     ID3D11Buffer *vertices;
+    ID3D11Buffer *indices;
+    UINT index_capacity;
     ID3D11Buffer *transform;
     ID3D11Buffer *palette;
     ID3D11Buffer *instances;
@@ -117,6 +119,8 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
 HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format, UINT levels,
     const D3D11_SUBRESOURCE_DATA *source, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
+HRESULT gx_dx11_stream_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
+    const UINT *indices, UINT index_count);
 HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
     const UINT *indices, UINT index_count, ID3D11Buffer **vertex, ID3D11Buffer **index);
 typedef struct { UINT first, count; } GXDX11Range;

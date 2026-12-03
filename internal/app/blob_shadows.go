@@ -33,9 +33,6 @@ type shadowCaster struct {
 }
 
 func (a *App) drawOtherShadows() {
-	if a.scene3d.UsesDX11() {
-		return
-	}
 	v := a.wv
 	s := a.scene3d
 	if v == nil || v.world == nil || s.Shadow || s.ClipPlane != ([4]float32{}) || !a.clientSettings().OtherShadows {
@@ -96,7 +93,7 @@ func (a *App) drawBlobs(casters []shadowCaster) {
 	if b == nil {
 		return
 	}
-	if a.scene3d.UsesVulkan() {
+	if a.scene3d.UsesDX11() || a.scene3d.UsesVulkan() {
 		a.scene3d.DrawStreamedTinted(b.vertices, b.indices, b.texture, [4]float32{0, 0, 0, 1})
 		return
 	}

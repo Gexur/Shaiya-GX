@@ -36,7 +36,17 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 	if len(vertices) == 0 || len(indices) == 0 {
 		return m, nil
 	}
-	payload := make([]dx11.Vertex, len(vertices))
+	payload := fillDX11Vertices(nil, vertices)
+	native, err := device.UploadMesh(payload, indices)
+	if err != nil {
+		return nil, err
+	}
+	m.alternate, m.Count = native, int32(len(indices))
+	return m, nil
+}
+
+func fillDX11Vertices(payload []dx11.Vertex, vertices []Vertex) []dx11.Vertex {
+	payload = slices.Grow(payload[:0], len(vertices))[:len(vertices)]
 	for i, vertex := range vertices {
 		payload[i] = dx11.Vertex{
 			Position: [4]float32{vertex.Pos[0], vertex.Pos[1], vertex.Pos[2], 1},
@@ -46,12 +56,7 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 			Color:    [4]float32{1, 1, 1, 1},
 		}
 	}
-	native, err := device.UploadMesh(payload, indices)
-	if err != nil {
-		return nil, err
-	}
-	m.alternate, m.Count = native, int32(len(indices))
-	return m, nil
+	return payload
 }
 
 func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle, instances []dx11.Instance) error {
@@ -100,6 +105,7 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 // NewDX11Scene3D uses the common camera and model submission path.
 func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var terrainRanges []dx11.IndexRange
+	var streamed []dx11.Vertex
 	var instances [dx11.MaxInstances]dx11.Instance
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
@@ -113,7 +119,14 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 		dx11Clear:    device.ClearColor,
 		dx11Viewport: device.InViewport,
 		dx11Mesh: func(vertices []Vertex, indices []uint32) (*Mesh, error) {
-			return NewDX11Mesh(device, vertices, indices)
+			streamed = fillDX11Vertices(streamed, vertices)
+			native, err := device.StreamMesh(streamed, indices)
+			if err != nil {
+				return nil, err
+			}
+			mesh := &Mesh{Count: int32(len(indices)), alternate: native}
+			mesh.updateBounds(vertices)
+			return mesh, nil
 		},
 		dx11Terrain: func(mesh *Mesh, layer TerrainSplat, light, blocks *Texture, transform M4, state dx11SceneState, first bool, ranges []TerrainRange) error {
 			native, ok := mesh.alternate.(*dx11.Mesh)
