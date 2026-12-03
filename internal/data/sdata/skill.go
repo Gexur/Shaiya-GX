@@ -22,6 +22,7 @@ type Skill struct {
 	ReadyTime                            uint8
 	AttackRange, ApplyRange, MultiAttack uint8
 	Attribute                            uint8
+	StateType                            uint8 // abnormal condition, 1..15
 	SuccessType, SuccessValue            uint8
 	KeepTime                             uint16
 	FixRange                             uint8
@@ -88,7 +89,7 @@ func ParseSkills(raw []byte) (map[SkillKey]Skill, error) {
 			s.SP, s.MP = binary.LittleEndian.Uint16(p[40:]), binary.LittleEndian.Uint16(p[42:])
 			s.ReadyTime, s.ResetTime, s.Target = p[44], binary.LittleEndian.Uint16(p[45:]), p[56]
 			s.AttackRange, s.ApplyRange, s.MultiAttack = p[47], p[57], p[58]
-			s.Attribute = p[49]
+			s.StateType, s.Attribute = p[48], p[49]
 			s.KeepTime, s.FixRange = binary.LittleEndian.Uint16(p[59:]), p[111]
 			for i := range s.AbilityType {
 				s.AbilityType[i] = p[87+i*3]

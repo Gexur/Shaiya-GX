@@ -40,17 +40,17 @@ func TestItemDetailUsesInstanceAndGemDefinitions(t *testing.T) {
 		texts = append(texts, row.text)
 	}
 	joined := strings.Join(texts, "|")
-	if strings.Contains(joined, "endurance") || strings.Contains(joined, "Durability") {
-		t.Fatal("legacy durability remains visible", joined)
+	if !strings.Contains(joined, "endurance : 17/1200") {
+		t.Fatal("native endurance row missing", joined)
 	}
-	for _, want := range []string{"Sword [2]", "STR +1", "Lapis: Power Lapis", "Lapis: Lapis 9"} {
+	for _, want := range []string{"Sword [2]", "STR +  1", "Lapis: Power Lapis", "Lapis: Lapis 9"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in %q", want, joined)
 		}
 	}
 	shop := itemDetailLines(def, nil, 1, "Buy: 100 gold", nil)
 	for _, row := range shop {
-		if strings.Contains(row.text, "endurance") || strings.Contains(row.text, "Lapis:") {
+		if strings.Contains(row.text, "Lapis:") {
 			t.Fatal("shop definition invented mutable instance state")
 		}
 	}
@@ -139,7 +139,7 @@ func TestSpeedTooltipUsesNativeFieldsActiveLapisAndSysMsg(t *testing.T) {
 		}
 		return false
 	}
-	if !has("ATTACK QUICK") || !has("MOVE UP +3") {
+	if !has("ATTACK QUICK") || !has("MOVE UP") {
 		t.Fatal("native/socket speed missing or inactive lapis applied", a.tooltip)
 	}
 	if weapon.AttackTime != 5 || weapon.Speed != 1 {
@@ -175,7 +175,7 @@ func TestEquipmentAbsorptionTooltip(t *testing.T) {
 		rows := itemDetailLines(def, nil, 1, "", nil, text.SysMsg{485: "ABSORB"})
 		found := false
 		for _, row := range rows {
-			found = found || row.text == fmt.Sprintf("ABSORB %d", tt.absorb)
+			found = found || row.text == fmt.Sprintf("Damage ABSORB %d", tt.absorb)
 		}
 		if found != tt.want {
 			t.Fatalf("type=%d Exp=%d: absorption shown=%v, want %v", tt.typ, tt.absorb, found, tt.want)
@@ -197,7 +197,7 @@ func TestAbsorptionTooltipTotalsNativeLapisAndEnchant(t *testing.T) {
 	for _, row := range a.tooltip {
 		rows[row.text] = true
 	}
-	for _, want := range []string{"ABSORB 555"} {
+	for _, want := range []string{"Damage ABSORB 555"} {
 		if !rows[want] {
 			t.Fatalf("missing %q: %v", want, a.tooltip)
 		}
@@ -209,7 +209,7 @@ func TestAbsorptionTooltipTotalsNativeLapisAndEnchant(t *testing.T) {
 	for _, craft := range []string{"00000000000000000003", "00000000000000000071", "invalid"} {
 		it.Craft = craft
 		for _, row := range itemDetailLines(def, &it, 1, "", nil) {
-			if row.text == "Absorption 45" {
+			if row.text == "Damage Absorption 45" {
 				t.Fatalf("invalid armor craft %q displayed absorption", craft)
 			}
 		}
@@ -217,7 +217,7 @@ func TestAbsorptionTooltipTotalsNativeLapisAndEnchant(t *testing.T) {
 	it.Craft = "00000000000000000053"
 	def.RequiredStats[4] = 100
 	for _, row := range itemDetailLines(def, &it, 1, "", nil) {
-		if row.text == "Absorption 45" {
+		if row.text == "Damage Absorption 45" {
 			t.Fatal("ineligible craft displayed absorption")
 		}
 	}
@@ -235,16 +235,16 @@ func TestAbsorptionTooltipArmor20AndLapis60(t *testing.T) {
 		gems   [6]uint8
 		want   string
 	}{
-		{0, it.Craft, it.Gems, "Absorption 160"},
-		{30, it.Craft, it.Gems, "Absorption 190"},
-		{0, "", it.Gems, "Absorption 60"},
-		{0, it.Craft, [6]uint8{}, "Absorption 100"},
+		{0, it.Craft, it.Gems, "Damage Absorption 160"},
+		{30, it.Craft, it.Gems, "Damage Absorption 190"},
+		{0, "", it.Gems, "Damage Absorption 60"},
+		{0, it.Craft, [6]uint8{}, "Damage Absorption 100"},
 	} {
 		def.ExpAbsorb, it.Craft, it.Gems = tt.native, tt.craft, tt.gems
 		a.drawItemDetails(def, &it, 1, 0, 0, 1024, 768, "")
 		count := 0
 		for _, row := range a.tooltip {
-			if strings.HasPrefix(row.text, "Absorption") {
+			if strings.HasPrefix(row.text, "Damage Absorption") {
 				count++
 				if row.text != tt.want {
 					t.Fatalf("got %q want %q", row.text, tt.want)
@@ -275,12 +275,12 @@ func TestAbsorptionTooltipUsesServerIniBonuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := proto.InventoryItem{Type: 17, Craft: "00000000000000000070", Gems: [6]uint8{1}}
-	for _, tt := range []struct{ craft, want string }{{"00000000000000000070", "Absorption 867"}, {"00000000000000000099", "Absorption 978"}} {
+	for _, tt := range []struct{ craft, want string }{{"00000000000000000070", "Damage Absorption 867"}, {"00000000000000000099", "Damage Absorption 978"}} {
 		it.Craft = tt.craft
 		a.drawItemDetails(def, &it, 1, 0, 0, 1024, 768, "")
 		found := 0
 		for _, row := range a.tooltip {
-			if strings.HasPrefix(row.text, "Absorption ") {
+			if strings.HasPrefix(row.text, "Damage Absorption ") {
 				found++
 				if row.text != tt.want {
 					t.Fatal(row.text, tt.want)
@@ -299,7 +299,7 @@ func TestAbsorptionTooltipUsesServerIniBonuses(t *testing.T) {
 	a.state.EnchantRules.ArmorBonus[20] = 0
 	a.drawItemDetails(def, &it, 1, 0, 0, 1024, 768, "")
 	for _, row := range a.tooltip {
-		if strings.HasPrefix(row.text, "Absorption ") {
+		if strings.HasPrefix(row.text, "Damage Absorption ") {
 			t.Fatal("zero configured bonus displayed", row)
 		}
 	}
@@ -393,16 +393,16 @@ func TestLapisTooltipTotalsWeaponAndStatBonuses(t *testing.T) {
 
 	yellow := [4]float32{1, 1, 0, 1}
 	for _, want := range []itemDetailLine{
-		{"Attack power 58 - 85", yellow},
-		{"max. HP +300  {r}(+300){/r}", yellow},
-		{"max. SP +125", yellow},
-		{"max. MP +65", yellow},
-		{"STR +15  {r}(+4){/r}", yellow},
-		{"DEX +4", yellow},
-		{"REC +10", yellow},
-		{"INT +6", yellow},
-		{"WIS +5", yellow},
-		{"LUC +10", yellow},
+		{"Attack power   58 -  85", yellow},
+		{"max.HP +300  {r}(+300){/r}", yellow},
+		{"max.SP +125", yellow},
+		{"max.MP +65", yellow},
+		{"STR + 15  {r}(+4){/r}", yellow},
+		{"DEX +  4", yellow},
+		{"REC + 10", yellow},
+		{"INT +  6", yellow},
+		{"WIS +  5", yellow},
+		{"LUC + 10", yellow},
 	} {
 		if !slices.Contains(a.tooltip, want) {
 			t.Fatalf("missing %+v in tooltip: %+v", want, a.tooltip)
@@ -429,7 +429,7 @@ func TestLapisTooltipDefenseResistAndInactiveElement(t *testing.T) {
 	for _, want := range []itemDetailLine{
 		{"Defense 45 + 12", white},
 		{"Resistance 10 + 20", white},
-		{"REC +14", [4]float32{1, 1, 0, 1}},
+		{"REC + 14", [4]float32{1, 1, 0, 1}},
 	} {
 		if !slices.Contains(a.tooltip, want) {
 			t.Fatalf("missing %+v in tooltip: %+v", want, a.tooltip)
@@ -493,7 +493,7 @@ func TestWeaponEnchantTooltipUsesDefaultAndServerRulesWithLapis(t *testing.T) {
 	}
 	yellow := [4]float32{1, 1, 0, 1}
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
-	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power 79 - 106", yellow}) {
+	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power   79 - 106", yellow}) {
 		t.Fatalf("expected weapon +3 + lapis attack 79 - 106, got %+v", a.tooltip)
 	}
 
@@ -504,14 +504,14 @@ func TestWeaponEnchantTooltipUsesDefaultAndServerRulesWithLapis(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
-	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power 108 - 135", yellow}) {
+	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power  108 - 135", yellow}) {
 		t.Fatalf("expected server WeaponBonus[3]=50 attack 108 - 135, got %+v", a.tooltip)
 	}
 
 	it.Craft = "00000000000000000049"
 	it.Gems = [6]uint8{}
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
-	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power {c3}950 - 965{/c}", white}) {
+	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power {c3} 950 - 965{/c}", white}) {
 		t.Fatalf("expected server WeaponBonus[49]=900 attack 950 - 965, got %+v", a.tooltip)
 	}
 
@@ -519,14 +519,14 @@ func TestWeaponEnchantTooltipUsesDefaultAndServerRulesWithLapis(t *testing.T) {
 	a.state.EnchantRules.WeaponBonus[3] = 0
 	it.Craft = "00000000000000000003"
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
-	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power 50 - 65", white}) {
+	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power   50 -  65", white}) {
 		t.Fatalf("expected zero configured WeaponBonus attack 50 - 65 white, got %+v", a.tooltip)
 	}
 
 	// Armor enchant encoding (>= 50) never adds weapon attack bonus.
 	it.Craft = "00000000000000000053"
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
-	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power 50 - 65", white}) {
+	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power   50 -  65", white}) {
 		t.Fatalf("armor enchant encoding modified weapon attack: %+v", a.tooltip)
 	}
 
@@ -534,7 +534,7 @@ func TestWeaponEnchantTooltipUsesDefaultAndServerRulesWithLapis(t *testing.T) {
 	it.Craft = ""
 	it.Gems = [6]uint8{2}
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
-	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power 50 - 77", white}) {
+	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power   50 -  77", white}) {
 		t.Fatalf("range-only lapis changed the row color: %+v", a.tooltip)
 	}
 }

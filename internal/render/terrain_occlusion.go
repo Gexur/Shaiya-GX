@@ -271,6 +271,20 @@ func (o *TerrainOcclusion) PointMayBeHidden(point V3) bool {
 	// Leave slack in reciprocal depth for projection rounding.
 	return o.depth[int(p.y)*o.Width+int(p.x)] > p.z*.9999
 }
+
+// PointHidden reports a point behind the mask's static geometry. Characters are
+// never in the mask, so an overlay is hidden by the map and not by a fighter.
+func (s *Scene3D) PointHidden(point V3) bool {
+	o := s.ActiveOcclusion()
+	if o == nil {
+		return false
+	}
+	p, ok := o.project(point)
+	if !ok || p.x < 0 || p.y < 0 || p.x >= float32(o.Width) || p.y >= float32(o.Height) {
+		return false
+	}
+	return o.depth[int(p.y)*o.Width+int(p.x)] > p.z*1.0001+.000001
+}
 func (s *Scene3D) OccludedSphere(c V3, r float32) bool {
 	if math.IsNaN(float64(r)) || math.IsInf(float64(r), 0) || r < 0 {
 		return false

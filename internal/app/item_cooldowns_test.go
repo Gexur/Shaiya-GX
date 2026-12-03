@@ -51,7 +51,7 @@ func TestItemTooltipDoesNotInventConsumableStatsOrStackMetadata(t *testing.T) {
 	if len(rows) != 2 || rows[0].text != "Potion" || rows[1].text != d.Description {
 		t.Fatal("consumable has invented equipment/stack metadata", rows)
 	}
-	if rows[0].color != ([4]float32{1, 1, 0, 1}) {
+	if rows[0].color != white {
 		t.Fatal("native title colour")
 	}
 }

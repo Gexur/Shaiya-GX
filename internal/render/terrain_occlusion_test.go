@@ -76,6 +76,9 @@ func TestLabelOcclusionRequiresCompleteRectangle(t *testing.T) {
 	if s.OccludedLabel(V3{0, 0, 10}, 0, 0, 80, 13, 1280, 720) {
 		t.Fatal("partially offscreen label culled")
 	}
+	if !s.PointHidden(V3{0, 0, 10}) || s.PointHidden(V3{0, 0, 2}) {
+		t.Fatal("point occlusion does not follow the wall")
+	}
 	if s.OccludedLabel(V3{0, 0, 2}, 600, 340, 80, 13, 1280, 720) {
 		t.Fatal("foreground label culled")
 	}

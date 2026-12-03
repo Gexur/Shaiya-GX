@@ -73,6 +73,16 @@ type itemDetailLine struct {
 	color [4]float32
 }
 
+// itemNameColors is the native name palette selected by the item's ReqDex.
+var itemNameColors = [...]uint32{0xffffff, 0x80ffff, 0x0080ff, 0x00ff40, 0xffff00, 0xff8000, 0xc8c8ff, 0xff00ff, 0x8000ff, 0xff80ff}
+
+func itemNameColor(def *sdata.Item) [4]float32 {
+	if n := int(def.RequiredStats[1]); n < len(itemNameColors) {
+		return ui.RGBColor(itemNameColors[n])
+	}
+	return white
+}
+
 // Plain-text consumers of Item.SData omit its inline colour controls.
 func stripItemColors(text string) string {
 	var out strings.Builder
@@ -142,6 +152,8 @@ func (a *App) itemClassWarning(def *sdata.Item) (itemDetailLine, bool) {
 
 type lapisTooltipBonuses struct {
 	attackChanged bool
+	absorption    uint32  // linked lapis
+	money         *uint32 // set when the buyer's gold is known
 	def, resist   uint32
 	enchantRules  *proto.EnchantRules
 }
@@ -188,82 +200,10 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 	if craft.enchant > 0 {
 		name = fmt.Sprintf("%s [%d]", name, craft.enchant)
 	}
-	add(name, [4]float32{1, 1, 0, 1})
+	add(name, itemNameColor(def))
 	rt := itemtype.Real(def.Type)
 	equipment := (rt >= 1 && rt <= 25) && !itemHasRestoration(def.Type)
-	if rt >= 1 && rt <= 15 {
-		add(label(5192+int(attackspeed.Tier(def.AttackTime, 0))), white)
-	} else if (equipment || def.Type == 30) && def.AttackTime > 0 {
-		// SysMsg supplies the localized attack-speed prefix and the tier name.
-		prefix := strings.TrimSpace(strings.Replace(label(5197), label(5276), "", 1))
-		add(fmt.Sprintf("%s +%d", prefix, def.AttackTime), [4]float32{1, 1, 0, 1})
-	}
-	if (equipment || def.Type == 30) && def.Speed > 0 {
-		add(fmt.Sprintf("%s +%d", label(5209), def.Speed), [4]float32{1, 1, 0, 1})
-	}
-
-	enchantAttack := itemWeaponEnchantAttack(def, instance, bonuses.enchantRules)
-	if def.Attack != 0 || def.AttackAdd != 0 || enchantAttack != 0 {
-		minAttack := uint32(def.Attack) + enchantAttack
-		maxAttack := minAttack + uint32(def.AttackAdd)
-		// Native 0x4a3950: linked lapis on the minimum attack tint the whole
-		// row; an enchant alone keeps the label white and the value yellow.
-		yellow := [4]float32{1, 1, 0, 1}
-		value := fmt.Sprintf("%d - %d", minAttack, maxAttack)
-		switch {
-		case bonuses.attackChanged:
-			add(fmt.Sprintf("%s %s", label(5191), value), yellow)
-		case enchantAttack != 0:
-			add(fmt.Sprintf("%s {c3}%s{/c}", label(5191), value), white)
-		default:
-			add(fmt.Sprintf("%s %s", label(5191), value), white)
-		}
-	}
-	// Native category 5 (weapons) never draws Defense/Resistance rows.
-	if rt := itemtype.Real(def.Type); rt < 1 || rt > 15 {
-		add(formatDefenseBonusLine(label(5202), def.Def, bonuses.def), white)
-		add(formatDefenseBonusLine(label(5203), def.Resist, bonuses.resist), white)
-	}
-	if equipment || def.Type == 30 {
-		if absorption := itemAbsorption(def, instance); absorption > 0 {
-			add(fmt.Sprintf("%s %d", label(485), absorption), white)
-		}
-	}
-	if def.Attribute >= 1 && def.Attribute <= 8 && proto.FirecrackerVariant(def.Type, def.TypeID) == 0 {
-		add(elementName(def.Attribute, messages...), [4]float32{1, 1, 0, 1})
-	}
-	hp, mp, sp := def.RecoveryHP, def.RecoveryMP, def.RecoverySP
-	if itemHasRestoration(def.Type) {
-		hp, mp, sp = 0, 0, 0
-	}
-	specs := []struct {
-		name   string
-		base   uint16
-		remake uint16
-	}{{label(5208) + " HP", hp, craft.stats[6]}, {label(5208) + " SP", sp, craft.stats[8]}, {label(5208) + " MP", mp, craft.stats[7]}}
-	for i, name := range [6]string{"STR", "DEX", "REC", "INT", "WIS", "LUC"} {
-		specs = append(specs, struct {
-			name   string
-			base   uint16
-			remake uint16
-		}{name, def.Stats[i], craft.stats[i]})
-	}
 	yellow := [4]float32{1, 1, 0, 1}
-	orange := [4]float32{1, 135.0 / 255, 0, 1}
-	for _, stat := range specs {
-		if stat.base > 0 {
-			text := fmt.Sprintf("%s +%d", stat.name, stat.base)
-			if stat.remake > 0 {
-				text += fmt.Sprintf("  {r}(+%d){/r}", stat.remake)
-			}
-			add(text, yellow)
-		}
-	}
-	for _, stat := range specs {
-		if stat.base == 0 && stat.remake > 0 {
-			add(fmt.Sprintf("%s +%d", stat.name, stat.remake), orange)
-		}
-	}
 	if def.Type == 30 || def.Type == 95 {
 		add(label(5181), yellow)
 		// Use the same native target flags as placement. These fields are
@@ -283,8 +223,86 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 				add(label(target.msg), white)
 			}
 		}
-	} else if def.MinLevel > 0 {
-		add(fmt.Sprintf("%s %d", label(5211), def.MinLevel), white)
+	}
+	enchantAttack := itemWeaponEnchantAttack(def, instance, bonuses.enchantRules)
+	if def.Attack != 0 || def.AttackAdd != 0 || enchantAttack != 0 {
+		minAttack := uint32(def.Attack) + enchantAttack
+		maxAttack := minAttack + uint32(def.AttackAdd)
+		// Native 0x4a3950: linked lapis on the minimum attack tint the whole
+		// row; an enchant alone keeps the label white and the value yellow.
+		value := fmt.Sprintf("%4d -%4d", minAttack, maxAttack)
+		switch {
+		case bonuses.attackChanged:
+			add(fmt.Sprintf("%s %s", label(5191), value), yellow)
+		case enchantAttack != 0:
+			add(fmt.Sprintf("%s {c3}%s{/c}", label(5191), value), white)
+		default:
+			add(fmt.Sprintf("%s %s", label(5191), value), white)
+		}
+	}
+	if rt >= 1 && rt <= 15 {
+		add(label(5192+int(attackspeed.Tier(def.AttackTime, 0))), white)
+	} else if (equipment || def.Type == 30) && def.AttackTime > 0 {
+		// GX row: SysMsg supplies the localized attack-speed prefix.
+		prefix := strings.TrimSpace(strings.Replace(label(5197), label(5276), "", 1))
+		add(fmt.Sprintf("%s +%d", prefix, def.AttackTime), [4]float32{1, 1, 0, 1})
+	}
+	// Native category 5 (weapons) never draws Defense/Resistance rows.
+	if rt := itemtype.Real(def.Type); rt < 1 || rt > 15 {
+		add(formatDefenseBonusLine(label(5202), def.Def, bonuses.def), white)
+		add(formatDefenseBonusLine(label(5203), def.Resist, bonuses.resist), white)
+	}
+	if def.Attribute >= 1 && def.Attribute <= 8 && proto.FirecrackerVariant(def.Type, def.TypeID) == 0 {
+		add(elementName(def.Attribute, messages...), [4]float32{1, 1, 0, 1})
+	}
+	hp, mp, sp := def.RecoveryHP, def.RecoveryMP, def.RecoverySP
+	if itemHasRestoration(def.Type) {
+		hp, mp, sp = 0, 0, 0
+	}
+	specs := []struct {
+		name   string
+		base   uint16
+		remake uint16
+	}{{label(5208) + "HP", hp, craft.stats[6]}, {label(5208) + "SP", sp, craft.stats[8]}, {label(5208) + "MP", mp, craft.stats[7]}}
+	for i := range 6 {
+		name := label(474 + i)
+		specs = append(specs, struct {
+			name   string
+			base   uint16
+			remake uint16
+		}{name, def.Stats[i], craft.stats[i]})
+	}
+	orange := [4]float32{1, 135.0 / 255, 0, 1}
+	bonus := func(i int, value uint16) string {
+		if i < 3 {
+			return fmt.Sprintf("%s +%d", specs[i].name, value)
+		}
+		return fmt.Sprintf("%s +%3d", specs[i].name, value)
+	}
+	for i, stat := range specs {
+		if stat.base > 0 {
+			text := bonus(i, stat.base)
+			if stat.remake > 0 {
+				text += fmt.Sprintf("  {r}(+%d){/r}", stat.remake)
+			}
+			add(text, yellow)
+		}
+	}
+	for i, stat := range specs {
+		if stat.base == 0 && stat.remake > 0 {
+			add(bonus(i, stat.remake), orange)
+		}
+	}
+	if (equipment || def.Type == 30) && def.Speed > 0 {
+		add(label(5209), yellow)
+	}
+	if equipment || def.Type == 30 {
+		if absorption := itemAbsorption(def, instance, bonuses.enchantRules) + bonuses.absorption; absorption > 0 {
+			add(fmt.Sprintf("%s %s %d", label(5082), label(485), absorption), yellow)
+		}
+	}
+	if def.Type != 30 && def.Type != 95 && def.MinLevel > 0 {
+		add(fmt.Sprintf("%s %5d", label(5211), def.MinLevel), white)
 	}
 
 	if rest, ok := strings.CutPrefix(price, "Market:"); ok {
@@ -316,16 +334,33 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 			add(label(5220)+" : "+parts[2], [4]float32{150.0 / 255, 150.0 / 255, 150.0 / 255, 1})
 		}
 	} else if price != "" && price != "Sell: 0 gold" {
-		color := white
-		if strings.HasPrefix(price, "Buy:") {
-			price = strings.TrimPrefix(price, "Buy:")
-			price = label(5220) + " :" + price
-		} else if strings.HasPrefix(price, "Sell:") {
-			price = strings.TrimPrefix(price, "Sell:")
-			price = label(5219) + " :" + price
+		id, amount := 5220, strings.TrimPrefix(price, "Buy:")
+		if rest, ok := strings.CutPrefix(price, "Sell:"); ok {
+			id, amount = 5219, rest
 		}
-		price = strings.TrimSuffix(price, " gold")
-		add(price, color)
+		amount = strings.TrimSpace(strings.TrimSuffix(amount, " gold"))
+		if value, err := strconv.ParseUint(amount, 10, 32); err == nil {
+			// Feature 0x24: gold tier colour, red when the buyer falls short.
+			color := auctionRGB(ui.GoldRGB(uint32(value)))
+			if id == 5220 && bonuses.money != nil && *bonuses.money < uint32(value) {
+				color = [4]float32{1, 0, 0, 1}
+			}
+			add(label(id)+" : "+ui.GoldText(uint32(value)), color)
+		} else {
+			add(price, white)
+		}
+	}
+	// 0x4a71bf: the last row, absent on lapis, quest and mount families.
+	switch def.Type {
+	case 27, 28, 29, 30, 95, 99:
+	default:
+		if def.Quality > 0 {
+			current := def.Quality
+			if instance != nil {
+				current = instance.Quality
+			}
+			add(fmt.Sprintf("%s : %d/%d", label(5221), current, def.Quality), white)
+		}
 	}
 	// Keep names available to nonvisual consumers; the tooltip places sockets
 	// after its description, using the confirmed gem instance IDs.

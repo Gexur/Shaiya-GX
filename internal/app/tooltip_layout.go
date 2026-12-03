@@ -91,6 +91,10 @@ func layoutTooltip(f *ui.Font, rows []itemDetailLine, item bool, description str
 }
 
 func layoutTooltipWithHeading(f, heading *ui.Font, rows []itemDetailLine, item bool, description string, sockets int, extras ...tooltipExtras) tooltipLayout {
+	return layoutTooltipPriced(f, heading, rows, item, description, sockets, 0, extras...)
+}
+
+func layoutTooltipPriced(f, heading *ui.Font, rows []itemDetailLine, item bool, description string, sockets, priceRow int, extras ...tooltipExtras) tooltipLayout {
 	layout := tooltipLayout{}
 	block := func(text string, color [4]float32, y int, shadow, emphasis bool) (height, lines int) {
 		face := f
@@ -124,26 +128,30 @@ func layoutTooltipWithHeading(f, heading *ui.Font, rows []itemDetailLine, item b
 	y := 10 + height + 5
 	if item {
 		y = max(40, y)
-		for _, row := range rows[1:] {
+		for i, row := range rows[1:] {
+			if priceRow > 0 && i+1 == priceRow {
+				y += 5
+			}
 			_, count := block(row.text, row.color, y, strings.Contains(row.text, "{r}"), false)
 			y += max(15, count*15)
 		}
 	} else if len(rows) > 1 {
-		// Phoenix's stats Label is one multiline block, with a single 5px gap.
-		top := y
-		count := 0
+		y = 30 // 0x4a21e0: rows 20px under the title, description 5px below
 		for _, row := range rows[1:] {
-			_, n := block(row.text, row.color, top+count*15, false, false)
-			count += n
+			_, n := block(row.text, row.color, y, false, false)
+			y += n * 15
 		}
-		y = top + f.Height + max(0, count-1)*15 + 5
+		y += 5
 	}
 	if description != "" {
 		if item {
-			y += 5
+			y += 10
+			if priceRow > 0 {
+				y -= 5 // the price block already took half of the gap
+			}
 		}
-		height, _ := block(description, white, y, false, false)
-		y += height
+		_, n := block(description, white, y, false, false)
+		y += n * 15
 	}
 	if item && len(extras) > 0 {
 		e := extras[0]
@@ -201,6 +209,6 @@ func layoutTooltipWithHeading(f, heading *ui.Font, rows []itemDetailLine, item b
 	if item && sockets > 0 {
 		y += 24
 	}
-	layout.height = y + 10
+	layout.height = y + 14 // body padding plus the two 4px TipBox edges
 	return layout
 }

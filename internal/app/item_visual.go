@@ -163,6 +163,10 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 		}
 		// Native highlights only when linked lapis raise the minimum attack.
 		bonuses.attackChanged = display.Attack != def.Attack
+		bonuses.absorption = lapisAbsorption
+	}
+	if a.state != nil {
+		bonuses.money = &a.state.Details.Money
 	}
 	lines := itemDetailLinesWithBonuses(&display, instance, count, price, func(id uint8) string {
 		if gem := a.itemsItem(30, id); gem != nil {
@@ -177,30 +181,6 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 
 	if warning, restricted := a.itemClassWarning(def); restricted {
 		lines = slices.Insert(lines, min(1, len(lines)), warning)
-	}
-
-	if lapisAbsorption > 0 || a.state != nil && a.state.EnchantRules != nil {
-		label := a.tr(485)
-		base := itemAbsorption(def, instance)
-		total := base + lapisAbsorption
-		if a.state != nil && a.state.EnchantRules != nil {
-			total = itemAbsorption(def, instance, a.state.EnchantRules) + lapisAbsorption
-		}
-		row := itemDetailLine{fmt.Sprintf("%s %d", label, total), white}
-		if base > 0 {
-			for i := range lines {
-				if lines[i].text == fmt.Sprintf("%s %d", label, base) {
-					if total > 0 {
-						lines[i] = row
-					} else {
-						lines = slices.Delete(lines, i, i+1)
-					}
-					break
-				}
-			}
-		} else if total > 0 {
-			lines = slices.Insert(lines, 1, row)
-		}
 	}
 
 	if rt := itemtype.Real(def.Type); rt >= 1 && rt <= 15 && display.AttackTime != def.AttackTime {
@@ -240,6 +220,18 @@ func (a *App) itemTooltip(def *sdata.Item, instance *proto.InventoryItem, count 
 		}
 	}
 	tip := tooltipContent{tooltip: rows, tooltipItem: true, tooltipDescription: description}
+	// Prices and what follows sit five pixels below the properties.
+	for i, row := range rows {
+		for _, id := range []int{5218, 5219, 5220, 5221, 8025} {
+			if tip.tooltipPriceRow == 0 && i > 0 && strings.HasPrefix(row.text, a.tr(id)+" : ") {
+				tip.tooltipPriceRow = i
+			}
+		}
+	}
+	if len(inventoryEquipSlots(def.Type)) > 0 && def.Type != 42 {
+		tip.tooltipHeader, tip.tooltipHeaderColor = a.tr(6542), ui.RGBColor(0xff8000)
+		tip.tooltipHeaderItem = def
+	}
 	rt := itemtype.Real(def.Type)
 	effects, immunities := a.itemEffects(def, instance)
 	if itemtype.IsAntiDebuffLapis(def.Type, def.TypeID) && len(immunities) == 1 {

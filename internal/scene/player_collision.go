@@ -271,6 +271,19 @@ func (w *World) SegmentVisible(a, b render.V3) bool {
 	return w == nil || w.physics == nil || w.physics.SegmentVisible(mapgeometry.Position(a), mapgeometry.Position(b))
 }
 
+// SightClear is SegmentVisible in short sections, so a long diagonal ray does
+// not visit every triangle of the box around it.
+func (w *World) SightClear(a, b render.V3) bool {
+	delta := b.Sub(a)
+	n := max(1, int(delta.Len()/4)+1)
+	for i := range n {
+		if !w.SegmentVisible(a.Add(delta.Scale(float32(i)/float32(n))), a.Add(delta.Scale(float32(i+1)/float32(n)))) {
+			return false
+		}
+	}
+	return true
+}
+
 // SpellLineOfSight shares the server's CPU geometry and actor-center ray.
 func (w *World) SpellLineOfSight(a, b render.V3) bool {
 	return w == nil || w.physics == nil || w.physics.LineOfSight(mapgeometry.Position(a), mapgeometry.Position(b))

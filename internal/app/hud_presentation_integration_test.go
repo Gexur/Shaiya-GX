@@ -175,10 +175,10 @@ func TestHUDPresentationGL(t *testing.T) {
 	a.tooltipItem = false
 	a.tooltipSockets = nil
 	a.tooltipDescription = "Launches a non-elemental magic arrow that causes 39 extra damage plus your Magic Power."
-	skillLayout := layoutTooltipWithHeading(a.tooltipFont, a.tooltipHeadingFont, a.tooltip, false, a.tooltipDescription, 0)
+	skillLayout := layoutTooltipWithHeading(a.tooltipFont, a.tooltipFont, a.tooltip, false, a.tooltipDescription, 0)
 	t.Logf("reference font height=%d ascent=%d skill height=%d", a.tooltipFont.Height, a.tooltipFont.Ascent, skillLayout.height)
 	if len(skillLayout.runs) < len(a.tooltip)+1 || !skillLayout.runs[0].emphasis ||
-		skillLayout.runs[0].y != 10 || skillLayout.runs[1].y != 10+a.tooltipHeadingFont.Height+5 {
+		skillLayout.runs[0].y != 10 || skillLayout.runs[1].y != 30 {
 		t.Fatal("skill tooltip heading and body did not retain their spacing", skillLayout)
 	}
 	lastSkillRun := skillLayout.runs[len(skillLayout.runs)-1]
@@ -196,7 +196,7 @@ func TestHUDPresentationGL(t *testing.T) {
 	a.tooltipItem = true
 	a.tooltipSockets = []tooltipSocket{{}, {}}
 	a.tooltipDescription = "{c3}A coloured description{/c}\nA complete second line which wraps inside the tooltip."
-	itemLayout := layoutTooltipWithHeading(a.tooltipFont, a.tooltipHeadingFont, a.tooltip, true, a.tooltipDescription, 2)
+	itemLayout := layoutTooltipWithHeading(a.tooltipFont, a.tooltipFont, a.tooltip, true, a.tooltipDescription, 2)
 	t.Logf("item height=%d socket_y=%d", itemLayout.height, itemLayout.socketY)
 	if len(itemLayout.runs) < len(a.tooltip)+1 || !itemLayout.runs[0].emphasis || itemLayout.runs[1].y != 40 {
 		t.Fatal("item tooltip heading and stats did not retain their spacing", itemLayout)

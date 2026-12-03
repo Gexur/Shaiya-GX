@@ -26,6 +26,8 @@ type combatNumber struct {
 	Amount           uint32
 	Critical, Missed bool
 	Kind             combatNumberKind
+	hidden           bool
+	nextSight        float64
 }
 
 func (a *App) showCombatNumber(target uint32, amount uint16, critical, missed bool, kind combatNumberKind) {
@@ -90,7 +92,7 @@ func (a *App) emitCombatNumberAt(point render.V3, amount uint32, critical, misse
 		copy(a.combatNumbers, a.combatNumbers[1:])
 		a.combatNumbers = a.combatNumbers[:combatNumberLimit-1]
 	}
-	a.combatNumbers = append(a.combatNumbers, combatNumber{point, a.clock, amount, critical && !missed, missed, kind})
+	a.combatNumbers = append(a.combatNumbers, combatNumber{Point: point, Started: a.clock, Amount: amount, Critical: critical && !missed, Missed: missed, Kind: kind})
 }
 func (a *App) expireCombatNumbers() {
 	live := a.combatNumbers[:0]
@@ -163,9 +165,35 @@ func (a *App) drawCombatNumbers(w, h int) {
 			glyph(point.Add(render.V3{0, .4, 0}), width*2.75, width*1.1875, 260, 156, [4]float32{1, 1, 1, 1 - age})
 		}
 	}
-	for _, entry := range a.combatNumbers {
-		draw(entry, max(0, float32(a.clock-entry.Started)))
+	rays := combatNumberRays
+	for i := range a.combatNumbers {
+		entry := &a.combatNumbers[i]
+		age := max(0, float32(a.clock-entry.Started))
+		if a.scene3d.PointHidden(entry.Point.Add(render.V3{0, age * .3, 0})) {
+			continue
+		}
+		// The mask is coarse and skips small objects: an exact ray against the
+		// map covers them a few times per number.
+		if a.clock >= entry.nextSight && rays > 0 {
+			rays--
+			entry.hidden = a.mapHides(entry.Point)
+			entry.nextSight = a.clock + combatNumberSight
+		}
+		if !entry.hidden {
+			draw(*entry, age)
+		}
 	}
+}
+
+// Sight rays are refreshed per number and bounded per frame for large battles.
+const (
+	combatNumberSight = .15
+	combatNumberRays  = 16
+)
+
+// mapHides reports terrain, buildings or objects between the camera and a point.
+func (a *App) mapHides(point render.V3) bool {
+	return a.scene3d.PointHidden(point) || a.wv.world != nil && !a.wv.world.SightClear(a.wv.cameraEye, point)
 }
 
 func (kind combatNumberKind) tint(alpha float32) [4]float32 {

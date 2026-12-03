@@ -8,6 +8,7 @@ import (
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -18,6 +19,10 @@ type tooltipContent struct {
 	tooltipDescription string
 	tooltipExtra       tooltipExtras
 	tooltipSockets     []tooltipSocket
+	tooltipPriceRow    int
+	tooltipHeader      string // "[Selected Item]" plaque over equippable items
+	tooltipHeaderColor [4]float32
+	tooltipHeaderItem  *sdata.Item
 }
 
 // Shared presentation from Phoenix skill_tooltip.gd / item_tooltip.gd:
@@ -33,32 +38,39 @@ func (a *App) queueSkillTooltip(key sdata.SkillKey) {
 	}
 	rows := []itemDetailLine{{title, [4]float32{1, 1, 0, 1}}}
 	if d.Effect != 0 {
-		if d.SP > 0 {
-			rows = append(rows, itemDetailLine{"SP: " + a.skillCostValue(d.SP), white})
+		// 0x4a1d40..0x4a2150: cost, cast, recharge, range and condition rows.
+		add := func(id int, value string) {
+			rows = append(rows, itemDetailLine{a.tr(id) + ": " + value, white})
 		}
+		seconds := a.tr(5330)
 		if d.MP > 0 {
-			rows = append(rows, itemDetailLine{"MP: " + a.skillCostValue(d.MP), white})
+			add(5320, a.skillCostValue(d.MP))
+		}
+		if d.SP > 0 {
+			add(5321, a.skillCostValue(d.SP))
 		}
 		if d.ReadyTime > 0 {
-			rows = append(rows, itemDetailLine{fmt.Sprintf("Cast time: %g seconds", float64(d.ReadyTime)*.25), white})
+			add(5324, fmt.Sprintf("%g%s", float64(d.ReadyTime)*.25, seconds))
 		}
 		if d.ResetTime > 1 {
-			rows = append(rows, itemDetailLine{a.msg.Format(12323, map[string]string{"v": fmt.Sprint(d.ResetTime)}), white})
+			add(5223, fmt.Sprintf("%d%s", d.ResetTime, seconds))
 		}
 		if d.AttackRange > 0 {
-			rows = append(rows, itemDetailLine{fmt.Sprintf("Range: %d m", d.AttackRange), white})
+			add(5224, fmt.Sprintf("%dm", d.AttackRange))
+		}
+		if d.StateType >= 1 && d.StateType <= 15 {
+			if name := a.tr(418 + int(d.StateType)); name != "" {
+				add(5323, name)
+			}
 		}
 	}
+	// GX row: the colours were chosen for GX, the original has no element here.
 	if d.Attribute >= 1 && d.Attribute <= 8 {
 		rows = append(rows, itemDetailLine{elementName(d.Attribute, a.msg), skillElementColor(d.Attribute)})
 	} else if d.Detail == 94 || d.Detail == 95 {
 		rows = append(rows, itemDetailLine{elementName(0, a.msg), white})
 	}
 	warehouseCall := key.ID == warehouseCallSkill && key.Level == 1
-	if _, learned := a.learnedSkill(key.ID); key.Level != 100 && !learned && !warehouseCall {
-		rows = append(rows, itemDetailLine{a.msg.Format(12324, map[string]string{"v": fmt.Sprint(d.RequiredLevel)}), gray}, itemDetailLine{a.msg.Format(12325, map[string]string{"v": fmt.Sprint(d.Points)}), gray})
-	}
-
 	a.tooltipItem = false
 	a.tooltipSockets = nil
 	a.tooltipDescription = strings.ReplaceAll(d.Description, `\n`, "\n")
@@ -166,10 +178,7 @@ func (a *App) drawSharedTooltipAt(w, h int, position *[2]int) {
 	if f == nil {
 		f = a.font
 	}
-	heading := a.tooltipHeadingFont
-	if heading == nil {
-		heading = f
-	}
+	heading := f // 0x4a3950 draws the title with the body face
 	const width, gap = 208, 8
 	tip, comparison := a.tooltipContent, a.tooltipComparison
 	layout := tip.layout(f, heading)
@@ -178,6 +187,7 @@ func (a *App) drawSharedTooltipAt(w, h int, position *[2]int) {
 		other := comparison.layout(f, heading)
 		scale = min(scale, float32(w)/(2*width+gap), float32(h)/float32(max(1, other.height)))
 		left, top, otherLeft := comparisonTooltipOrigins(a.lastMouseX, a.lastMouseY, w, h, max(layout.height, other.height), scale)
+		top = max(top, headerRoom(tip, scale), headerRoom(comparison, scale))
 		a.drawTooltipContent(tip, layout, f, heading, left, top, scale)
 		a.drawTooltipContent(comparison, other, f, heading, otherLeft, top, scale)
 		return
@@ -187,11 +197,19 @@ func (a *App) drawSharedTooltipAt(w, h int, position *[2]int) {
 		left = max(0, min(position[0], w-int(width*scale)))
 		top = max(0, min(position[1], h-int(float32(layout.height)*scale)))
 	}
+	top = max(top, headerRoom(tip, scale))
 	a.drawTooltipContent(tip, layout, f, heading, left, top, scale)
 }
 
+func headerRoom(tip tooltipContent, scale float32) int {
+	if tip.tooltipHeader == "" {
+		return 0
+	}
+	return int(tooltipHeaderLift * scale)
+}
+
 func (tip tooltipContent) layout(f, heading *ui.Font) tooltipLayout {
-	return layoutTooltipWithHeading(f, heading, tip.tooltip, tip.tooltipItem, tip.tooltipDescription, len(tip.tooltipSockets), tip.tooltipExtra)
+	return layoutTooltipPriced(f, heading, tip.tooltip, tip.tooltipItem, tip.tooltipDescription, len(tip.tooltipSockets), tip.tooltipPriceRow, tip.tooltipExtra)
 }
 
 func comparisonTooltipOrigins(mx, my, w, h, height int, scale float32) (left, top, otherLeft int) {
@@ -207,11 +225,35 @@ func comparisonTooltipOrigins(mx, my, w, h, height int, scale float32) (left, to
 	return left, top, left + width + gap
 }
 
+// tooltipHeaderLift is how far the native plaque starts above the tooltip.
+const tooltipHeaderLift = 20
+
+// drawTipBox is 0x50ff10: TipBox.TGA edges around a flat fill.
+func (a *App) drawTipBox(left, top, width, height int, scale float32) {
+	var tex *render.Texture
+	if a.assets != nil {
+		tex = a.assets.Texture("interface/tipbox.png")
+	}
+	ui.DrawTipBox(a.sprites, tex, a.white, float32(left), float32(top), float32(width), float32(height), scale)
+}
+
 func (a *App) drawTooltipContent(tip tooltipContent, layout tooltipLayout, f, heading *ui.Font, left, top int, scale float32) {
 	rect := func(x, y, width, height int, color [4]float32) {
 		a.sprites.Draw(a.white, float32(left)+float32(x)*scale, float32(top)+float32(y)*scale, float32(width)*scale, float32(height)*scale, 0, 0, 1, 1, color)
 	}
-	ui.DrawTipFrame(a.sprites, a.white, float32(left), float32(top), 208, float32(layout.height), scale, ui.TipFill, ui.TipBorder)
+	a.drawTipBox(left, top, 208, layout.height, scale)
+	if tip.tooltipHeader != "" {
+		lift := int(tooltipHeaderLift * scale)
+		a.drawTipBox(left, top-lift, 128, 27, scale)
+		f.DrawScaled(a.sprites, tip.tooltipHeader, float32(left)+9*scale, float32(top)-12*scale, scale, tip.tooltipHeaderColor, 0)
+		if d := tip.tooltipHeaderItem; d != nil {
+			if file, uv, ok := ui.ItemIcon(d.Type, d.Icon); ok {
+				if tex := a.assets.Texture("interface/" + file); tex != nil {
+					a.sprites.Draw(tex, float32(left)+105*scale, float32(top)-14*scale, 16*scale, 16*scale, uv.U0, uv.V0, uv.U1, uv.V1, white)
+				}
+			}
+		}
+	}
 	for _, run := range layout.runs {
 		face := f
 		if run.emphasis {

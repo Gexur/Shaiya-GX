@@ -99,7 +99,7 @@ func (a *App) drawPersonalMarketSigns(w, h int) {
 			continue
 		}
 		x, y, _, ok := projectLabel(pos, vp, w, h)
-		if !ok {
+		if !ok || a.mapHides(pos) {
 			continue
 		}
 		// 0x44c16e -> 0x41c5c0: the text starts 40 px above the name anchor,

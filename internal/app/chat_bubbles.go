@@ -95,7 +95,7 @@ func (a *App) drawChatBubbles(w, h int) {
 		// 0x411e57 passes the actor origin to 0x41c830, which adds 1.5.
 		pos[1] += nativeCharacterOriginHeight + 1.5
 		x, y, _, ok := projectLabel(pos, vp, w, h)
-		if !ok {
+		if !ok || a.mapHides(pos) {
 			continue
 		}
 		body := b.text

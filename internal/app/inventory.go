@@ -250,7 +250,9 @@ func (a *App) inventoryComparison(bag, typ uint8) tooltipContent {
 	if def == nil {
 		return tooltipContent{}
 	}
-	return a.itemTooltip(def, &equipped, equipped.Count, itemSellingPrice(def.SellPrice))
+	tip := a.itemTooltip(def, &equipped, equipped.Count, itemSellingPrice(def.SellPrice))
+	tip.tooltipHeader, tip.tooltipHeaderColor = a.tr(6541), ui.RGBColor(0x00ff40)
+	return tip
 }
 
 // Server validation decides whether an item can be used or equipped.
