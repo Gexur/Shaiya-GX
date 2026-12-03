@@ -54,6 +54,10 @@ func (s *Scene3D) Delete() {
 // reuse them. Camera products are computed before local vertices, preserving
 // the precision fix for animated and static models.
 func (s *Scene3D) SetInstances(worlds []M4) {
+	if s.UsesDX11() {
+		s.dx11Instances = append(s.dx11Instances[:0], worlds...)
+		return
+	}
 	if s.UsesVulkan() {
 		s.vulkanInstances = append(s.vulkanInstances[:0], worlds...)
 		return

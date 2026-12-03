@@ -5,6 +5,7 @@ struct Vertex {
     float flatColor : TEXCOORD1;
     float3 weights : BLENDWEIGHT;
     uint3 bones : BLENDINDICES;
+    float2 uv2 : TEXCOORD2;
 };
 
 struct Fragment {
@@ -13,6 +14,7 @@ struct Fragment {
     float4 color : COLOR0;
     nointerpolation float flatColor : TEXCOORD1;
     float2 worldXZ : TEXCOORD2;
+    float2 uv2 : TEXCOORD3;
 };
 
 cbuffer DrawConstants : register(b0) {
@@ -27,6 +29,9 @@ cbuffer DrawConstants : register(b0) {
     float hasLight;
     uint layerBit;
     uint boneCount;
+    float2 uvOffset;
+    float lightmapped;
+    float reserved;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -53,7 +58,8 @@ Fragment vertex_main(Vertex vertex) {
         }
     }
     output.position = mul(clipFromObject, position);
-    output.uv = vertex.uv;
+    output.uv = vertex.uv + uvOffset;
+    output.uv2 = vertex.uv2;
     output.color = vertex.color;
     output.flatColor = vertex.flatColor;
     output.worldXZ = vertex.position.xz;
@@ -99,6 +105,7 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         float radius = length(fragment.position.xy - circle.xy);
         color.a *= 1.0 - smoothstep(circle.z - circle.w, circle.z, radius);
     }
+    if (lightmapped != 0) color.rgb *= terrainLight.Sample(clampSampler, fragment.uv2).rgb;
     clip(color.a - alphaRef);
     return color;
 }

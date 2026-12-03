@@ -244,7 +244,7 @@ func (r *mapDrawRun) textureSlots(diffuse, light *Texture) (uint64, uint64, bool
 
 func (s *Scene3D) mapPrograms() *mapPipeline {
 	p := &s.mapPipeline
-	if s.UsesVulkan() {
+	if s.UsesDX11() || s.UsesVulkan() {
 		return p
 	}
 	if p.initialized {
@@ -296,7 +296,9 @@ func (b *MapBatch) Draw(s *Scene3D) {
 	s.vulkanRaster.MapMaterial = s.UsesVulkan() && !s.Shadow
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
 	p := s.mapPrograms()
-	if s.UsesVulkan() && !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	if s.UsesDX11() {
+		b.drawSerial(s, b.draws)
+	} else if s.UsesVulkan() && !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, false)
 	} else if !b.drawPacked(s, false) {
 		if s.Shadow || (p.draw == 0 && p.bound == 0) || len(b.draws) < 4 || !b.prepare(p.draw != 0, p.materialAttribute) {
@@ -325,7 +327,11 @@ func (b *MapBatch) DrawTranslucent(s *Scene3D) {
 	s.vulkanRaster.MapMaterial = s.UsesVulkan()
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
 	p := s.mapPrograms()
-	if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	if s.UsesDX11() {
+		for _, draw := range b.draws {
+			b.drawSerialTranslucentOne(s, draw)
+		}
+	} else if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, true)
 	} else if !b.drawPacked(s, true) {
 		if (p.draw == 0 && p.bound == 0) || len(b.draws) < 2 || !b.prepareMode(p.draw != 0, p.materialAttribute, true) {

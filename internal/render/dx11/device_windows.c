@@ -105,6 +105,7 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->no_depth) ID3D11DepthStencilState_Release(dx->no_depth);
     if (dx->raster) ID3D11RasterizerState_Release(dx->raster);
     if (dx->wrap_sampler) ID3D11SamplerState_Release(dx->wrap_sampler);
+    if (dx->white) ID3D11ShaderResourceView_Release(dx->white);
     if (dx->sampler) ID3D11SamplerState_Release(dx->sampler);
     if (dx->palette) ID3D11Buffer_Release(dx->palette);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);

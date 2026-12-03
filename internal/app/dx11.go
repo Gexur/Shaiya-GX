@@ -22,6 +22,10 @@ type DX11Config struct {
 func (a *App) DrawDX11(width, height int) error {
 	switch a.screen {
 	case screenLogin, screenServers:
+		if backdrop := a.loginBackdrop(); backdrop != nil {
+			backdrop.Update(a.frameDT)
+			backdrop.Draw(a.scene3d, projectionAspect(width, height))
+		}
 		a.drawInterface(width, height)
 	default:
 		return fmt.Errorf("DX11 screen %d is not yet supported by the experimental backend", a.screen)

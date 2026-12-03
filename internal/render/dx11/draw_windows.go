@@ -23,6 +23,7 @@ var drawShader string
 type Vertex struct {
 	Position [4]float32
 	UV       [2]float32
+	UV2      [2]float32
 	Color    [4]float32
 	Flat     float32
 	Weights  [3]float32
@@ -163,6 +164,10 @@ func (m *Mesh) Close() {
 }
 
 type MeshStyle struct {
+	UVOffset  [2]float32
+	Lightmap  *Texture
+	NoDepth   bool
+	Additive  bool
 	Tint      [4]float32
 	AlphaRef  float32
 	Blend     bool
@@ -172,8 +177,8 @@ type MeshStyle struct {
 
 // DrawMesh transforms object positions with a column-major matrix and depth-tests the result.
 func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float32, style MeshStyle) error {
-	if mesh == nil || mesh.vertex == nil || texture == nil || texture.view == nil {
-		return fmt.Errorf("DX11 indexed draw requires an open mesh and texture")
+	if mesh == nil || mesh.vertex == nil || (texture != nil && texture.view == nil) {
+		return fmt.Errorf("DX11 indexed draw requires an open mesh and any supplied texture")
 	}
 	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef), bone_count: C.UINT(style.BoneCount)}
 	for i, v := range clipFromObject {
@@ -182,14 +187,31 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	for i, v := range style.Tint {
 		constants.tint[i] = C.float(v)
 	}
-	var blend, repeat C.BOOL
-	if style.Blend {
-		blend = 1
+	constants.uv_offset = [2]C.float{C.float(style.UVOffset[0]), C.float(style.UVOffset[1])}
+	var light *C.ID3D11ShaderResourceView
+	if style.Lightmap != nil && style.Lightmap.view != nil {
+		light = style.Lightmap.view
+		constants.lightmapped = 1
 	}
+	blend := C.int(-1)
+	if style.Blend {
+		blend = 0
+		if style.Additive {
+			blend = 2
+		}
+	}
+	var repeat, noDepth C.BOOL
 	if style.Repeat {
 		repeat = 1
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, texture.view, &constants, blend, repeat))
+	if style.NoDepth {
+		noDepth = 1
+	}
+	var diffuse *C.ID3D11ShaderResourceView
+	if texture != nil {
+		diffuse = texture.view
+	}
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth))
 }
 
 type SpriteStyle struct {

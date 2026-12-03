@@ -40,6 +40,7 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 		payload[i] = dx11.Vertex{
 			Position: [4]float32{vertex.Pos[0], vertex.Pos[1], vertex.Pos[2], 1},
 			UV:       vertex.UV,
+			UV2:      vertex.UV2,
 			Color:    [4]float32{1, 1, 1, 1},
 		}
 	}
@@ -51,20 +52,22 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 	return m, nil
 }
 
-// DrawDX11Mesh submits an uploaded GX mesh with the scene's transform.
-func DrawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4, tint [4]float32, alphaRef float32, blend bool) error {
+func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
 	if mesh == nil || mesh.Count == 0 {
 		return nil
 	}
 	native, ok := mesh.alternate.(*dx11.Mesh)
-	if !ok || texture == nil {
-		return fmt.Errorf("DX11 draw requires a DX11 mesh and texture")
-	}
-	diffuse, ok := texture.alternate.(*dx11.Texture)
 	if !ok {
+		return fmt.Errorf("DX11 draw requires a DX11 mesh")
+	}
+	diffuse := dx11Texture(texture)
+	if texture != nil && diffuse == nil {
 		return fmt.Errorf("DX11 draw requires a DX11 texture")
 	}
-	if err := device.DrawMesh(native, diffuse, clipFromObject, dx11.MeshStyle{Tint: tint, AlphaRef: alphaRef, Blend: blend, Repeat: texture.repeat}); err != nil {
+	if err := device.DrawMesh(native, diffuse, clipFromObject, dx11.MeshStyle{
+		Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
+		Repeat: texture != nil && texture.repeat, NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
+	}); err != nil {
 		return err
 	}
 	drawCalls++
@@ -93,8 +96,8 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 			drawCalls += max(1, len(ranges))
 			return nil
 		},
-		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, alphaRef float32, blend bool) error {
-			return DrawDX11Mesh(device, mesh, texture, clipFromObject, [4]float32{1, 1, 1, 1}, alphaRef, blend)
+		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
+			return drawDX11Mesh(device, mesh, texture, clipFromObject, style)
 		},
 	}
 }

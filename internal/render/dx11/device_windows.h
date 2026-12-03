@@ -17,6 +17,7 @@ typedef struct {
     ID3D11Buffer *vertices;
     ID3D11Buffer *transform;
     ID3D11Buffer *palette;
+    ID3D11ShaderResourceView *white;
     ID3D11SamplerState *sampler;
     ID3D11SamplerState *wrap_sampler;
     ID3D11RasterizerState *raster;
@@ -41,6 +42,7 @@ typedef struct {
     float uv[2];
     float color[4];
     float flat;
+    float uv2[2];
     float weights[3];
     UINT bones[3];
 } GXDX11Vertex;
@@ -57,6 +59,9 @@ typedef struct {
     float has_light;
     UINT layer_bit;
     UINT bone_count;
+    float uv_offset[2];
+    float lightmapped;
+    float reserved;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -73,7 +78,8 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
     const GXDX11Range *ranges, UINT range_count);
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
-    UINT count, ID3D11ShaderResourceView *texture, const GXDX11DrawConstants *constants, BOOL blend, BOOL repeat);
+    UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
