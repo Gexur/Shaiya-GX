@@ -25,7 +25,8 @@ func (a *App) startMobSkillEffects(r proto.SkillResult, startsCast bool) {
 		return
 	}
 	d, ok := a.skillDefinition(r.ID, 100)
-	if !ok || d.Effect == 0 || r.Result > 1 {
+	// A miss still shows the NPC spell; damage comes from the result packet.
+	if !ok || d.Effect == 0 || (r.Result > 1 && r.Result != 3) {
 		return
 	}
 	target := r.Target

@@ -114,4 +114,12 @@ func TestOriginalSocialAndGraphicsGL(t *testing.T) {
 		t.Fatal("same area attack restarted monster animation")
 	}
 
+	r.Result = 3 // miss, with no damage
+	for _, startsCast := range []bool{true, false} {
+		before := len(a.wv.impacts)
+		a.startMobSkillEffects(r, startsCast)
+		if len(a.wv.impacts) <= before {
+			t.Fatalf("missed mob spell did not play its visual (startsCast=%t)", startsCast)
+		}
+	}
 }
