@@ -632,3 +632,5 @@ func (s *Scene3D) DrawCloth(m *Mesh, t *Texture, world M4, alphaRef, opacity flo
 		s.drawModel(m, t, world, alphaRef, false, false)
 	}
 }
+
+func (s *Scene3D) DX11Error() error { return s.dx11Error }

@@ -362,3 +362,5 @@ func (s *Sprites) DrawAdditive(texture *Texture, x, y, w, h, u0, v0, u1, v1 floa
 	s.Flush()
 	gl.BlendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
 }
+
+func (s *Sprites) DX11Error() error { return s.dx11Error }

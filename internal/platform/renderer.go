@@ -1,6 +1,9 @@
 package platform
 
-import "strings"
+import (
+	"runtime"
+	"strings"
+)
 
 // RendererPreference selects which graphics API to initialize at startup.
 type RendererPreference uint8
@@ -9,6 +12,7 @@ const (
 	RendererAuto RendererPreference = iota
 	RendererVulkan
 	RendererOpenGL
+	RendererDX11
 )
 
 func ParseRenderer(value string) (RendererPreference, bool) {
@@ -19,6 +23,11 @@ func ParseRenderer(value string) (RendererPreference, bool) {
 		return RendererVulkan, true
 	case "OPENGL":
 		return RendererOpenGL, true
+	case "DX11", "D3D11":
+		if runtime.GOOS == "windows" {
+			return RendererDX11, true
+		}
+		return RendererAuto, false
 	default:
 		return RendererAuto, false
 	}
@@ -30,6 +39,8 @@ func (r RendererPreference) String() string {
 		return "VULKAN"
 	case RendererOpenGL:
 		return "OPENGL"
+	case RendererDX11:
+		return "DX11"
 	default:
 		return "AUTO"
 	}
@@ -41,6 +52,8 @@ func (r RendererPreference) Label() string {
 		return "Vulkan 1.3"
 	case RendererOpenGL:
 		return "OpenGL 3.3"
+	case RendererDX11:
+		return "Direct3D 11"
 	default:
 		return "Auto"
 	}

@@ -39,6 +39,7 @@ type Config struct {
 	RememberLayout     bool
 	ParityCapture      bool
 	VulkanFrame        *vulkan.Frame
+	DX11               *DX11Config
 	WorldMips          img.MipReference
 	Volume             float64
 	LoginAddr          string
@@ -336,7 +337,20 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	a := &App{cfg: cfg, arc: arc, cache: map[string]*render.Texture{},
 		assets: scene.NewAssets(arc), worlds: map[string]*scene.World{}}
 	initialized := false
-	if cfg.VulkanFrame != nil {
+	if cfg.DX11 != nil {
+		dx := cfg.DX11
+		a.uploadUI = dx.UploadUI
+		a.assets = dx.Assets(arc)
+		a.scene3d, a.skinner, a.sprites = dx.Scene, dx.Skinner, dx.Sprites
+		a.deviceAPI = "Direct3D 11"
+		a.performance.adapter = systemInfoItem{vendorIcon(dx.Adapter), dx.Adapter}
+		defer func() {
+			if !initialized {
+				a.cfg.RememberLayout = false
+				a.Close()
+			}
+		}()
+	} else if cfg.VulkanFrame != nil {
 		device := cfg.VulkanFrame.Device()
 		a.uploadUI = func(source img.Texture) (*render.Texture, error) {
 			return render.UploadVulkanSprite(device, source)
@@ -362,7 +376,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 		a.assets.SeedPreviewEffects(1)
 	}
 	var err error
-	if cfg.VulkanFrame == nil {
+	if cfg.DX11 == nil && cfg.VulkanFrame == nil {
 		if a.scene3d, err = render.NewScene3D(); err != nil {
 			return nil, err
 		}
@@ -445,10 +459,10 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if cfg.DisplayModes != nil {
 		a.gameMenu.SetDisplayModes(cfg.DisplayModes())
 	}
-	if cfg.VulkanFrame == nil {
-		a.aaSamples = render.SupportedMSAASamples()
-	} else {
+	if cfg.VulkanFrame != nil {
 		a.aaSamples = cfg.VulkanFrame.SupportedMSAASamples()
+	} else if cfg.DX11 == nil {
+		a.aaSamples = render.SupportedMSAASamples()
 	}
 	if a.relogMessage, err = ui.NewMessage(a); err != nil {
 		return nil, err

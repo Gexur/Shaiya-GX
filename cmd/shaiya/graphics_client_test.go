@@ -10,7 +10,7 @@ import (
 
 func TestRendererStartupSelection(t *testing.T) {
 	failure := errors.New("renderer unavailable")
-	auto, vk, gl := platform.RendererAuto, platform.RendererVulkan, platform.RendererOpenGL
+	auto, vk, gl, dx11 := platform.RendererAuto, platform.RendererVulkan, platform.RendererOpenGL, platform.RendererDX11
 	for _, tc := range []struct {
 		name       string
 		preference platform.RendererPreference
@@ -23,6 +23,7 @@ func TestRendererStartupSelection(t *testing.T) {
 		{"session errors stay visible", auto, failure, []platform.RendererPreference{vk}, true},
 		{"OpenGL never opens Vulkan", gl, graphicsStartupError{failure}, []platform.RendererPreference{gl}, false},
 		{"Vulkan-only reports its error", vk, graphicsStartupError{failure}, []platform.RendererPreference{vk}, true},
+		{"DX11 runs only when requested", dx11, nil, []platform.RendererPreference{dx11}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var attempts []platform.RendererPreference

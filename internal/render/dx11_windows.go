@@ -99,8 +99,6 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	}
 }
 
-func (s *Scene3D) DX11Error() error { return s.dx11Error }
-
 // NewDX11Sprites uses GX's existing UI geometry and ordered batching.
 func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 	var stream []dx11.Vertex
@@ -136,8 +134,6 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 		},
 	}
 }
-
-func (s *Sprites) DX11Error() error { return s.dx11Error }
 
 func dx11Texture(texture *Texture) *dx11.Texture {
 	if texture == nil {

@@ -24,7 +24,7 @@ func (e graphicsStartupError) Unwrap() error { return e.error }
 
 func tryClientRenderer(preference platform.RendererPreference, run func(platform.RendererPreference) error) error {
 	switch preference {
-	case platform.RendererOpenGL, platform.RendererVulkan:
+	case platform.RendererOpenGL, platform.RendererVulkan, platform.RendererDX11:
 		return run(preference)
 	}
 	err := run(platform.RendererVulkan)

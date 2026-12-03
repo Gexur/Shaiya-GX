@@ -48,7 +48,7 @@ func clientMain() (code int) {
 	volume := flag.Float64("volume", 0.6, "master audio volume (0..1; screenshots are silent)")
 	verbose := flag.Bool("verbose", false, "include detailed client diagnostics")
 	vkCheck := flag.Bool("vk-check", false, "check Vulkan 1.3 device and sprite drawing without game data and exit")
-	rendererOption := flag.String("renderer", "", "graphics API for this launch: auto, vulkan, or opengl")
+	rendererOption := flag.String("renderer", "", "graphics API for this launch: auto, vulkan, opengl (plus dx11 on Windows)")
 	vkValidation := flag.Bool("vk-validation", false, "enable the Vulkan validation layer")
 	shot := flag.String("screenshot", "", "render offscreen to this PNG and exit")
 	shotScreen := flag.String("screenshot-screen", "login", "offscreen scene: login | servers | chars | create | faction | world-*")
@@ -127,7 +127,7 @@ func clientMain() (code int) {
 		var ok bool
 		preference, ok = platform.ParseRenderer(*rendererOption)
 		if !ok {
-			diagnostics.fail(fmt.Errorf("invalid -renderer %q: use auto, vulkan, or opengl", *rendererOption), interactive, nil)
+			diagnostics.fail(fmt.Errorf("invalid -renderer %q: use auto, vulkan, opengl (plus dx11 on Windows)", *rendererOption), interactive, nil)
 			return 1
 		}
 	}
@@ -169,9 +169,12 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 	}
 	var win *platform.Window
 	var graphics clientGraphics
-	if api == platform.RendererOpenGL {
+	switch api {
+	case platform.RendererOpenGL:
 		win, graphics, err = openGLClient(windowConfig, &cfg)
-	} else {
+	case platform.RendererDX11:
+		win, graphics, err = openDX11Client(windowConfig, &cfg)
+	default:
 		win, graphics, err = openVulkanClient(windowConfig, &cfg, validation)
 	}
 	if err != nil {
@@ -201,7 +204,9 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 	queue := win.InstallInput()
 	queue.SetSwapMouse(a.MouseButtonsSwapped())
 	gpu := ""
-	if cfg.VulkanFrame != nil {
+	if cfg.DX11 != nil {
+		gpu = cfg.DX11.Adapter
+	} else if cfg.VulkanFrame != nil {
 		gpu = cfg.VulkanFrame.Device().Name()
 	} else {
 		gpu, _ = render.GPUName()
