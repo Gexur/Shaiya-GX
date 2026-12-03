@@ -40,6 +40,7 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 		payload[i] = dx11.Vertex{
 			Position: [4]float32{vertex.Pos[0], vertex.Pos[1], vertex.Pos[2], 1},
 			UV:       vertex.UV,
+			Normal:   vertex.Normal,
 			UV2:      vertex.UV2,
 			Color:    [4]float32{1, 1, 1, 1},
 		}
@@ -65,7 +66,7 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 		return fmt.Errorf("DX11 draw requires a DX11 texture")
 	}
 	if err := device.DrawMesh(native, diffuse, clipFromObject, dx11.MeshStyle{
-		Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
+		Scene: nativeDX11Scene(style.scene), Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
 		Repeat:      style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
 		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination, NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
 	}); err != nil {
@@ -85,7 +86,7 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 		dx11Mesh: func(vertices []Vertex, indices []uint32) (*Mesh, error) {
 			return NewDX11Mesh(device, vertices, indices)
 		},
-		dx11Terrain: func(mesh *Mesh, layer TerrainSplat, light, blocks *Texture, transform M4, first bool, ranges []TerrainRange) error {
+		dx11Terrain: func(mesh *Mesh, layer TerrainSplat, light, blocks *Texture, transform M4, state dx11SceneState, first bool, ranges []TerrainRange) error {
 			native, ok := mesh.alternate.(*dx11.Mesh)
 			if !ok {
 				return fmt.Errorf("DX11 terrain requires a DX11 mesh")
@@ -96,7 +97,7 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 			}
 			if err := device.DrawTerrain(native, dx11Texture(layer.Tile), dx11Texture(layer.Mask),
 				dx11Texture(light), dx11Texture(blocks), transform,
-				dx11.TerrainStyle{TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges); err != nil {
+				dx11.TerrainStyle{Scene: nativeDX11Scene(state), TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges); err != nil {
 				return err
 			}
 			drawCalls += max(1, len(ranges))
@@ -131,7 +132,8 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 			for i, vertex := range vertices {
 				stream[i] = dx11.Vertex{
 					Position: [4]float32{2*vertex.Position[0]/options.Size[0] - 1, 1 - 2*vertex.Position[1]/options.Size[1], 0, 1},
-					UV:       vertex.UV, Color: vertex.Color, Flat: vertex.Label[1], LabelDepth: vertex.Label[0],
+					UV:       vertex.UV,
+					Color:    vertex.Color, Flat: vertex.Label[1], LabelDepth: vertex.Label[0],
 				}
 			}
 			scale := options.PixelScale
@@ -165,6 +167,7 @@ func NewDX11SkinMesh(device *dx11.Device, vertices []SkinVertex, indices []uint3
 		payload[i] = dx11.Vertex{
 			Position: [4]float32{vertex.Pos[0], vertex.Pos[1], vertex.Pos[2], 1},
 			UV:       vertex.UV,
+			Normal:   vertex.Normal,
 			Color:    [4]float32{1, 1, 1, 1},
 			Weights:  weights,
 			Bones:    [3]uint32{uint32(bones[0]), uint32(bones[1]), uint32(bones[2])},
@@ -193,18 +196,26 @@ func NewDX11Skinner(device *dx11.Device) *Skinner {
 			}
 			return device.SetSkinPalette(&palette)
 		},
-		dx11Draw: func(mesh *SkinMesh, texture *Texture, transform M4, alphaRef, opacity float32, _ bool) error {
+		dx11Draw: func(mesh *SkinMesh, texture *Texture, transform M4, state dx11SceneState, alphaRef, opacity float32, _ bool) error {
 			native, ok := mesh.alternate.(*dx11.Mesh)
 			if !ok {
 				return fmt.Errorf("DX11 skin draw requires a DX11 mesh")
 			}
 			if err := device.DrawMesh(native, dx11Texture(texture), transform, dx11.MeshStyle{
-				Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount,
+				Scene: nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount,
 			}); err != nil {
 				return err
 			}
 			drawCalls++
 			return nil
 		},
+	}
+}
+
+func nativeDX11Scene(s dx11SceneState) dx11.SceneStyle {
+	return dx11.SceneStyle{
+		World: s.world, ViewDepth: s.viewDepth, LightAmbient: s.lightAmbient,
+		FogStartColor: s.fogStartColor, ClipPlane: s.clipPlane, FogEnd: s.fogEnd,
+		CorpseFade: s.corpseFade, Lit: s.lit, ReplaceAlpha: s.replaceAlpha,
 	}
 }

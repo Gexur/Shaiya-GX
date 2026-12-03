@@ -121,7 +121,7 @@ func (m *SkinMesh) Delete() {
 // Skinner draws skinned meshes with the shared fragment stage.
 type Skinner struct {
 	dx11Palette func([]M4) error
-	dx11Draw    func(*SkinMesh, *Texture, M4, float32, float32, bool) error
+	dx11Draw    func(*SkinMesh, *Texture, M4, dx11SceneState, float32, float32, bool) error
 
 	native                                             bool
 	nativeAmbient, nativeFade                          float32
@@ -320,7 +320,9 @@ func (k *Skinner) draw(m *SkinMesh, t *Texture, alphaRef float32, twoSided bool)
 	}
 	if k.dx11Draw != nil {
 		if k.camera.dx11Error == nil {
-			k.camera.dx11Error = k.dx11Draw(m, t, k.uniformVP, alphaRef, k.opacity, twoSided)
+			state := k.camera.dx11State(k.uniformWorld, k.uniformView, k.nativeAmbient, true, true)
+			state.corpseFade, state.replaceAlpha = k.nativeFade, true
+			k.camera.dx11Error = k.dx11Draw(m, t, k.uniformVP, state, alphaRef, k.opacity, twoSided)
 		}
 		return
 	}

@@ -25,6 +25,7 @@ var depthShader string
 // Vertex is in object space for DrawMesh and Direct3D clip space for Draw.
 type Vertex struct {
 	Position   [4]float32
+	Normal     [3]float32
 	UV         [2]float32
 	UV2        [2]float32
 	Color      [4]float32
@@ -177,7 +178,35 @@ func (m *Mesh) Close() {
 	}
 }
 
+type SceneStyle struct {
+	World                    [16]float32
+	ViewDepth, LightAmbient  [4]float32
+	FogStartColor, ClipPlane [4]float32
+	FogEnd, CorpseFade       float32
+	Lit, ReplaceAlpha        bool
+}
+
+func (s SceneStyle) apply(c *C.GXDX11DrawConstants) {
+	for i, v := range s.World {
+		c.world[i] = C.float(v)
+	}
+	for i, v := range s.ViewDepth {
+		c.view_depth[i] = C.float(v)
+		c.light_ambient[i] = C.float(s.LightAmbient[i])
+		c.fog_start_color[i] = C.float(s.FogStartColor[i])
+		c.clip_plane[i] = C.float(s.ClipPlane[i])
+	}
+	c.fog_end, c.corpse_fade = C.float(s.FogEnd), C.float(s.CorpseFade)
+	if s.Lit {
+		c.lit = 1
+	}
+	if s.ReplaceAlpha {
+		c.replace_alpha = 1
+	}
+}
+
 type MeshStyle struct {
+	Scene                           SceneStyle
 	TileSize                        float32
 	EffectBlend                     bool
 	EffectSource, EffectDestination int32
@@ -204,6 +233,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	for i, v := range style.Tint {
 		constants.tint[i] = C.float(v)
 	}
+	style.Scene.apply(&constants)
 	constants.uv_offset = [2]C.float{C.float(style.UVOffset[0]), C.float(style.UVOffset[1])}
 	var light *C.ID3D11ShaderResourceView
 	if style.Lightmap != nil && style.Lightmap.view != nil {
@@ -294,6 +324,7 @@ type IndexRange struct {
 }
 
 type TerrainStyle struct {
+	Scene    SceneStyle
 	TileSize float32
 	LayerBit uint32
 	Base     bool
@@ -309,6 +340,7 @@ func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 	for i, value := range transform {
 		constants.transform[i] = C.float(value)
 	}
+	style.Scene.apply(&constants)
 	var lightView, blocksView *C.ID3D11ShaderResourceView
 	if light != nil && light.view != nil {
 		constants.has_light = 1

@@ -57,6 +57,7 @@ void gx_dx11_close(GXDX11 *dx);
 
 typedef struct {
     float position[4];
+    float normal[3];
     float uv[2];
     float color[4];
     float flat;
@@ -83,6 +84,15 @@ typedef struct {
     float tiled_diffuse;
     UINT name_depth;
     float name_depth_padding[3];
+    float world[16];
+    float view_depth[4];
+    float light_ambient[4];
+    float fog_start_color[4];
+    float clip_plane[4];
+    float fog_end;
+    float lit;
+    float corpse_fade;
+    float replace_alpha;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);

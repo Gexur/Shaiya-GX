@@ -9,7 +9,16 @@ import (
 )
 
 // Scene3D holds the shared 3D program and per-frame camera state.
+type dx11SceneState struct {
+	world                                             M4
+	viewDepth, lightAmbient, fogStartColor, clipPlane [4]float32
+	fogEnd, corpseFade                                float32
+	lit, replaceAlpha                                 bool
+}
+
 type dx11ModelStyle struct {
+	scene                           dx11SceneState
+	lit, replaceAlpha               bool
 	effect                          bool
 	effectSource, effectDestination int32
 	effectRepeat                    bool
@@ -27,7 +36,7 @@ type Scene3D struct {
 	dx11Mesh      func([]Vertex, []uint32) (*Mesh, error)
 	dx11Sky       bool
 	dx11Instances []M4
-	dx11Terrain   func(*Mesh, TerrainSplat, *Texture, *Texture, M4, bool, []TerrainRange) error
+	dx11Terrain   func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
 	dx11Ranges    []TerrainRange
 	dx11Model     func(*Mesh, *Texture, M4, dx11ModelStyle) error
 	dx11Error     error
@@ -296,7 +305,7 @@ func (s *Scene3D) drawModel(m *Mesh, t *Texture, world M4, alphaRef float32, ble
 
 func (s *Scene3D) drawVisibleModel(m *Mesh, t *Texture, world M4, alphaRef float32, blend, lit bool) {
 	if s.dx11Model != nil {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, blend: blend})
+		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, blend: blend, lit: lit})
 		return
 	}
 	if s.vulkanFrame != nil {
@@ -625,7 +634,7 @@ func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 		return
 	}
 	if s.UsesDX11() {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true})
+		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true, lit: lit, replaceAlpha: true})
 		return
 	}
 	if s.UsesVulkan() {
@@ -695,6 +704,26 @@ func (s *Scene3D) DX11Error() error { return s.dx11Error }
 func (s *Scene3D) submitDX11Model(mesh *Mesh, texture *Texture, world M4, style dx11ModelStyle) {
 	if s.dx11Error == nil {
 		style.noDepth = s.dx11Sky
-		s.dx11Error = s.dx11Model(mesh, texture, s.modelView(world).Mul(s.projection), style)
+		view := s.modelView(world)
+		style.scene = s.dx11State(world, view, s.Ambient, style.lit, !style.effect && (style.lit || style.alphaRef >= 0 || style.tileSize > 0 || texture == nil))
+		style.scene.replaceAlpha = style.replaceAlpha
+		s.dx11Error = s.dx11Model(mesh, texture, view.Mul(s.projection), style)
 	}
+}
+
+func (s *Scene3D) dx11State(world, view M4, ambient float32, lit, fog bool) dx11SceneState {
+	direction := s.LightDir.Norm().Scale(-1)
+	state := dx11SceneState{
+		world: world, viewDepth: [4]float32{view[2], view[6], view[10], view[14]},
+		lightAmbient: [4]float32{direction[0], direction[1], direction[2], ambient},
+		lit:          lit,
+	}
+	if !s.dx11Sky {
+		state.clipPlane = s.ClipPlane
+		if fog {
+			state.fogStartColor = [4]float32{s.FogColor[0], s.FogColor[1], s.FogColor[2], s.FogStart}
+			state.fogEnd = s.FogEnd
+		}
+	}
+	return state
 }

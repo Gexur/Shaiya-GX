@@ -1,5 +1,6 @@
 struct Vertex {
     float4 position : POSITION;
+    float3 normal : NORMAL;
     float2 uv : TEXCOORD0;
     float4 color : COLOR0;
     float flatColor : TEXCOORD1;
@@ -17,6 +18,7 @@ struct Fragment {
     float2 worldXZ : TEXCOORD2;
     float2 uv2 : TEXCOORD3;
     nointerpolation float labelDepth : TEXCOORD4;
+    float3 scene : TEXCOORD5;
 };
 
 cbuffer DrawConstants : register(b0) {
@@ -35,6 +37,16 @@ cbuffer DrawConstants : register(b0) {
     float lightmapped;
     float tiledDiffuse;
     uint nameDepth;
+    float3 nameDepthPadding;
+    column_major float4x4 world;
+    float4 viewDepth;
+    float4 lightAmbient;
+    float4 fogStartColor;
+    float4 clipPlane;
+    float fogEnd;
+    float lit;
+    float corpseFade;
+    float replaceAlpha;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -52,13 +64,17 @@ SamplerState clampSampler : register(s1);
 Fragment vertex_main(Vertex vertex) {
     Fragment output;
     float4 position = vertex.position;
+    float3 normal = vertex.normal;
     if (boneCount != 0) {
         position = 0;
+        normal = 0;
         [unroll]
         for (uint i = 0; i < 3; ++i) {
             uint bone = vertex.bones[i];
             float4 influence = bone < boneCount ? mul(bones[bone], vertex.position) : vertex.position;
             position += influence * vertex.weights[i];
+            float3 n = bone < boneCount ? mul(bones[bone], float4(vertex.normal, 0)).xyz : vertex.normal;
+            normal += n * vertex.weights[i];
         }
     }
     output.position = mul(clipFromObject, position);
@@ -68,10 +84,31 @@ Fragment vertex_main(Vertex vertex) {
     output.color = vertex.color;
     output.flatColor = vertex.flatColor;
     output.worldXZ = vertex.position.xz;
+    float diffuseFactor = 1.0;
+    if (lit != 0) {
+        float3 worldNormal = mul(world, float4(normal, 0)).xyz;
+        float sizeSquared = dot(worldNormal, worldNormal);
+        float directional = sizeSquared > 0.0 ? dot(worldNormal * rsqrt(sizeSquared), lightAmbient.xyz) : 0.0;
+        diffuseFactor = saturate(lightAmbient.w + max(0.0, directional));
+    }
+    output.scene = float3(diffuseFactor, dot(viewDepth, position), dot(clipPlane, mul(world, position)));
     return output;
 }
 
+float3 apply_fog(float3 color, float depth) {
+    if (fogEnd <= fogStartColor.w) return color;
+    float factor = saturate((fogEnd - depth) / (fogEnd - fogStartColor.w));
+    return lerp(fogStartColor.xyz, color, factor);
+}
+
 float4 pixel_main(Fragment fragment) : SV_TARGET {
+    clip(fragment.scene.z);
+    if (corpseFade > 0.0) {
+        const float thresholds[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+        uint2 pixel = (uint2)fragment.position.xy & 3;
+        float threshold = (thresholds[pixel.y * 4 + pixel.x] + 0.5) / 16.0;
+        if (1.0 - corpseFade <= threshold) discard;
+    }
     if (nameDepth != 0 && fragment.labelDepth >= 0.0) {
         float sceneDepth = worldDepth.Load(int3((int2)fragment.position.xy, 0));
         clip(sceneDepth + 0.000001 - fragment.labelDepth);
@@ -88,7 +125,7 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         clip(alpha - alphaRef);
         float3 tile = diffuse.Sample(diffuseSampler, fragment.worldXZ / tileSize).rgb;
         if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
-        return float4(tile, alphaRef < 0.0 ? 1.0 : alpha);
+        return float4(apply_fog(tile, fragment.scene.y), alphaRef < 0.0 ? 1.0 : alpha);
     }
     float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / tiledDiffuse : fragment.uv;
     float4 sampleColor = diffuse.Sample(diffuseSampler, uv);
@@ -116,6 +153,12 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         color.a *= 1.0 - smoothstep(circle.z - circle.w, circle.z, radius);
     }
     if (lightmapped != 0) color.rgb *= terrainLight.Sample(clampSampler, fragment.uv2).rgb;
-    clip(color.a - alphaRef);
+    if (replaceAlpha != 0) {
+        if (sampleColor.a <= alphaRef) discard;
+        color.a = tint.a;
+    } else {
+        if (color.a <= alphaRef) discard;
+    }
+    color.rgb = apply_fog(color.rgb * fragment.scene.x, fragment.scene.y);
     return color;
 }

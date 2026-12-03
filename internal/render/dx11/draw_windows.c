@@ -15,6 +15,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         {"BLENDINDICES", 0, DXGI_FORMAT_R32G32B32_UINT, 0, offsetof(GXDX11Vertex, bones), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11Vertex, uv2), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TEXCOORD", 3, DXGI_FORMAT_R32_FLOAT, 0, offsetof(GXDX11Vertex, label_depth), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(GXDX11Vertex, normal), D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     HRESULT hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_main",
         "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);

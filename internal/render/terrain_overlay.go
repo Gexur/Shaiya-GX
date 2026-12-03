@@ -198,6 +198,9 @@ void main() {
 
 func (s *Scene3D) submitDX11Terrain(m *Mesh, layer TerrainSplat, light, blocks *Texture, first bool, ranges []TerrainRange) {
 	if m != nil && m.Count != 0 && s.dx11Error == nil {
-		s.dx11Error = s.dx11Terrain(m, layer, light, blocks, s.modelView(Identity()).Mul(s.projection), first, ranges)
+		world := Identity()
+		view := s.modelView(world)
+		s.dx11Error = s.dx11Terrain(m, layer, light, blocks, view.Mul(s.projection),
+			s.dx11State(world, view, 1, false, true), first, ranges)
 	}
 }
