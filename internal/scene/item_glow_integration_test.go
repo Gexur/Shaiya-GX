@@ -167,10 +167,10 @@ func TestOriginalItemGlowsGL(t *testing.T) {
 			t.Fatal("shadow pass advanced innate effect")
 		}
 		s.Shadow = false
-		c.Concealed = true
+		c.Concealed, c.FadeOpacity = true, render.GhostOpacity
 		c.drawAttachments(s, c.preparePose())
 		if x.Time != before {
-			t.Fatal("concealed actor advanced innate effect")
+			t.Fatal("spirit advanced innate effect")
 		}
 	}
 	for _, model := range []uint8{0, 21} {

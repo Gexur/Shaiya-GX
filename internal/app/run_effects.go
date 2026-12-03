@@ -20,11 +20,15 @@ func runTrailEnabled(speed *proto.CharacterSpeed, running, mounted, dead, concea
 	return speed != nil && speed.Move > movespeed.Normal && speed.Move <= movespeed.Maximum && running && !mounted && !dead && !concealed && !swimming
 }
 
+// selfStealthQuiet hides the own trail and footsteps. An invisible GM still
+// sees and hears their own.
+func (a *App) selfStealthQuiet() bool { return a.state.Self.Concealed && !a.state.Self.IsGM }
+
 func (a *App) updateRunEffects() {
 	v := a.wv
 	alive := v.runEffects[:0]
 	for _, e := range v.runEffects {
-		visible := e.source == a.state.SelfID && !a.state.Self.Concealed
+		visible := e.source == a.state.SelfID && !a.selfStealthQuiet()
 		if p := a.state.Entities[e.source]; p != nil && !p.Concealed {
 			visible = true
 		}
@@ -72,7 +76,7 @@ func (a *App) updateRunEffects() {
 		v.runEffects = append(v.runEffects, runTrail{id, x})
 	}
 	self := &a.state.Self
-	if runTrailEnabled(self.Speed, v.moving && !v.walking && v.motion&0x3f != 2, self.Mounted, self.Dead || self.Sitting, self.Concealed, v.world.SwimmingAt(v.pos[0], v.pos[1], v.pos[2])) {
+	if runTrailEnabled(self.Speed, v.moving && !v.walking && v.motion&0x3f != 2, self.Mounted, self.Dead || self.Sitting, a.selfStealthQuiet(), v.world.SwimmingAt(v.pos[0], v.pos[1], v.pos[2])) {
 		facing := v.visualFacing
 		if facing.Len() == 0 {
 			facing = v.facing

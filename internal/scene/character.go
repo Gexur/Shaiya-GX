@@ -997,6 +997,10 @@ func (c *Character) ActionFinished() bool {
 	return c != nil && c.locked && c.clip != nil && c.Time >= c.clip.Duration()
 }
 
+// spirit reports the translucent model of a dead player. Unlike invisible
+// characters, it shows neither cloak nor weapon effects.
+func (c *Character) spirit() bool { return c.Concealed && c.FadeOpacity > 0 }
+
 // ConcealmentOpacity returns the alpha for stealth and spirit models.
 func (c *Character) ConcealmentOpacity() float32 {
 	if c.FadeOpacity > 0 {
@@ -1259,10 +1263,10 @@ func (c *Character) drawWithShadowSkin(k *render.Skinner, s *render.Scene3D, tar
 	if target == nil || !scratch.draw(target, c, k, s) {
 		c.drawSkin(k, s)
 	}
-	// A concealed character (stealth, GM char mode) shows neither its cloak nor
-	// the emblem printed on it; only the faded body remains.
-	if c.CloakVisible() && !c.Concealed {
-		c.cloak.draw(s, c.World, false)
+	// GX custom: an invisible character (stealth, GM char mode) keeps its cloak,
+	// faded like the body.
+	if c.CloakVisible() && !c.spirit() {
+		c.cloak.draw(s, c.World, c.Concealed)
 	}
 	if !c.Mounted {
 		c.drawAttachments(s, finals)
@@ -1284,8 +1288,8 @@ func (c *Character) drawSkin(k *render.Skinner, s *render.Scene3D) {
 	}
 	paletteSource := -1
 	for i, p := range c.parts {
-		if p.shoulder && (c.Concealed || c.hideDistantCloak) {
-			continue // concealed characters show no cloak, emblem or shoulder
+		if p.shoulder && (c.spirit() || c.hideDistantCloak) {
+			continue
 		}
 		if source := c.poseSources[i]; source != paletteSource {
 			k.SetPalette(p.pose)

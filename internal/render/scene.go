@@ -676,13 +676,13 @@ func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 		return
 	}
 	if s.UsesDX11() {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true, lit: lit, replaceAlpha: true, cullBack: true})
+		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true, lit: lit, replaceAlpha: true, cullBack: lit}) // unlit cloth is two-sided
 		return
 	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{
 			mode: 9, lit: lit, alphaRef: alphaRef, tint: [4]float32{1, 1, 1, opacity},
-			blend: vulkan.MeshAlpha, cullBack: true,
+			blend: vulkan.MeshAlpha, cullBack: lit,
 		}
 		style.textures[0] = t
 		s.queueVulkan(m, world, style)
@@ -698,9 +698,13 @@ func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 	gl.Uniform1f(s.uRef, alphaRef)
 	gl.Uniform4f(s.uTint, 1, 1, 1, opacity)
 	s.blend(true)
-	gl.Enable(gl.CULL_FACE)
-	gl.FrontFace(gl.CW)
-	gl.CullFace(gl.BACK)
+	if lit {
+		gl.Enable(gl.CULL_FACE)
+		gl.FrontFace(gl.CW)
+		gl.CullFace(gl.BACK)
+	} else {
+		gl.Disable(gl.CULL_FACE)
+	}
 	gl.DepthMask(true)
 	bindDiffuse(t)
 	m.Draw()

@@ -441,7 +441,7 @@ func (s *Scene3D) DrawStreamedCloth(vertices []Vertex, indices []uint32, texture
 	if s.Shadow {
 		style.mode = 7
 	} else if opacity < 1 {
-		style.mode, style.blend, style.cullBack = 9, vulkan.MeshAlpha, true
+		style.mode, style.blend = 9, vulkan.MeshAlpha // two-sided, like the opaque cape
 		style.tint = [4]float32{1, 1, 1, opacity}
 	}
 	style.textures[0] = texture

@@ -221,7 +221,7 @@ func (c *Character) LimitWeaponVisuals(offer func(WeaponVisual)) {
 	for i := range c.attachments {
 		a := &c.attachments[i]
 		a.hideEnchant, a.hideGlow = true, true
-		if c.Hidden || c.Concealed || c.Mounted || c.CorpseFade >= 1 ||
+		if c.Hidden || c.spirit() || c.Mounted || c.CorpseFade >= 1 ||
 			(i == 0 && c.hiddenWeaponAction != 0 && c.hiddenWeaponAction == c.ActionID()) ||
 			a.bone < 0 || a.bone >= len(c.lastFinals) {
 			continue
@@ -258,7 +258,7 @@ func (c *Character) drawAttachments(s *render.Scene3D, finals []render.M4) {
 			s.DrawEquipment(a.part.Mesh, a.part.Tex, matrix, ref, a.part.Alpha)
 		}
 	}
-	if c.Concealed {
+	if c.spirit() {
 		return
 	}
 	for i := range c.attachments {

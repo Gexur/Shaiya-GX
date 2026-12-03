@@ -64,6 +64,13 @@ type actorSoundMemory struct {
 	known, sitting bool
 }
 
+func (a *App) selfSounds() *actorSoundMemory {
+	if a.wv == nil {
+		return nil
+	}
+	return &a.wv.selfSounds
+}
+
 // updateActorSounds is the character sound-event table of Game.exe 0x41b300 and
 // the state handler 0x560e30, for self and every visible player:
 //   - the evasion rolls (ALT 13, 14, 15) play ch_mback001 as frame 5 passes;
@@ -88,7 +95,7 @@ func (a *App) updateActorSounds(mem *actorSoundMemory, c *scene.Character, x, y,
 		}
 	}
 	mem.known, mem.sitting = true, sitting
-	if frames, ok := stepFrames[c.LocomotionClip()]; ok && c.ActionSlot() < 0 && !c.Concealed && a.wv != nil && a.wv.world != nil {
+	if frames, ok := stepFrames[c.LocomotionClip()]; ok && c.ActionSlot() < 0 && (!c.Concealed || mem == a.selfSounds() && !a.selfStealthQuiet()) && a.wv != nil && a.wv.world != nil {
 		for _, frame := range frames {
 			if c.CrossedFrame(frame) {
 				if name := footstepFile(a.wv.world, x, y, z, a.onObjectSurface(x, y, z)); name != "" {

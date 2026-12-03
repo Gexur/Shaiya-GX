@@ -247,7 +247,7 @@ func (c *Character) WeaponEnchantRecords() []int32 {
 // SubmitWeaponEffectsPortable draws both types of held-item effect from the
 // shared attachment bones and animation clock.
 func (c *Character) SubmitWeaponEffectsPortable(view render.M4, submit func(EffectPacket) error) error {
-	if c.Hidden || c.Mounted || c.Concealed || c.CorpseFade >= 1 {
+	if c.Hidden || c.Mounted || c.spirit() || c.CorpseFade >= 1 {
 		return nil
 	}
 	finals := c.finals()
