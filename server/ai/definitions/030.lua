@@ -3,7 +3,8 @@
 -- Mob 1714: Alcarian The Flame.
 -- Mob 1814: Alcarian The Flame.
 -- Skill58 after>45 s;95 after>120 s; strength2 after>90 s for>30 s. Once at HP≤10%, speech
--- then>2 s, summon `(1703,1,1,4)`, skill254, advance stage
+-- then>2 s, summon `(1703,1,1,4)` for standalone spawns, skill254, advance stage.
+-- Linked encounters spawn their configured successor on death.
 -- Original behavior is deliberate, including documented anomalies. See README.md.
 
 local machine = require("core.machine")
@@ -90,7 +91,9 @@ return machine.define({
         ["SummonMonster"] = {
             enter = function(ctx, v)
                 ctx:announce_legacy(20, 200)
-                ctx:summon_legacy(1703, num.f32(1.0), 1, 4)
+                if not ctx:has_linked_boss_successor() then
+                    ctx:summon_legacy(1703, num.f32(1.0), 1, 4)
+                end
                 ctx:use_mob_skill(254)
             end,
             transitions = {

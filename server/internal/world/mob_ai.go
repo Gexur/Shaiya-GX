@@ -262,6 +262,9 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		return m.AggroTarget != 0, nil
 	case "legacy_end_battle_stub":
 		return nil, nil
+	case "has_linked_boss_successor":
+		a := m.event
+		return a != nil && a.principal && a.boss != nil && a.boss.stage+1 < len(a.boss.mobs), nil
 	case "target_user_id":
 		return m.AggroTarget, nil
 	case "random_0_99":

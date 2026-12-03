@@ -44,6 +44,7 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | `was_attacked()` | Boolean snapshot of the non-consuming native attacked flag |
 | `is_in_combat()` | Boolean native battle flag |
 | `consume_recent_hit()` | Boolean; consumes the momentary attacked flag |
+| `has_linked_boss_successor()` | Whether the caller is the principal of a linked encounter with a later phase |
 | `target_user_id()` | uint32,0 when no target |
 | `highest_current_hp_attacker_id()` | Eligible attackerID with largest **current** HP; the old MaxHp name did not mean maximum pool |
 | `hit_count()` | Native nonnegative counted-hit value while hit checking is enabled |

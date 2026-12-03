@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -202,6 +203,85 @@ func TestLinkedBossPhasesFinalGuardsAndPortal(t *testing.T) {
 	p, _ = FindPortalByIndex(r.mapID, 0)
 	if p.IsOpen() || s.entities.Mobs[b.principal.slot].MobID != 1974 || s.entities.Mobs[b.guards[0].actors[0].slot].MobID != 65 {
 		t.Fatal("boss cycle did not close portal/restart phase zero")
+	}
+}
+
+func TestLinkedAlcarianUsesConfiguredSuccessor(t *testing.T) {
+	for _, tc := range []struct {
+		first, final uint16
+		surviveMine  bool
+	}{
+		{1714, 1703, false},
+		{1714, 1703, true},
+		{1814, 1803, false},
+		{1814, 1803, true},
+	} {
+		t.Run(fmt.Sprintf("%d/surviveMine=%t", tc.first, tc.surviveMine), func(t *testing.T) {
+			r := relicFixture(t)
+			s := shard(r.mapID)
+			defs := db.MustDefs()
+			defs.Mobs[tc.first] = &db.MobDef{MobID: tc.first, AI: 30, MaxHP: 1000, Country: 2, Size: 1}
+			for _, id := range []uint16{1703, 1803} {
+				defs.Mobs[id] = &db.MobDef{MobID: id, AI: 31, MaxHP: 1000, Country: 2}
+			}
+			defs.NPCSkills = map[db.SkillKey]*db.SkillDef{
+				{SkillID: 254, Level: 1}: {SkillID: 254, TypeEffect: 1, AttackRange: 10},
+			}
+			s.entities.Portals = []MapPortal{{PortalID: 1005, FactionOrPortalID: 3}}
+			now := time.Now()
+			boss := &linkedBoss{mobs: []uint16{tc.first, tc.final}, portalMap: r.mapID,
+				portalID: 1005, pos: [3]float32{200, 40, 200}, delay: 24 * time.Hour}
+			initializeBossLocked(r.mapID, boss, now)
+			t.Cleanup(func() {
+				if s.lua != nil {
+					s.lua.Close()
+				}
+			})
+			first := &s.entities.Mobs[boss.principal.slot]
+			first.AggroTarget = 99
+			h := &mobAIHost{mob: first, shard: s, mapID: r.mapID, now: now, tick: &MobCombatTick{},
+				players: []PlayerCombatSnapshot{{CharacterID: 99, Alive: true, PosX: 201, PosZ: 200}}}
+			eventOK(t, h, "attacked", 99)
+			first.lua.attacked = true
+			for range 3 {
+				eventOK(t, h, "idle")
+			}
+			first.CurrentHP = 100
+			eventOK(t, h, "idle")
+			if tc.surviveMine {
+				h.now = now.Add(3 * time.Second)
+				eventOK(t, h, "idle")
+				if len(h.tick.Attacks) != 1 || h.tick.Attacks[0].SkillID != 254 {
+					t.Fatal("linked Alcarian did not cast Mine")
+				}
+			}
+			count := len(s.entities.Mobs)
+			runMobAICommands(h.tick)
+			if len(s.entities.Mobs) != count {
+				t.Fatal("Lua spawned a duplicate of the linked successor")
+			}
+			hit, ok := DamageMob(r.mapID, first.ID, first.CurrentHP)
+			if !ok || !hit.Killed {
+				t.Fatal("first Alcarian did not die")
+			}
+			eventMobDestroyed(nil, r.mapID, &hit.Mob, nopLog{})
+			if boss.stage != 1 || s.entities.Portals[0].IsOpen() {
+				t.Fatal("first phase did not advance with its portal closed")
+			}
+			TickRelics(boss.next, nopLog{})
+			final := &s.entities.Mobs[boss.principal.slot]
+			if final.MobID != tc.final || final.CurrentHP == 0 {
+				t.Fatalf("expected live linked successor %d, got %d", tc.final, final.MobID)
+			}
+			hit, ok = DamageMob(r.mapID, final.ID, final.CurrentHP)
+			if !ok || !hit.Killed {
+				t.Fatal("final Alcarian did not die")
+			}
+			eventMobDestroyed(nil, r.mapID, &hit.Mob, nopLog{})
+			if !s.entities.Portals[0].IsOpen() {
+				t.Fatal("final phase did not open portal 1005")
+			}
+		})
 	}
 }
 

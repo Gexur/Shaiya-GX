@@ -63,6 +63,7 @@ var methods = []string{
 	"status",
 	"summon_legacy",
 	"target_user_id",
+	"has_linked_boss_successor",
 	"time_ms",
 	"update_instance_portal",
 	"use_mob_skill",

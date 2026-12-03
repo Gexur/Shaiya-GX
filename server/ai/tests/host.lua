@@ -25,6 +25,7 @@ function M.new()
     function h:find_target() self.log[#self.log+1]={"find_target"}; return self.acquiring end
     function h:legacy_end_battle_stub() self.log[#self.log+1]={"legacy_end_battle_stub"}; return nil end
     function h:random_0_99() return self.random end
+    function h:has_linked_boss_successor() return self.linked_successor == true end
     function h:target_user_id() return self.target end
     function h:consume_recent_hit() local result=self.attacked; self.attacked=false; return result end
     function h:arrived_at_selected_position() return self.arrival end
