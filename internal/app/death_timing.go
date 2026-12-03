@@ -3,6 +3,7 @@ package app
 import (
 	"math"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 )
 
@@ -99,6 +100,17 @@ func (a *App) updateDeathWaits() {
 		case a.clock >= deadline || !a.blowPending(id):
 			a.landDeath(id, 0)
 		}
+	}
+	a.releaseDeadTarget()
+}
+
+// releaseDeadTarget drops a monster from the target frame when its death
+// starts, not when the packet arrives (0x50b6a0 and 0x44c2c0 test the dying
+// state 4 set by 0x4332c0). A dead player stays selected, as in the original.
+func (a *App) releaseDeadTarget() {
+	e := a.state.Entities[a.state.Target]
+	if e != nil && e.Kind == game.KindMob && e.Dead && !a.deathHeld(e.ID) && !a.blowPending(e.ID) {
+		a.state.Target = 0
 	}
 }
 

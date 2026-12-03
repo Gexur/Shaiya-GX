@@ -224,7 +224,7 @@ func TestGraphicsHasNoRendererSelector(t *testing.T) {
 	}
 }
 
-func TestGraphicsVSyncAndFPSCapToggleOnOneRow(t *testing.T) {
+func TestGraphicsVSyncAndFPSCapToggleStacked(t *testing.T) {
 	menu, _ := NewGameMenu(marketTextures{})
 	menu.Open(MenuGraphics)
 	x, y := menu.Origin(1024, 768)
@@ -236,7 +236,7 @@ func TestGraphicsVSyncAndFPSCapToggleOnOneRow(t *testing.T) {
 		t.Fatal("VSync checkbox did not toggle")
 	}
 	for _, want := range []bool{true, false} {
-		if click(fpsCapX+5, vsyncY+5) != MenuChanged || menu.Settings.FPSCap != want || menu.Settings.VSync {
+		if click(vsyncX+5, fpsCapY+5) != MenuChanged || menu.Settings.FPSCap != want || menu.Settings.VSync {
 			t.Fatal("FPS Cap checkbox did not toggle")
 		}
 	}

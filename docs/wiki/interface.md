@@ -322,7 +322,7 @@ the compositor decides. Returning to Windowed restores the previous window size
 and maximized state. Both settings apply on OK, Cancel discards them, and
 explicit `-w`/`-h` arguments force a window. The choice is saved as
 `SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. VSync and
-FPS Cap (120) are checkboxes in the same panel; the cap is saved as `FPS_LIMIT`
+FPS Cap (120) are stacked checkboxes in the same panel; the cap is saved as `FPS_LIMIT`
 (0 or 120) under `[GX]`. The graphics API is chosen only in CONFIG.INI
 (`RENDERER`, Windows) or automatically.
 

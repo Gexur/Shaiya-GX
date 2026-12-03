@@ -1112,9 +1112,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			e.HP = 0
 			e.HealthKnown = true
 		}
-		if s.Target == id {
-			s.Target = 0
-		}
+		// The selection outlives the packet: see App.releaseDeadTarget.
 	case proto.AccountFaction:
 		f, err := proto.DecodeFaction(p)
 		if err != nil {

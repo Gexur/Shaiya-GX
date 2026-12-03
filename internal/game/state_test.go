@@ -325,8 +325,8 @@ func TestCombatUsesAuthoritativeHealth(t *testing.T) {
 	if _, err := s.Apply(death.Bytes()); err != nil {
 		t.Fatal(err)
 	}
-	if !s.Entities[55].Dead || s.Entities[55].HP != 0 || s.Target != 0 {
-		t.Fatal("death retained target or live state")
+	if !s.Entities[55].Dead || s.Entities[55].HP != 0 || s.Target != 55 {
+		t.Fatal("death kept live state or dropped the selection early")
 	}
 }
 

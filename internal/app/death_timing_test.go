@@ -39,3 +39,26 @@ func TestDeathWaitsOnlyWhileABlowIsPending(t *testing.T) {
 		t.Fatal("a stalled blow left the victim standing")
 	}
 }
+
+func TestDeadMobLeavesTheTargetFrameWhenItFalls(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	a.state.Entities = map[uint32]*game.Entity{2: {ID: 2, Kind: game.KindMob, Dead: true}, 3: {ID: 3, Kind: game.KindUser, Dead: true}}
+	a.state.Target = 2
+	a.wv.pendingNumbers = []pendingNumber{{target: 2}}
+	a.noticeDeath(2)
+	a.updateDeathWaits()
+	if a.state.Target != 2 {
+		t.Fatal("target dropped before the killing blow landed")
+	}
+	a.wv.pendingNumbers = nil
+	a.updateDeathWaits()
+	if a.state.Target != 0 {
+		t.Fatal("target kept after the monster fell")
+	}
+	a.state.Target = 3
+	a.updateDeathWaits()
+	if a.state.Target != 3 {
+		t.Fatal("a dead player must stay selected")
+	}
+}

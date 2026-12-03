@@ -7,8 +7,8 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-// Layout of the Display panel: the screen mode below Resolution; VSync and the
-// frame cap side by side to their right. Keep in sync with
+// Layout of the Display panel: the screen mode below Resolution; VSync
+// above the frame cap to their right. Keep in sync with
 // .local/tools/project/patch_option_graphic.py.
 const (
 	graphicsShift                  = 24 // everything below the Display panel
@@ -16,8 +16,8 @@ const (
 	displayBoxX, displayPopupX     = 70, 68
 	displayButtonX, displayButtonY = 135, resolutionY - 6
 	displayPopupY                  = resolutionY + 16
-	vsyncX, vsyncY                 = 158, 77
-	fpsCapX                        = 208
+	vsyncX, vsyncY                 = 168, 77
+	fpsCapY                        = 100
 	screenRowY, displayErrorY      = 100, 121
 )
 

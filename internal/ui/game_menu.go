@@ -465,7 +465,7 @@ func (m *GameMenu) checks() []menuCheck {
 			{left, row(6), &s.MobEffects},
 			{left, row(7), &s.AntiAliasing},
 			{vsyncX, vsyncY, &s.VSync},
-			{fpsCapX, vsyncY, &s.FPSCap}}
+			{vsyncX, fpsCapY, &s.FPSCap}}
 	}
 	return nil
 }
