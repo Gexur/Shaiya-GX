@@ -245,3 +245,31 @@ func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
 		t.Fatal("frame limit selection", menu.Settings.FPSLimit)
 	}
 }
+
+func TestGraphicsDropdownsCloseOnLeaveAndSwitchDirectly(t *testing.T) {
+	menu, _ := NewGameMenu(marketTextures{})
+	menu.SetDisplayModes([]platform.DisplayMode{{Width: 800, Height: 600}, {Width: 1024, Height: 768}})
+	menu.Open(MenuGraphics)
+	x, y := menu.Origin(1024, 768)
+	at := func(dx, dy int, press, release bool) {
+		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: press, MouseDown: press, Clicked: release}, 1024, 768)
+	}
+	at(listBoxX+5, fpsRowY+4, true, false)
+	at(listBoxX+5, fpsRowY+4, false, true)
+	if !menu.fps.open {
+		t.Fatal("value box press did not open the list")
+	}
+	at(displayButtonX+5, resolutionY, true, false)
+	if menu.fps.open || !menu.displayOpen {
+		t.Fatal("another trigger did not switch lists")
+	}
+	at(20, 400, false, false)
+	if menu.DisplayPopupOpen() {
+		t.Fatal("leaving the list kept it open")
+	}
+	at(listButtonX+5, apiRowY+4, true, false)
+	at(listPopupX+20, apiRowY+16+PlayerMenuTextInset+PlayerMenuRowHeight+4, false, true)
+	if menu.DisplayPopupOpen() || menu.Settings.Renderer != platform.RendererVulkan {
+		t.Fatal("press, drag and release did not select", menu.Settings.Renderer)
+	}
+}

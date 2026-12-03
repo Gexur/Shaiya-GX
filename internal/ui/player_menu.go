@@ -34,13 +34,17 @@ func PlayerMenuRowAt(mx, my, x, y, width, count int) int {
 // Classic branch of 0x50ff10. The optional RightMenu_* skin is absent
 // from this archive; the original falls back to the TipBox atlas.
 func (p *PlayerMenu) Draw(s render.QuadDrawer, f *Font, solid *render.Texture, x, y, width int, labels []string, hover int) {
+	p.draw(s, f, solid, x, y, width, labels, hover, RGBColor(0x0000ff)) // native packed 0xff0000ff
+}
+
+func (p *PlayerMenu) draw(s render.QuadDrawer, f *Font, solid *render.Texture, x, y, width int, labels []string, hover int, highlight [4]float32) {
 	_, height := PlayerMenuSize(f, labels)
 	DrawTipFrame(s, solid, float32(x), float32(y), float32(width), float32(height), 1, TipFill, TipBorder)
 	for i, label := range labels {
 		tint := white
 		if i == hover {
-			tint = RGBColor(0x0000ff)
-		} // native packed 0xff0000ff
+			tint = highlight
+		}
 		f.Draw(s, label, x+PlayerMenuTextInset, y+PlayerMenuTextInset+i*PlayerMenuRowHeight, tint, 0)
 	}
 }

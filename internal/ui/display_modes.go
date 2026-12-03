@@ -24,20 +24,9 @@ func (m *GameMenu) displaySelected() int {
 	return 0
 }
 func (m *GameMenu) displayRows() int { return min(displayModeRows, len(m.DisplayModes)) }
-func (m *GameMenu) updateDisplayModes(in *platform.Input, w, h, x, y int) (bool, int) {
-	if m.displayButton.Update(in) {
-		m.displayOpen = !m.displayOpen
-		m.displayHeld = -1
-		m.displayOffset = max(0, min(max(0, len(m.DisplayModes)-m.displayRows()), m.displaySelected()-m.displayRows()+1))
-		return true, MenuNone
-	}
-	if !m.displayOpen {
-		return false, MenuNone
-	}
-	if in.HasKey(platform.KeyEscape) {
-		m.displayOpen = false
-		return true, MenuNone
-	}
+
+// updateDisplayList runs the open resolution list.
+func (m *GameMenu) updateDisplayList(in *platform.Input, x, y int) int {
 	if in.HasKey(platform.KeyUp) || in.HasKey(platform.KeyDown) {
 		n := m.displaySelected()
 		if in.HasKey(platform.KeyUp) {
@@ -54,11 +43,11 @@ func (m *GameMenu) updateDisplayModes(in *platform.Input, w, h, x, y int) (bool,
 		if n >= m.displayOffset+m.displayRows() {
 			m.displayOffset = n - m.displayRows() + 1
 		}
-		return true, MenuChanged
+		return MenuChanged
 	}
 	if in.HasKey(platform.KeyEnter) {
 		m.displayOpen = false
-		return true, MenuChanged
+		return MenuChanged
 	}
 	px, py := x+displayPopupX, y+displayPopupY
 	row := PlayerMenuRowAt(in.MouseX, in.MouseY, px, py, 110, m.displayRows())
@@ -69,7 +58,7 @@ func (m *GameMenu) updateDisplayModes(in *platform.Input, w, h, x, y int) (bool,
 		if owned || over {
 			m.displayHeld = -1
 			m.displayHover = -1
-			return true, MenuNone
+			return MenuNone
 		}
 	}
 	m.displayHover = row
@@ -81,26 +70,15 @@ func (m *GameMenu) updateDisplayModes(in *platform.Input, w, h, x, y int) (bool,
 		m.displayOffset = max(0, min(len(m.DisplayModes)-m.displayRows(), m.displayOffset+step))
 		m.displayHeld = -1
 	}
-	if in.Pressed {
-		m.displayHeld = -1
-		if row >= 0 {
-			m.displayHeld = m.displayOffset + row
-		} else {
-			m.displayOpen = false
-		}
+	if in.Clicked && row >= 0 {
+		m.Settings.DisplayMode = m.DisplayModes[m.displayOffset+row]
+		m.DisplayError = ""
+		m.displayOpen = false
+		return MenuChanged
 	}
-	if in.Clicked {
-		if row >= 0 && m.displayHeld == m.displayOffset+row {
-			m.Settings.DisplayMode = m.DisplayModes[m.displayHeld]
-			m.DisplayError = ""
-			m.displayOpen = false
-			m.displayHeld = -1
-			return true, MenuChanged
-		}
-		m.displayHeld = -1
-	}
-	return true, MenuNone // dropdown owns its pointer and navigation until dismissed
+	return MenuNone
 }
+
 func (m *GameMenu) drawDisplayModes(s render.QuadDrawer, f *Font, solid *render.Texture, x, y int) {
 	if m.Page != MenuGraphics || !m.displayOpen || solid == nil {
 		return
@@ -113,7 +91,7 @@ func (m *GameMenu) drawDisplayModes(s render.QuadDrawer, f *Font, solid *render.
 	if hover < 0 {
 		hover = m.displaySelected() - m.displayOffset
 	}
-	m.displayPopup.Draw(s, f, solid, x+displayPopupX, y+displayPopupY, 110, labels, hover)
+	m.displayPopup.draw(s, f, solid, x+displayPopupX, y+displayPopupY, 110, labels, hover, dropdownHighlight)
 	if len(m.DisplayModes) > m.displayRows() {
 		m.displayScroll.Draw(s, x+displayPopupX, y+displayPopupY, len(m.DisplayModes), m.displayRows(), m.displayOffset)
 	}

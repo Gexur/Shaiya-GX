@@ -255,12 +255,7 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		return MenuNone
 	}
 	if m.Page == MenuGraphics {
-		if !m.api.open && !m.fps.open {
-			if handled, result := m.updateDisplayModes(in, w, h, x, y); handled {
-				return result
-			}
-		}
-		if handled, result := m.updateGraphicsLists(in, x, y); handled {
+		if handled, result := m.updateDropdowns(in, x, y); handled {
 			return result
 		}
 	}
