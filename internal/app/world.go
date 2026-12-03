@@ -902,7 +902,7 @@ func (a *App) drawWorldView(w, h int) {
 	// The original draws actors again in its water pass whenever the option is
 	// on and the map has water, visible or not; the cape steps in each draw.
 	a.assets.ClothPasses = 1
-	if settings.Water && v.world.HasWater() {
+	if !s.UsesDX11() && settings.Water && v.world.HasWater() {
 		a.assets.ClothPasses = 2
 	}
 	if !settings.Water {
@@ -919,7 +919,7 @@ func (a *App) drawWorldView(w, h int) {
 		v.blobs.mesh.Delete()
 		v.blobs = blobShadows{}
 	}
-	waterEffect := settings.Water && (underwater || eye[1] > 0)
+	waterEffect := !s.UsesDX11() && settings.Water && (underwater || eye[1] > 0)
 	surfaceVisible, reflectionRegion := v.world.WaterCoverage(s.View, s.Proj, waterEffect && !underwater)
 	waterVisible := waterEffect && surfaceVisible
 	if waterVisible {

@@ -56,6 +56,11 @@ func (d *Device) Clear(color [4]float32) error {
 	return check("clear back buffer", C.gx_dx11_clear(&d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
 }
 
+// ClearColor changes the background while preserving scene depth.
+func (d *Device) ClearColor(color [4]float32) error {
+	return check("clear color", C.gx_dx11_clear_color(&d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
+}
+
 func (d *Device) Present(vsync bool) error {
 	var interval C.UINT
 	if vsync {

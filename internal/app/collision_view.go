@@ -40,6 +40,9 @@ func (a *App) collisionViewCommand(text string) bool {
 	return true
 }
 func (a *App) drawCollisionView() {
+	if a.scene3d.UsesDX11() {
+		return
+	}
 	vertices := a.collisionOverlayVertices()
 	if len(vertices) == 0 {
 		return

@@ -20,6 +20,9 @@ type terrainHalo struct {
 // SetTerrainHalo projects the original light texture from the fixed EP5.4
 // offset (0x549130). The input position is at the character's feet.
 func (s *Scene3D) SetTerrainHalo(texture *Texture, feet V3) {
+	if s.UsesDX11() {
+		return
+	}
 	h := &s.terrainHalo
 	h.texture = texture
 	if texture == nil {

@@ -874,7 +874,8 @@ func (a *App) applySceneGlow() {
 func (a *App) drawFrame(w, h int) {
 	a.sprites.InvalidateNameDepth()
 	native := a.scene3d.UsesVulkan()
-	if !native {
+	openGL := !native && !a.scene3d.UsesDX11()
+	if openGL {
 		restoreAlpha := render.KeepSceneAlphaOpaque()
 		defer restoreAlpha()
 		if a.performance.meter == nil {
@@ -886,7 +887,7 @@ func (a *App) drawFrame(w, h int) {
 	render.ResetDrawCalls()
 	started := time.Now()
 	defer func() {
-		if !native {
+		if openGL {
 			a.performance.meter.End()
 		}
 		a.performance.drawCPU = time.Since(started)
@@ -900,7 +901,7 @@ func (a *App) drawFrame(w, h int) {
 	sw, sh := w, h
 	if native {
 		sw, sh = a.cfg.VulkanFrame.SceneSize()
-	} else {
+	} else if openGL {
 		scaled = a.beginSceneScale(w, h)
 		if scaled != nil {
 			sw, sh = scaledSize(w, h, a.clientSettings().Details)
@@ -925,7 +926,7 @@ func (a *App) drawFrame(w, h int) {
 		}
 	}
 	// Resolve before the loading screen so it never draws into the MSAA target.
-	if !native {
+	if openGL {
 		a.endSceneAntialias(msaa)
 		if scaled != nil {
 			scaled.Resolve()
@@ -935,7 +936,7 @@ func (a *App) drawFrame(w, h int) {
 		a.drawMapLoading(w, h)
 		return
 	}
-	if !native {
+	if openGL {
 		a.applySceneGlow()
 	}
 	if a.editorPreview {

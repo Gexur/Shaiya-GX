@@ -158,6 +158,12 @@ func (s *Scene3D) DrawGroundItems(m *Mesh, t *Texture, worlds []M4, colors [][4]
 	if len(worlds) == 0 {
 		return
 	}
+	if s.UsesDX11() {
+		for i, world := range worlds {
+			s.submitDX11Model(m, t, world, dx11ModelStyle{tint: colors[i], alphaRef: .5})
+		}
+		return
+	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{mode: 8, alphaRef: .5}
 		style.textures[0] = t

@@ -82,10 +82,16 @@ HRESULT gx_dx11_resize(GXDX11 *dx, UINT width, UINT height) {
     return create_target(dx);
 }
 
-HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a) {
+HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a) {
     if (!dx->target) return E_FAIL;
     const float color[] = {r, g, b, a};
     ID3D11DeviceContext_ClearRenderTargetView(dx->context, dx->target, color);
+    return S_OK;
+}
+
+HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a) {
+    HRESULT hr = gx_dx11_clear_color(dx, r, g, b, a);
+    if (FAILED(hr)) return hr;
     ID3D11DeviceContext_ClearDepthStencilView(dx->context, dx->depth, D3D11_CLEAR_DEPTH, 1.0f, 0);
     return S_OK;
 }

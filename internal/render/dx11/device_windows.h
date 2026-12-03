@@ -33,6 +33,7 @@ typedef struct {
 
 HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height);
 HRESULT gx_dx11_resize(GXDX11 *dx, UINT width, UINT height);
+HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
 HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);

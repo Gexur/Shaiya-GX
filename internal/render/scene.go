@@ -22,6 +22,7 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
+	dx11Clear     func([4]float32) error
 	dx11Mesh      func([]Vertex, []uint32) (*Mesh, error)
 	dx11Sky       bool
 	dx11Instances []M4
@@ -129,7 +130,7 @@ func NewScene3D() (*Scene3D, error) {
 }
 
 // UsesOpenGL33 reports whether this scene uses the compatibility renderer.
-func (s *Scene3D) UsesDX11() bool { return s.dx11Model != nil }
+func (s *Scene3D) UsesDX11() bool { return s != nil && s.dx11Model != nil }
 
 func (s *Scene3D) UsesOpenGL33() bool { return s.dx11Model == nil && !s.UsesVulkan() && gl.Core33 }
 

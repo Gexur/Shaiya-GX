@@ -15,6 +15,12 @@ func ClearBackground(color V3) {
 }
 
 func (s *Scene3D) ClearBackground(color V3) {
+	if s.UsesDX11() {
+		if s.dx11Error == nil {
+			s.dx11Error = s.dx11Clear([4]float32{color[0], color[1], color[2], 1})
+		}
+		return
+	}
 	if s.UsesVulkan() {
 		s.vulkanFrame.SetBackground([4]float32{color[0], color[1], color[2], 1})
 		return
@@ -33,6 +39,9 @@ func InViewport(x, y, w, h, screenHeight int, draw func()) {
 }
 
 func (s *Scene3D) InViewport(x, y, w, h, screenHeight int, draw func()) {
+	if s.UsesDX11() {
+		return
+	}
 	if !s.UsesVulkan() {
 		InViewport(x, y, w, h, screenHeight, draw)
 		return

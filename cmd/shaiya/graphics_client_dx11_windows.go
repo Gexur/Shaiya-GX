@@ -5,12 +5,8 @@ import (
 	"unsafe"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/app"
-	"github.com/Spelunkern/Shaiya-GX/internal/data/archive"
-	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
-	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/render/dx11"
-	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 )
 
 type dx11ClientGraphics struct {
@@ -36,16 +32,7 @@ func openDX11Client(window platform.Config, cfg *app.Config) (*platform.Window, 
 	}
 	g := &dx11ClientGraphics{device: device, vsync: true, hidden: window.Hidden}
 	cfg.SetVSync = func(enabled bool) { g.vsync = enabled }
-	mips := cfg.WorldMips
-	cfg.DX11 = &app.DX11Config{
-		Adapter: device.AdapterName(),
-		Assets:  func(arc *archive.Archive) *scene.Assets { return scene.NewDX11Assets(arc, device, mips) },
-		UploadUI: func(pixels img.Texture) (*render.Texture, error) {
-			return render.UploadDX11Texture(device, pixels, pixels, false)
-		},
-		Scene: render.NewDX11Scene3D(device), Skinner: render.NewDX11Skinner(device),
-		Sprites: render.NewDX11Sprites(8192, device),
-	}
+	cfg.DX11 = app.NewDX11Config(device, cfg.WorldMips)
 	return win, g, nil
 }
 

@@ -1,0 +1,22 @@
+package app
+
+import (
+	"github.com/Spelunkern/Shaiya-GX/internal/data/archive"
+	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/dx11"
+	"github.com/Spelunkern/Shaiya-GX/internal/scene"
+)
+
+// NewDX11Config connects application resources to the Windows device.
+func NewDX11Config(device *dx11.Device, mips img.MipReference) *DX11Config {
+	return &DX11Config{
+		Adapter: device.AdapterName(),
+		Assets:  func(arc *archive.Archive) *scene.Assets { return scene.NewDX11Assets(arc, device, mips) },
+		UploadUI: func(pixels img.Texture) (*render.Texture, error) {
+			return render.UploadDX11Texture(device, pixels, pixels, false)
+		},
+		Scene: render.NewDX11Scene3D(device), Skinner: render.NewDX11Skinner(device),
+		Sprites: render.NewDX11Sprites(8192, device),
+	}
+}

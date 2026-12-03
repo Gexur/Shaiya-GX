@@ -33,6 +33,9 @@ type shadowCaster struct {
 }
 
 func (a *App) drawOtherShadows() {
+	if a.scene3d.UsesDX11() {
+		return
+	}
 	v := a.wv
 	s := a.scene3d
 	if v == nil || v.world == nil || s.Shadow || s.ClipPlane != ([4]float32{}) || !a.clientSettings().OtherShadows {
