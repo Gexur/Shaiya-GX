@@ -1,7 +1,6 @@
 // GX SysMsg rows: ids 12001+ are GX-only; lower ids are defaults for native ids that a
 // sysmsg-uni.txt may lack. Same format as sysmsg-uni.txt (UTF-8 here).
 326		"Connecting to server, please be patient"
-456		"Unavailable class of item."
 467		"Cannot possess any more gold."
 480		"Point"
 485		"Absorption"
@@ -77,7 +76,11 @@
 5366		"go together"
 5377		"Whisper"
 5381		"Bracelets"
+5383		"Class"
+5384		"Mode"
+5385		"Level"
 5388		"Area"
+5422		"Gender-restricted"
 6500		"Create Union"
 6501		"Leave Union"
 6502		"Dismantle Union"

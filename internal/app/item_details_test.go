@@ -309,7 +309,7 @@ func TestItemClassWarningUsesSysMsgOnlyForRestrictedEquipment(t *testing.T) {
 	a := inputApp()
 	a.state.SelfID = 1
 	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Class: 4}
-	a.msg = text.SysMsg{456: "Clase no disponible"}
+	a.msg = text.SysMsg{5383: "Clase no disponible"}
 	def := &sdata.Item{Type: 17, Classes: [6]uint8{1}}
 	line, ok := a.itemClassWarning(def)
 	if !ok || line.text != "Clase no disponible" || line.color != [4]float32{1, 0, 0, 1} {
@@ -327,7 +327,7 @@ func TestItemClassWarningUsesSysMsgOnlyForRestrictedEquipment(t *testing.T) {
 func TestItemClassWarningChecksCountryAndClass(t *testing.T) {
 	a := inputApp()
 	a.state.SelfID = 1
-	a.msg = text.SysMsg{456: "Unavailable class of item."}
+	a.msg = text.SysMsg{5383: "Class"}
 
 	for _, tc := range []struct {
 		name    string
@@ -343,7 +343,7 @@ func TestItemClassWarningChecksCountryAndClass(t *testing.T) {
 			a.state.Slots[0] = proto.CharacterSlot{ID: 1, Race: tc.race, Class: 3}
 			def := &sdata.Item{Type: 17, Country: tc.country, Classes: [6]uint8{0, 0, 0, 1, 0, 0}}
 			line, ok := a.itemClassWarning(def)
-			if !ok || line.text != "Unavailable class of item." || line.color != [4]float32{1, 0, 0, 1} {
+			if !ok || line.text != "Class" || line.color != [4]float32{1, 0, 0, 1} {
 				t.Fatalf("warning = %+v, present = %t", line, ok)
 			}
 		})
@@ -536,5 +536,27 @@ func TestWeaponEnchantTooltipUsesDefaultAndServerRulesWithLapis(t *testing.T) {
 	a.drawItemDetails(weapon, &it, 1, 0, 0, 1024, 768, "")
 	if !slices.Contains(a.tooltip, itemDetailLine{"Attack power 50 - 77", white}) {
 		t.Fatalf("range-only lapis changed the row color: %+v", a.tooltip)
+	}
+}
+
+func TestItemRestrictionNamesTheFirstFailedRequirement(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	a.msg = text.SysMsg{5383: "Class", 5384: "Mode", 5385: "Level", 5422: "Gender-restricted"}
+	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Level: 10, Mode: 1, Gender: 1}
+	for _, tc := range []struct {
+		def  sdata.Item
+		want string
+	}{
+		{sdata.Item{Grow: 3, MinLevel: 20, Special: 64}, "Class"},
+		{sdata.Item{Classes: [6]uint8{1}, Grow: 2, MinLevel: 20, Special: 64}, "Mode"},
+		{sdata.Item{Classes: [6]uint8{1}, Grow: 1, MinLevel: 11, Special: 64}, "Level"},
+		{sdata.Item{Classes: [6]uint8{1}, MinLevel: 10, Special: 64}, "Gender-restricted"},
+		{sdata.Item{Classes: [6]uint8{1}, MinLevel: 10, Special: 65}, ""},
+	} {
+		tc.def.Type = 17
+		if line, _ := a.itemClassWarning(&tc.def); line.text != tc.want {
+			t.Fatalf("%+v: warning %q, want %q", tc.def, line.text, tc.want)
+		}
 	}
 }
