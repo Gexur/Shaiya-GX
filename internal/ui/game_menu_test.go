@@ -80,8 +80,8 @@ func TestGraphicsSlidersAndCancel(t *testing.T) {
 	m.Open(MenuGraphics)
 	x, y := m.Origin(1024, 768)
 	for i := 0; i < 4; i++ {
-		m.Update(&platform.Input{MouseX: x + 35, MouseY: y + 184 + 50*i, Pressed: true, MouseDown: true}, 1024, 768)
-		m.Update(&platform.Input{MouseX: x + 35, MouseY: y + 184 + 50*i, Clicked: true}, 1024, 768)
+		m.Update(&platform.Input{MouseX: x + 35, MouseY: y + 184 + graphicsShift + 50*i, Pressed: true, MouseDown: true}, 1024, 768)
+		m.Update(&platform.Input{MouseX: x + 35, MouseY: y + 184 + graphicsShift + 50*i, Clicked: true}, 1024, 768)
 	}
 	if m.Settings.Glow != 0 || m.Settings.Brightness != 0 || m.Settings.Details != 0 || m.Settings.VisualDistance != 0 {
 		t.Fatal(m.Settings)
@@ -222,5 +222,25 @@ func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
 	}
 	if result := click(menu.ok.OffX+5, menu.ok.OffY+5); result != MenuSave || menu.SavedSettings().Renderer != platform.RendererOpenGL {
 		t.Fatalf("confirm did not save OpenGL: result=%d renderer=%v", result, menu.SavedSettings().Renderer)
+	}
+}
+
+func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
+	menu, _ := NewGameMenu(marketTextures{})
+	menu.Open(MenuGraphics)
+	x, y := menu.Origin(1024, 768)
+	click := func(dx, dy int) int {
+		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
+		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
+	}
+	if click(vsyncX+5, vsyncY+5) != MenuChanged || menu.Settings.VSync {
+		t.Fatal("VSync checkbox did not toggle")
+	}
+	click(fpsButtonX+5, fpsButtonY+5)
+	if !menu.DisplayPopupOpen() {
+		t.Fatal("frame limit list did not open")
+	}
+	if click(fpsBoxX+20, fpsPopupY+8+2*PlayerMenuRowHeight+4) != MenuChanged || menu.Settings.FPSLimit != 60 || menu.DisplayPopupOpen() {
+		t.Fatal("frame limit selection", menu.Settings.FPSLimit)
 	}
 }

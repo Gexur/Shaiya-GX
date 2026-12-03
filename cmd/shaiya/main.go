@@ -314,6 +314,7 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		return frame(1.0/60, true)
 	}
 	last := platform.Time()
+	var pacer framePacer
 	for win.Poll() && !a.Quit && ctx.Err() == nil {
 		now := platform.Time()
 		if err := frame(now-last, false); err != nil {
@@ -323,6 +324,7 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		if win.Minimized() {
 			time.Sleep(time.Second / 60)
 		}
+		pacer.wait(a.FrameLimit())
 	}
 	return nil
 }

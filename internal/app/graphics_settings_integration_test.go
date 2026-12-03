@@ -123,18 +123,18 @@ func TestDetailsSliderPreviewsWorldBeforeSavingGL(t *testing.T) {
 	}
 	scaled := func(w, h int) bool { return a.scaledTarget.Matches(w, h) }
 
-	a.gameMenuControls(&platform.Input{MouseX: x + 275, MouseY: y + 284, Pressed: true, MouseDown: true}, width, height)
-	a.gameMenuControls(&platform.Input{MouseX: x + 155, MouseY: y + 284, MouseDown: true}, width, height)
+	a.gameMenuControls(&platform.Input{MouseX: x + 275, MouseY: y + 308, Pressed: true, MouseDown: true}, width, height)
+	a.gameMenuControls(&platform.Input{MouseX: x + 155, MouseY: y + 308, MouseDown: true}, width, height)
 	a.Draw(width, height)
 	if !scaled(scaledSize(width, height, 1)) {
 		t.Fatal("medium detail did not render at 75% during the drag")
 	}
-	a.gameMenuControls(&platform.Input{MouseX: x + 35, MouseY: y + 284, MouseDown: true}, width, height)
+	a.gameMenuControls(&platform.Input{MouseX: x + 35, MouseY: y + 308, MouseDown: true}, width, height)
 	a.Draw(width, height)
 	if !scaled(scaledSize(width, height, 0)) || a.gameMenu.SavedSettings().Details != 2 {
 		t.Fatal("low detail did not preview independently of the saved value")
 	}
-	a.gameMenuControls(&platform.Input{MouseX: x + 35, MouseY: y + 284, Clicked: true}, width, height)
+	a.gameMenuControls(&platform.Input{MouseX: x + 35, MouseY: y + 308, Clicked: true}, width, height)
 	a.gameMenuControls(&platform.Input{Keys: []platform.Key{platform.KeyEscape}}, width, height)
 	a.Draw(width, height)
 	if a.scaledTarget != nil {

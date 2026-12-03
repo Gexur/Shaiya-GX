@@ -472,3 +472,4 @@
 12396		"The connection to the login server was lost. Please try again."
 12397		"The login could not be completed. See the client log for details."
 12398		"Your client version does not match the server. Please update your client."
+12399		"Unlimited"

@@ -311,3 +311,6 @@ func (a *App) gameMenuOwnsInput(in *platform.Input, w, h int) bool {
 	x, y := a.gameMenu.Origin(w, h)
 	return in.MouseX >= x && in.MouseX < x+width && in.MouseY >= y && in.MouseY < y+height
 }
+
+// FrameLimit is the player's frame cap in frames per second, 0 when unlimited.
+func (a *App) FrameLimit() int { return a.clientSettings().FPSLimit }
