@@ -106,6 +106,7 @@ func (a *App) LoadLayoutObjectPreview(kind int, name, animation string) error {
 	a.editorObjectDungeon.Close()
 	a.editorObjectDungeon = nil
 	a.editorObjectVani, a.editorObjectModel, a.editorObjectMani = nil, nil, world.Mani{}
+	a.editorObjectHidden = scene.IsHiddenBox(name)
 	if !IsLayoutObjectTool(kind) || name == "" {
 		return nil
 	}

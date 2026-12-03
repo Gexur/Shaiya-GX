@@ -1024,6 +1024,9 @@ func (a *App) drawWorldView(w, h int) {
 		a.editorEffect.Update(float32(a.frameDT))
 		a.editorEffect.Draw(s)
 	}
+	if a.editorPreview {
+		a.drawHiddenBoxes()
+	}
 	if !underwater {
 		v.weather.draw(s, a.assets, eye)
 	}
@@ -1034,6 +1037,7 @@ func (a *App) drawWorldView(w, h int) {
 	v.sunFlare.update(v.world, eye, s.View, s.SkyProj, far, float32(a.frameDT), v.world.Sky != nil)
 	a.drawCollisionView()
 	if a.editorPreview {
+		a.drawHiddenBoxEdges()
 		a.drawLayoutRegions()
 	}
 	v.draws.WorldScene = render.DrawCalls() - drawStart

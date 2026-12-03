@@ -60,6 +60,8 @@ type App struct {
 	teleportArrivalEcho                 proto.MapPosition
 	gmMapArrival                        gmClickArrival
 	editorPreview                       bool
+	editorObjectHidden                  bool
+	hiddenBoxVertices                   []render.DebugLineVertex
 	editorBrushPoint                    render.V3
 	editorBrushRadius                   float32
 	editorBrushHit                      bool
