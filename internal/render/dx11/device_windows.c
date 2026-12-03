@@ -7,6 +7,11 @@ static void release_target(GXDX11 *dx) {
         ID3D11DeviceContext_PSSetShaderResources(dx->context, 4, 1, &none);
     }
     gx_dx11_release_post_targets(dx);
+    if (dx->window_color) {
+        ID3D11ShaderResourceView_Release(dx->window_color);
+        dx->window_color = NULL;
+    }
+    dx->window_target = NULL;
     dx->scaled_depth_sample = NULL;
     if (dx->preview_depth) {
         ID3D11DepthStencilView_Release(dx->preview_depth);
@@ -37,6 +42,11 @@ static HRESULT create_target(GXDX11 *dx) {
     HRESULT hr = IDXGISwapChain1_GetBuffer(dx->swap, 0, &IID_ID3D11Texture2D, (void **)&buffer);
     if (FAILED(hr)) return hr;
     hr = ID3D11Device_CreateRenderTargetView(dx->device, (ID3D11Resource *)buffer, NULL, &dx->target);
+    if (SUCCEEDED(hr)) {
+        dx->window_target = dx->target;
+        // Drivers without a readable back buffer use the post-processing copy.
+        ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)buffer, NULL, &dx->window_color);
+    }
     ID3D11Texture2D_Release(buffer);
     if (FAILED(hr)) return hr;
     D3D11_TEXTURE2D_DESC depth_desc = {
@@ -70,7 +80,7 @@ HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height) {
         .Height = height,
         .Format = DXGI_FORMAT_R8G8B8A8_UNORM,
         .SampleDesc = {1, 0},
-        .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
+        .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_SHADER_INPUT,
         .BufferCount = 2,
         .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
         .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
@@ -81,8 +91,13 @@ HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height) {
     if (SUCCEEDED(hr)) hr = IDXGIDevice_GetAdapter(dxgi, &adapter);
     if (SUCCEEDED(hr)) hr = IDXGIAdapter_GetDesc(adapter, &dx->adapter);
     if (SUCCEEDED(hr)) hr = IDXGIAdapter_GetParent(adapter, &IID_IDXGIFactory2, (void **)&factory);
-    if (SUCCEEDED(hr)) hr = IDXGIFactory2_CreateSwapChainForHwnd(factory,
-        (IUnknown *)dx->device, window, &desc, NULL, NULL, &dx->swap);
+    if (SUCCEEDED(hr)) {
+        hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)dx->device, window, &desc, NULL, NULL, &dx->swap);
+        if (FAILED(hr)) {
+            desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)dx->device, window, &desc, NULL, NULL, &dx->swap);
+        }
+    }
     if (SUCCEEDED(hr)) hr = IDXGIFactory2_MakeWindowAssociation(factory, window, DXGI_MWA_NO_ALT_ENTER);
     if (factory) IDXGIFactory2_Release(factory);
     if (adapter) IDXGIAdapter_Release(adapter);

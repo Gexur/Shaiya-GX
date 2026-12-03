@@ -40,7 +40,7 @@ func TestPresentAndResize(t *testing.T) {
 	if d.AdapterName() == "" {
 		t.Fatal("DXGI returned an empty adapter name")
 	}
-	t.Logf("DXGI adapter: %s", d.AdapterName())
+	t.Logf("DXGI adapter: %s, readable back buffer: %t", d.AdapterName(), d.native.window_color != nil)
 
 	checkBrightness := func(width, height, level int) {
 		t.Helper()
@@ -531,6 +531,7 @@ func TestPresentAndResize(t *testing.T) {
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}
+	checkGlow(width, height)
 
 	window.SetSize(480, 270)
 	glfw.PollEvents()

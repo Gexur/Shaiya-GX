@@ -11,6 +11,8 @@ typedef struct {
     ID3D11Query *finish_query;
     IDXGISwapChain1 *swap;
     ID3D11RenderTargetView *target;
+    ID3D11RenderTargetView *window_target;
+    ID3D11ShaderResourceView *window_color;
     ID3D11DepthStencilView *depth;
     ID3D11DepthStencilView *preview_depth;
     D3D11_VIEWPORT preview_viewport;

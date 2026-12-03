@@ -126,11 +126,16 @@ HRESULT gx_dx11_glow(GXDX11 *dx, UINT level) {
     if (!dx->target) return E_FAIL;
     UINT width = max(1, dx->width / 2), height = max(1, dx->height / 2);
     HRESULT hr = init_glow_targets(dx, width, height);
-    if (SUCCEEDED(hr)) hr = copy_post_source(dx);
     if (FAILED(hr)) return hr;
+    ID3D11ShaderResourceView *source = dx->target == dx->window_target ? dx->window_color : NULL;
+    if (!source) {
+        hr = copy_post_source(dx);
+        if (FAILED(hr)) return hr;
+        source = dx->post_source;
+    }
 
     PostConstants constants = {0, (float)width, (float)height, 1};
-    fullscreen(dx, dx->post_source, dx->glow_targets[0], dx->opaque, &constants, dx->post_shader);
+    fullscreen(dx, source, dx->glow_targets[0], dx->opaque, &constants, dx->post_shader);
     constants.mode = level == 1 ? 2 : 3;
     fullscreen(dx, dx->glow_inputs[0], dx->glow_targets[1], dx->opaque, &constants, dx->post_shader);
     constants = (PostConstants){0, (float)dx->width, (float)dx->height, 1};
