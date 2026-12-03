@@ -37,6 +37,10 @@ func Open(window unsafe.Pointer, width, height int) (*Device, error) {
 		d.Close()
 		return nil, err
 	}
+	if err := d.initPost(); err != nil {
+		d.Close()
+		return nil, err
+	}
 	return d, nil
 }
 

@@ -12,8 +12,8 @@ import (
 func NewDX11Config(device *dx11.Device, mips img.MipReference) *DX11Config {
 	device.SetReverseDepth(true)
 	return &DX11Config{
-		Adapter: device.AdapterName(),
-		Assets:  func(arc *archive.Archive) *scene.Assets { return scene.NewDX11Assets(arc, device, mips) },
+		Adapter: device.AdapterName(), Brightness: device.ApplyBrightness,
+		Assets: func(arc *archive.Archive) *scene.Assets { return scene.NewDX11Assets(arc, device, mips) },
 		UploadUI: func(pixels img.Texture) (*render.Texture, error) {
 			return render.UploadDX11Texture(device, pixels, pixels, false)
 		},

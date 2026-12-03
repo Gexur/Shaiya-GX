@@ -4,11 +4,13 @@ package dx11
 
 import (
 	"image/color"
+	"math"
 	"runtime"
 	"testing"
 	"unsafe"
 
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/shaders"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
@@ -39,6 +41,33 @@ func TestPresentAndResize(t *testing.T) {
 		t.Fatal("DXGI returned an empty adapter name")
 	}
 	t.Logf("DXGI adapter: %s", d.AdapterName())
+
+	checkBrightness := func(width, height, level int) {
+		t.Helper()
+		source := [3]uint8{32, 96, 192}
+		if err := d.Clear([4]float32{float32(source[0]) / 255, float32(source[1]) / 255, float32(source[2]) / 255, 1}); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.ApplyBrightness(level); err != nil {
+			t.Fatal(err)
+		}
+		frame, err := d.Capture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		exponent := float64(shaders.BrightnessExponent(level))
+		apply := func(input uint8) uint8 {
+			return uint8(min(255, math.Floor(math.Pow(float64(input)/256, exponent)*255+10)))
+		}
+		want := color.RGBA{R: apply(source[0]), G: apply(source[1]), B: apply(source[2]), A: 255}
+		for _, pixel := range [][2]int{{0, 0}, {width / 2, height / 2}, {width - 1, height - 1}} {
+			if got := frame.RGBAAt(pixel[0], pixel[1]); got != want {
+				t.Fatalf("brightness level %d at %v = %v, want %v", level, pixel, got, want)
+			}
+		}
+	}
+	checkBrightness(width, height, 0)
+	checkBrightness(width, height, 4)
 
 	if err := d.Clear([4]float32{0.1, 0.2, 0.4, 1}); err != nil {
 		t.Fatal(err)
@@ -386,6 +415,7 @@ func TestPresentAndResize(t *testing.T) {
 	if err := d.Resize(resizedWidth, resizedHeight); err != nil {
 		t.Fatal(err)
 	}
+	checkBrightness(resizedWidth, resizedHeight, 2)
 	if err := d.Clear([4]float32{0.4, 0.2, 0.1, 1}); err != nil {
 		t.Fatal(err)
 	}
