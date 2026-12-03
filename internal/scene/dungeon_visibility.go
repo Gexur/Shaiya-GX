@@ -143,8 +143,29 @@ func (w *World) buildDungeonOccluders() {
 	}
 }
 
+// queueDungeonBlended sends WLD Grass (cobwebs, blood, plants) to the sorted
+// translucent pass, like fields do.
+func (w *World) queueDungeonBlended(s *render.Scene3D, f render.Frustum) {
+	if s.Shadow {
+		return
+	}
+	blended := w.dungeonPlan.blended
+	o, clip := s.ActiveOcclusion(), s.ClipPlane
+	parallelMap(len(blended), func(lo, hi int) {
+		for i := lo; i < hi; i++ {
+			blended[i].visible = blended[i].bounds.visible(f, clip, o)
+		}
+	})
+	for i := range blended {
+		if e := &blended[i]; e.visible {
+			w.queueBlendedModelAt(s, e.model, e.world, e.center)
+		}
+	}
+}
+
 func (w *World) drawDungeonObjects(s *render.Scene3D, f render.Frustum) {
 	p := &w.dungeonPlan
+	w.queueDungeonBlended(s, f)
 	if len(p.entries) == 0 {
 		return
 	}

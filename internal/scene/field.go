@@ -18,6 +18,8 @@ type Instance struct {
 	Model *Model
 	World render.M4
 	Mani  bool
+	// Blended marks WLD Grass: alpha blended and depth sorted (0x44a642).
+	Blended bool
 }
 
 // World is a drawable map.
@@ -238,7 +240,7 @@ func (w *World) addObjects(a *Assets) {
 			a.Missing[file] = true
 			continue
 		}
-		w.Objects = append(w.Objects, Instance{Model: m, World: matrix})
+		w.Objects = append(w.Objects, Instance{Model: m, World: matrix, Blended: strings.HasPrefix(file, "Entity/Grass/")})
 	}
 }
 

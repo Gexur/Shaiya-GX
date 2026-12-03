@@ -67,8 +67,18 @@ type dungeonDrawEntry struct {
 	mani    bool
 }
 
+// dungeonBlendedEntry is a WLD Grass placement, drawn in the translucent pass.
+type dungeonBlendedEntry struct {
+	model   *Model
+	world   render.M4
+	center  render.V3
+	bounds  mapBounds
+	visible bool
+}
+
 type dungeonDrawPlan struct {
 	entries       []dungeonDrawEntry
+	blended       []dungeonBlendedEntry
 	sectors       []mapBounds
 	sectorVisible []bool
 	partVisible   []bool
@@ -96,6 +106,18 @@ func (w *World) prepareMapBatch() {
 	for _, mani := range []bool{true, false} {
 		for id, obj := range w.Objects {
 			if obj.Mani != mani || obj.Model == nil {
+				continue
+			}
+			if obj.Blended {
+				entry := dungeonBlendedEntry{model: obj.Model, world: obj.World, center: transformPoint(obj.Model.center, obj.World)}
+				for _, part := range obj.Model.Parts {
+					if b := staticMeshBounds(part.Mesh, obj.World); !entry.bounds.valid {
+						entry.bounds = b
+					} else if b.valid {
+						entry.bounds.add(b.lo, b.hi)
+					}
+				}
+				p.blended = append(p.blended, entry)
 				continue
 			}
 			cell := [3]int{}

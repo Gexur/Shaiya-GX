@@ -146,7 +146,7 @@ func TestDungeonVisibilityPreservesPixelsGL(t *testing.T) {
 				}
 				for _, mani := range []bool{true, false} {
 					for _, object := range w.Objects {
-						if object.Mani != mani {
+						if object.Mani != mani || object.Blended {
 							continue
 						}
 						for _, p := range object.Model.Parts {
@@ -157,6 +157,13 @@ func TestDungeonVisibilityPreservesPixelsGL(t *testing.T) {
 				for _, v := range w.vanis {
 					v.draw(r, w.elapsed)
 				}
+				w.clearBlendedVANI()
+				for _, object := range w.Objects {
+					if object.Blended {
+						w.queueBlendedModelAt(r, object.Model, object.World, transformPoint(object.Model.center, object.World))
+					}
+				}
+				w.DrawTranslucentVANI(r)
 			} else {
 				w.Draw(r)
 			}
