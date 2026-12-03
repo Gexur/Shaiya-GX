@@ -20,6 +20,9 @@ return machine.define({
     states = {
         -- Init: original named phase, preserving transition priority.
         ["Init"] = {
+            enter = function(ctx)
+                ctx:set_damage_multiplier(num.f32(1.0))
+            end,
             transitions = {
                 { to = "Idle" },
             },

@@ -472,6 +472,32 @@ func TestLuaWorldAI19RecruitsAtEscapeOrigin(t *testing.T) {
 	}
 }
 
+func TestLuaWorldAI31ClearsStrengthOnEncounterReset(t *testing.T) {
+	_, h := luaWorldFixture(t, 31)
+	h.mob.AggroTarget = 99
+	eventOK(t, h, "attacked", 99)
+	h.mob.lua.attacked = true
+	for range 110 {
+		h.now = h.now.Add(time.Second)
+		tickMobCombat(h.now, h.players, 64)
+		if h.mob.lua.damage == 2.5 {
+			break
+		}
+	}
+	if h.mob.lua.damage != 2.5 {
+		t.Fatal("Alcarian never entered its strength phase")
+	}
+	h.players[0].Invisible = true
+	for range 3 {
+		h.now = h.now.Add(time.Second)
+		tickMobCombat(h.now, h.players, 64)
+	}
+	if h.mob.lua.damage != 1 || h.mob.returningHome || h.mob.AggroTarget != 0 {
+		t.Fatalf("Alcarian did not reset cleanly: damage=%v home=%t target=%d",
+			h.mob.lua.damage, h.mob.returningHome, h.mob.AggroTarget)
+	}
+}
+
 func TestLuaWorldCatalogRunsWithRealPrimitives(t *testing.T) {
 	codes := []uint8{104, 111, 112, 113, 114, 115, 116, 117, 118}
 	for code := uint8(0); code <= 36; code++ {

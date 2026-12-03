@@ -147,7 +147,7 @@ an apparently declared later phase from executing (see anomalies).
 | 28 | `Deinos` | 2 | Independent clocks: skill253 after>90 s, skill246 after>180 s; strength2 after>150 s, maintained in a separate Battle1 for>30 s, then strength1 |
 | 29 | `Parridalis` | 2 | Skill196 after>45 s; skill95 after>90 s; skill34 after>180 s. Strength2 after>120 s, separate Battle1>30 s, then strength1 |
 | 30 | `Alcarian` | 2 | Skill58 after>45 s;95 after>120 s; strength2 after>90 s for>30 s. Once at HP≤10%, speech then>2 s, summon `(1703,1,1,4)`, skill254, advance stage. In GX linked encounters the registered successor appears after the first boss dies, so Lua skips the standalone summon. |
-| 31 | `ZinAlcaria` | 2 | Initial mask5 for>5 s, restore, then engage. Skill58 after>45 s;95 after>105 s; strength2.5 after>90 s for>30 s, then strength1 |
+| 31 | `ZinAlcaria` | 2 | Initial mask5 for>5 s, restore, then engage. Skill58 after>45 s;95 after>105 s; strength2.5 after>90 s for>30 s, then strength1. In GX the increase also ends when the encounter resets. |
 | 32 | `Belizabeth` | 2 | Skill18 after>60 s. After>300 s: enable recovery, interval1000 ms; after>1 s set recovery multiplier .35 and physical-defense .55; after>35 s restore both multipliers to1, disable recovery and reset both clocks |
 | 33 | `Kirhiross` | 4 | Five successive Battle phases, each>120 s, call `SerChangeRegist(1..5)` with >1 s transition states. These change defensive element codes, not five generic spell immunities; includes speeches24/27/28/29/30 |
 | 34 | `CrypticOne` | 2 | After>35 s choose eligible attacking user with highest current HP and skill251. After>240 s open a >45 s hit-count phase; each positive count heals `count*50000` via AddEnergy, then resets that count |
