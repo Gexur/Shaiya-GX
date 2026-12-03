@@ -33,7 +33,6 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 		}
 		const indexLimit = dx11.MaxMapIndices
 		var indexCount, maxIndices int
-		var cullBack bool
 		atlas, _ := b.dx11Geometry.(*dx11MapAtlas)
 		if atlas == nil {
 			atlas = &dx11MapAtlas{offsets: make(map[*dx11.Mesh]mapMeshOffsets)}
@@ -91,7 +90,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 			state := s.dx11State(Identity(), Identity(), s.Ambient, true, true)
 			style := dx11.MeshStyle{
 				Scene: nativeDX11Scene(state), Instances: placements,
-				MapTextures: textures[:len(materials)], AlphaRef: -1, Blend: translucent, CullBack: cullBack,
+				MapTextures: textures[:len(materials)], AlphaRef: -1, Blend: translucent,
 				Tint: [4]float32{1, 1, 1, 1},
 			}
 			var err error
@@ -130,8 +129,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 				}
 				continue
 			}
-			nextCull := !translucent && draw.mesh.CullBack
-			var sampler, lit int32
+			var sampler, flags int32
 			if draw.tex.repeat {
 				sampler |= 1
 			}
@@ -139,20 +137,23 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 				sampler |= 2
 			}
 			if !translucent || !draw.unlit {
-				lit = 1
+				flags = 1
+			}
+			// Carry per-placement culling in the shader to preserve draw order
+			// when one batch mixes one-sided and two-sided meshes.
+			if !translucent && draw.mesh.CullBack {
+				flags |= 2
 			}
 			for _, id := range b.visible[draw.first : draw.first+draw.count] {
 				slot := slices.Index(materials, draw.tex)
 				if len(placements) == placementLimit ||
 					indexCount+len(topology) > indexLimit ||
-					indexCount != 0 && cullBack != nextCull ||
 					slot < 0 && len(materials) == len(textures) {
 					if err := flush(); err != nil {
 						return err
 					}
 					slot = -1
 				}
-				cullBack = nextCull
 				if slot < 0 {
 					slot = len(materials)
 					materials = append(materials, draw.tex)
@@ -169,7 +170,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 				// The map shaders use Palette and Tint for the resident
 				// mesh offsets, material, alpha threshold and index span.
 				placements = append(placements, dx11.Instance{
-					Transform: view.Mul(s.projection), World: world, Palette: [4]int32{base.vertices, int32(slot) | sampler<<4, lit, base.topology},
+					Transform: view.Mul(s.projection), World: world, Palette: [4]int32{base.vertices, int32(slot) | sampler<<4, flags, base.topology},
 					ViewDepth: [4]float32{view[2], view[6], view[10], view[14]}, Tint: [4]float32{draw.alpha, float32(len(topology)), float32(indexCount), 1},
 				})
 				indexCount += len(topology)

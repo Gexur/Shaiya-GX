@@ -604,6 +604,7 @@ func TestPresentAndResize(t *testing.T) {
 			{{1, -1, 0, 0}, {}},
 			{{0, 1, 0, 0}, {}},
 			{{0, 1, 2, 0}, {}},
+			{{0, 2, 1, 0}, {}},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -616,7 +617,7 @@ func TestPresentAndResize(t *testing.T) {
 			}
 		}
 		last := &placements[len(placements)-1]
-		last.Transform, last.Palette[1], last.Tint[0] = far, MaxMapTextures-1, 0
+		last.Transform, last.Palette[1], last.Palette[2], last.Palette[3], last.Tint[0] = far, MaxMapTextures-1, 2, 4, 0
 		var materials [MaxMapTextures]*Texture
 		for i := range materials {
 			materials[i] = texture
@@ -625,9 +626,14 @@ func TestPresentAndResize(t *testing.T) {
 
 		for _, sample := range []struct {
 			alphaRef float32
+			flags    int32
 			want     color.RGBA
-		}{{1, color.RGBA{R: 255, A: 255}}, {0, want}} {
-			placements[0].Tint[0] = sample.alphaRef
+		}{
+			{1, 0, color.RGBA{R: 255, A: 255}},
+			{0, 0, want},
+			{0, 2, color.RGBA{R: 255, A: 255}},
+		} {
+			placements[0].Tint[0], placements[0].Palette[2] = sample.alphaRef, sample.flags
 			if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
 				t.Fatal(err)
 			}
@@ -641,7 +647,7 @@ func TestPresentAndResize(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got := frame.RGBAAt(resizedWidth/2, resizedHeight/2); got != sample.want {
-				t.Fatalf("packed map pixel at alpha reference %v = %v, want %v", sample.alphaRef, got, sample.want)
+				t.Fatalf("packed map pixel at alpha reference %v and flags %d = %v, want %v", sample.alphaRef, sample.flags, got, sample.want)
 			}
 		}
 	} else {

@@ -244,7 +244,7 @@ Fragment vertex_map(uint encoded : SV_VertexID) {
     output.labelDepth = float(instance.palette.z);
     output.flatColor = instance.tint.x;
     float light = 1;
-    if (instance.palette.z != 0) {
+    if ((instance.palette.z & 1) != 0) {
         float3 worldNormal = mul(instance.world, float4(norm.xyz, 0)).xyz;
         float sizeSquared = dot(worldNormal, worldNormal);
         float directional = sizeSquared > 0.0 ? dot(worldNormal * rsqrt(sizeSquared), lightAmbient.xyz) : 0.0;
@@ -303,9 +303,11 @@ float4 sample_map_material(Texture2D image, uint mode, float2 uv, float2 dx, flo
     }
 }
 
-float4 pixel_map(Fragment fragment) : SV_TARGET {
+float4 pixel_map(Fragment fragment, bool front : SV_IsFrontFace) : SV_TARGET {
     float2 uv = fragment.uv, dx = ddx(uv), dy = ddy(uv);
     clip(fragment.scene.z);
+    uint flags = uint(fragment.labelDepth);
+    if (!front && (flags & 2) != 0) discard;
     uint slot = fragment.textureSlot & 15;
     uint mode = fragment.textureSlot >> 4;
     float4 color;
@@ -329,7 +331,7 @@ float4 pixel_map(Fragment fragment) : SV_TARGET {
     }
     if (mapBatch >= 2 && color.a <= fragment.flatColor) discard;
     color.rgb *= fragment.scene.x;
-    if (fragment.labelDepth != 0) color.rgb = apply_fog(color.rgb, fragment.scene.y);
+    if ((flags & 1) != 0) color.rgb = apply_fog(color.rgb, fragment.scene.y);
     return color;
 }
 
