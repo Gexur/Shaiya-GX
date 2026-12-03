@@ -19,7 +19,7 @@ companion editor for game data and maps.
 
 ## Download and play
 
-The [gx-v0.1.28 complete portable build](https://drive.google.com/file/d/1BzxHvysS4D5HOQ7WSs2NRHuAHzOrPQMF/view?usp=sharing)
+The [gx-v0.1.29 complete portable build](https://drive.google.com/file/d/1uy0iWOL5JVDF3PJxOGpfDpY7dlAexLSK/view?usp=sharing)
 bundles the Windows and Linux clients, GX Server, game data, a development
 database for local play, and tools including GX Studio. Everything is ready
 to use after extraction. You can get started without building from source
