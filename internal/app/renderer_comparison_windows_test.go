@@ -211,6 +211,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	r := clientMeasureSummary(values)
 	t.Logf("api=%s adapter=%q target=%dx%d actors=%d frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
 		api, adapter, width, height, actors, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+	t.Logf("world_draws=%+v", a.wv.draws)
 	if finish != nil {
 		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)
 		t.Logf("submission_p50_ms=%.3f submission_p95_ms=%.3f completion_wait_p50_ms=%.3f completion_wait_p95_ms=%.3f draw_calls=%d",
