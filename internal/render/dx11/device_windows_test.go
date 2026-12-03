@@ -117,6 +117,22 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != want {
 		t.Fatalf("center pixel = %v, want %v after bone translation", got, want)
 	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	add := MeshStyle{Tint: [4]float32{1, 1, 1, 1}, EffectBlend: true, EffectSource: 1, EffectDestination: 1}
+	for range 2 {
+		if err := d.DrawMesh(mesh, texture, clipFromObject, add); err != nil {
+			t.Fatal(err)
+		}
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 32, G: 255, B: 128, A: 255}) {
+		t.Fatalf("center pixel = %v after two additive draws", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

@@ -10,14 +10,18 @@ import (
 
 // Scene3D holds the shared 3D program and per-frame camera state.
 type dx11ModelStyle struct {
-	tint                     [4]float32
-	alphaRef                 float32
-	blend, additive, noDepth bool
-	uvOffset                 [2]float32
-	lightmap                 *Texture
+	effect                          bool
+	effectSource, effectDestination int32
+	effectRepeat                    bool
+	tint                            [4]float32
+	alphaRef                        float32
+	blend, additive, noDepth        bool
+	uvOffset                        [2]float32
+	lightmap                        *Texture
 }
 
 type Scene3D struct {
+	dx11Mesh      func([]Vertex, []uint32) (*Mesh, error)
 	dx11Sky       bool
 	dx11Instances []M4
 	dx11Terrain   func(*Mesh, TerrainSplat, *Texture, *Texture, M4, bool, []TerrainRange) error

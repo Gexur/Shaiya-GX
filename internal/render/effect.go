@@ -12,6 +12,9 @@ type effectPassState struct {
 // Material changes keep their original order; no depth is written.
 func (s *Scene3D) BeginEffects() {
 	s.Begin()
+	if s.UsesDX11() {
+		return
+	}
 	if s.UsesVulkan() {
 		s.effectPass.active = s.vulkanFrame.Device().SupportsEffectBatches()
 		if s.effectPass.active {
@@ -28,6 +31,10 @@ func (s *Scene3D) BeginEffects() {
 }
 
 func (s *Scene3D) EndEffects() {
+	if s.UsesDX11() {
+		s.End()
+		return
+	}
 	if s.UsesVulkan() {
 		s.flushVulkanEffects()
 		s.effectPass = effectPassState{}
@@ -103,6 +110,12 @@ func (s *Scene3D) drawEffectBatch(m *Mesh, t *Texture, worlds []M4, colors [][4]
 			return
 		}
 	}
+	if s.UsesDX11() {
+		for i, world := range worlds {
+			s.drawEffect(m, t, world, colors[i], source, destination, clamp, true)
+		}
+		return
+	}
 	if s.UsesVulkan() {
 		if s.queueVulkanPackedEffect(m, t, worlds, colors, src, dst, !clamp, nil) {
 			return
@@ -174,7 +187,7 @@ func (s *Scene3D) DrawGroundItems(m *Mesh, t *Texture, worlds []M4, colors [][4]
 
 // DrawEffectMesh shares one GPU stream across every 3DE particle and cast.
 func (s *Scene3D) DrawEffectMesh(vertices []Vertex, indices []uint32, t *Texture, world M4, color [4]float32, source, destination int32) {
-	if s.UsesVulkan() {
+	if s.UsesDX11() || s.UsesVulkan() {
 		s.DrawEffectMeshBatch(vertices, indices, t, []M4{world}, [][4]float32{color}, source, destination)
 		return
 	}
@@ -190,6 +203,19 @@ func (s *Scene3D) DrawEffectMesh(vertices []Vertex, indices []uint32, t *Texture
 // particles, preserving their order and individual transforms and colors.
 func (s *Scene3D) DrawEffectMeshBatch(vertices []Vertex, indices []uint32, t *Texture, worlds []M4, colors [][4]float32, source, destination int32) {
 	if len(worlds) == 0 || len(worlds) != len(colors) {
+		return
+	}
+	if s.UsesDX11() {
+		if s.dx11Error != nil || t == nil || len(vertices) == 0 || len(indices) == 0 {
+			return
+		}
+		mesh, err := s.dx11Mesh(vertices, indices)
+		if err != nil {
+			s.dx11Error = err
+			return
+		}
+		defer mesh.Delete()
+		s.DrawEffectBatch(mesh, t, worlds, colors, source, destination)
 		return
 	}
 	if s.UsesVulkan() {
@@ -260,6 +286,13 @@ func (s *Scene3D) DrawEffect(m *Mesh, t *Texture, world M4, color [4]float32, so
 func (s *Scene3D) drawEffect(m *Mesh, t *Texture, world M4, color [4]float32, source, destination int32, clamp, checked bool) {
 	src, dst, ok := EFTBlend(source, destination)
 	if !ok || t == nil || m == nil || m.Count == 0 || (!checked && s.meshOccluded(m, world)) {
+		return
+	}
+	if s.UsesDX11() {
+		s.submitDX11Model(m, t, world, dx11ModelStyle{
+			tint: color, alphaRef: -1, effect: true,
+			effectSource: source, effectDestination: destination, effectRepeat: !clamp,
+		})
 		return
 	}
 	if s.UsesVulkan() {

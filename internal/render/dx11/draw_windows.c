@@ -95,7 +95,7 @@ HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format,
     return hr;
 }
 
-static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light, ID3D11ShaderResourceView *blocks, BOOL depth, int blend, BOOL repeat, const GXDX11DrawConstants *constants) {
+static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light, ID3D11ShaderResourceView *blocks, BOOL depth, int blend, BOOL repeat, const GXDX11DrawConstants *constants, ID3D11BlendState *custom_blend) {
     ID3D11DeviceContext *ctx = dx->context;
     const UINT stride = sizeof(GXDX11Vertex), offset = 0;
     const D3D11_VIEWPORT viewport = {0, 0, (float)dx->width, (float)dx->height, 0, 1};
@@ -116,9 +116,9 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_RSSetViewports(ctx, 1, &viewport);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? dx->depth : NULL);
     ID3D11DepthStencilState *depth_state = dx->no_depth;
-    if (depth) depth_state = blend >= 0 ? dx->read_depth : NULL;
+    if (depth) depth_state = (blend >= 0 || custom_blend) ? dx->read_depth : NULL;
     ID3D11DeviceContext_OMSetDepthStencilState(ctx, depth_state, 0);
-    ID3D11DeviceContext_OMSetBlendState(ctx, blend >= 0 ? dx->blend[blend] : NULL, NULL, UINT_MAX);
+    ID3D11DeviceContext_OMSetBlendState(ctx, custom_blend ? custom_blend : (blend >= 0 ? dx->blend[blend] : NULL), NULL, UINT_MAX);
 }
 
 static HRESULT stream_vertices(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count) {
@@ -156,7 +156,7 @@ HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
         .transform = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
         .tint = {1, 1, 1, 1},
     };
-    bind_draw(dx, dx->vertices, texture, NULL, NULL, NULL, depth, depth ? -1 : 0, FALSE, &constants);
+    bind_draw(dx, dx->vertices, texture, NULL, NULL, NULL, depth, depth ? -1 : 0, FALSE, &constants, NULL);
     ID3D11DeviceContext_Draw(dx->context, count, 0);
     return S_OK;
 }
@@ -187,11 +187,50 @@ HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices) {
     return S_OK;
 }
 
+static D3D11_BLEND alpha_factor(D3D11_BLEND factor) {
+    switch (factor) {
+    case D3D11_BLEND_SRC_COLOR: return D3D11_BLEND_SRC_ALPHA;
+    case D3D11_BLEND_INV_SRC_COLOR: return D3D11_BLEND_INV_SRC_ALPHA;
+    case D3D11_BLEND_DEST_COLOR: return D3D11_BLEND_DEST_ALPHA;
+    case D3D11_BLEND_INV_DEST_COLOR: return D3D11_BLEND_INV_DEST_ALPHA;
+    case D3D11_BLEND_SRC_ALPHA_SAT: return D3D11_BLEND_ONE;
+    default: return factor;
+    }
+}
+
+static HRESULT effect_blend(GXDX11 *dx, int source, int destination, ID3D11BlendState **out) {
+    const D3D11_BLEND factors[] = {
+        D3D11_BLEND_ZERO, D3D11_BLEND_ONE, D3D11_BLEND_SRC_COLOR, D3D11_BLEND_INV_SRC_COLOR,
+        D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_DEST_ALPHA,
+        D3D11_BLEND_INV_DEST_ALPHA, D3D11_BLEND_DEST_COLOR, D3D11_BLEND_INV_DEST_COLOR,
+        D3D11_BLEND_SRC_ALPHA_SAT,
+    };
+    if (source < 0 || destination < 0 || source >= (int)ARRAYSIZE(factors) || destination >= 10) return E_INVALIDARG;
+    ID3D11BlendState **cached = &dx->effect_blend[source][destination];
+    if (!*cached) {
+        const D3D11_BLEND_DESC desc = {.RenderTarget = {{
+            .BlendEnable = TRUE,
+            .SrcBlend = factors[source], .DestBlend = factors[destination], .BlendOp = D3D11_BLEND_OP_ADD,
+            .SrcBlendAlpha = alpha_factor(factors[source]), .DestBlendAlpha = alpha_factor(factors[destination]),
+            .BlendOpAlpha = D3D11_BLEND_OP_ADD, .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
+        }}};
+        HRESULT hr = ID3D11Device_CreateBlendState(dx->device, &desc, cached);
+        if (FAILED(hr)) return hr;
+    }
+    *out = *cached;
+    return S_OK;
+}
+
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
-    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth) {
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
-    bind_draw(dx, vertex, texture, NULL, light, NULL, !no_depth, blend, repeat, constants);
+    ID3D11BlendState *custom_blend = NULL;
+    if (source >= 0) {
+        HRESULT hr = effect_blend(dx, source, destination, &custom_blend);
+        if (FAILED(hr)) return hr;
+    }
+    bind_draw(dx, vertex, texture, NULL, light, NULL, !no_depth, blend, repeat, constants, custom_blend);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
     ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
     return S_OK;
@@ -202,7 +241,7 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
     const GXDX11Range *ranges, UINT range_count) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
-    bind_draw(dx, vertex, tile, mask, light, blocks, TRUE, blend ? 0 : -1, TRUE, constants);
+    bind_draw(dx, vertex, tile, mask, light, blocks, TRUE, blend ? 0 : -1, TRUE, constants, NULL);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
     if (range_count == 0) {
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
@@ -224,7 +263,7 @@ HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT coun
     if (blend >= ARRAYSIZE(dx->blend)) return E_INVALIDARG;
     HRESULT hr = stream_vertices(dx, vertices, count);
     if (FAILED(hr)) return hr;
-    bind_draw(dx, dx->vertices, texture, mask, NULL, NULL, FALSE, (int)blend, repeat, constants);
+    bind_draw(dx, dx->vertices, texture, mask, NULL, NULL, FALSE, (int)blend, repeat, constants, NULL);
     ID3D11DeviceContext_Draw(dx->context, count, 0);
     return S_OK;
 }

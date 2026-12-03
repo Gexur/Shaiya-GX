@@ -66,7 +66,8 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 	}
 	if err := device.DrawMesh(native, diffuse, clipFromObject, dx11.MeshStyle{
 		Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
-		Repeat: texture != nil && texture.repeat, NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
+		Repeat:      style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
+		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination, NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
 	}); err != nil {
 		return err
 	}
@@ -79,6 +80,9 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var terrainRanges []dx11.IndexRange
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11Mesh: func(vertices []Vertex, indices []uint32) (*Mesh, error) {
+			return NewDX11Mesh(device, vertices, indices)
+		},
 		dx11Terrain: func(mesh *Mesh, layer TerrainSplat, light, blocks *Texture, transform M4, first bool, ranges []TerrainRange) error {
 			native, ok := mesh.alternate.(*dx11.Mesh)
 			if !ok {

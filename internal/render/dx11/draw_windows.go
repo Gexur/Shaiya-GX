@@ -164,15 +164,17 @@ func (m *Mesh) Close() {
 }
 
 type MeshStyle struct {
-	UVOffset  [2]float32
-	Lightmap  *Texture
-	NoDepth   bool
-	Additive  bool
-	Tint      [4]float32
-	AlphaRef  float32
-	Blend     bool
-	Repeat    bool
-	BoneCount uint32
+	EffectBlend                     bool
+	EffectSource, EffectDestination int32
+	UVOffset                        [2]float32
+	Lightmap                        *Texture
+	NoDepth                         bool
+	Additive                        bool
+	Tint                            [4]float32
+	AlphaRef                        float32
+	Blend                           bool
+	Repeat                          bool
+	BoneCount                       uint32
 }
 
 // DrawMesh transforms object positions with a column-major matrix and depth-tests the result.
@@ -211,7 +213,21 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if texture != nil {
 		diffuse = texture.view
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth))
+	source, destination := C.int(-1), C.int(-1)
+	if style.EffectBlend {
+		source, destination = C.int(style.EffectSource), C.int(style.EffectDestination)
+		switch source {
+		case 11:
+			source, destination = 4, 5
+		case 12:
+			source, destination = 5, 4
+		default:
+			if destination >= 11 {
+				destination -= 7
+			}
+		}
+	}
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth, source, destination))
 }
 
 type SpriteStyle struct {

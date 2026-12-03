@@ -151,8 +151,6 @@ func (s *LoginScene) Draw(r *render.Scene3D, aspect float32) {
 		}
 	}
 	s.World.DrawTranslucentVANI(r)
-	if !r.UsesDX11() {
-		s.World.DrawMapEffects(r, eye)
-	}
+	s.World.DrawMapEffects(r, eye)
 	r.End()
 }

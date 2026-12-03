@@ -591,7 +591,7 @@ func (x *Effect) submitDraw(s *render.Scene3D) {
 			var cached *render.EffectGeometry
 			if s.UsesVulkan() {
 				cached = x.geometryCache.VulkanGeometry(s, g.id, g.vertices, g.indices, len(g.vertices)*len(g.source.Frames), g.keyVertexData)
-			} else {
+			} else if !s.UsesDX11() {
 				cached = x.geometryCache.GLGeometry(s, g.id, g.vertices, g.indices, len(g.vertices)*len(g.source.Frames), g.keyVertexData)
 			}
 			if cached != nil {

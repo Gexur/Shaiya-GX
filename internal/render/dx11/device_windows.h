@@ -24,6 +24,7 @@ typedef struct {
     ID3D11DepthStencilState *no_depth;
     ID3D11DepthStencilState *read_depth;
     ID3D11BlendState *blend[3];
+    ID3D11BlendState *effect_blend[11][11];
     UINT vertex_capacity;
     DXGI_ADAPTER_DESC adapter;
     UINT width;
@@ -79,7 +80,7 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
-    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth);
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
