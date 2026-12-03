@@ -48,6 +48,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	cfg := Config{ParityCapture: true}
 	clear := [4]float32{0, 0, 0, 1}
 	var draw func(*App) error
+	var finish func() error
 	var adapter string
 	switch api {
 	case "dx11":
@@ -61,11 +62,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 			if err := device.Clear(clear); err != nil {
 				return err
 			}
-			if err := a.DrawDX11(width, height); err != nil {
-				return err
-			}
-			return device.Finish()
+			return a.DrawDX11(width, height)
 		}
+		finish = device.Finish
 	case "vulkan":
 		device, err := vulkan.Open(false)
 		if err != nil {
@@ -96,6 +95,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 			gl.ClearDepth(1)
 			gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 			a.Draw(width, height)
+			return nil
+		}
+		finish = func() error {
 			gl.Finish()
 			if code := gl.GetError(); code != gl.NO_ERROR {
 				return fmt.Errorf("OpenGL frame error %#x", code)
@@ -144,14 +146,24 @@ func TestWindowsRendererComparison(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	wait := func() {
+		t.Helper()
+		if finish != nil {
+			if err := finish(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	for i := 0; i < 500 && !a.SceneReady(); i++ {
 		step()
+		wait()
 	}
 	if !a.SceneReady() {
 		t.Fatal("fixture did not finish loading")
 	}
 	for range 120 {
 		step()
+		wait()
 	}
 	cached := 0
 	for _, actor := range a.wv.actors {
@@ -177,12 +189,31 @@ func TestWindowsRendererComparison(t *testing.T) {
 		return value
 	}
 	values := make([]float64, n)
+	var submission, completionWait []float64
+	if finish != nil {
+		submission, completionWait = make([]float64, n), make([]float64, n)
+	}
+	msPerTick := 1000 / float64(ticksPerSecond)
 	for i := range values {
 		start := ticks()
 		step()
-		values[i] = float64(ticks()-start) * 1000 / float64(ticksPerSecond)
+		if finish != nil {
+			submitted := ticks()
+			wait()
+			done := ticks()
+			submission[i] = float64(submitted-start) * msPerTick
+			completionWait[i] = float64(done-submitted) * msPerTick
+			values[i] = float64(done-start) * msPerTick
+		} else {
+			values[i] = float64(ticks()-start) * msPerTick
+		}
 	}
 	r := clientMeasureSummary(values)
 	t.Logf("api=%s adapter=%q target=%dx%d actors=%d frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
 		api, adapter, width, height, actors, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+	if finish != nil {
+		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)
+		t.Logf("submission_p50_ms=%.3f submission_p95_ms=%.3f completion_wait_p50_ms=%.3f completion_wait_p95_ms=%.3f draw_calls=%d",
+			cpu.P50, cpu.P95, wait.P50, wait.P95, render.DrawCalls())
+	}
 }
