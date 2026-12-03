@@ -43,10 +43,12 @@ func TestDX11FieldTerrain(t *testing.T) {
 	}
 	decoder := NewAssets(arc)
 	var tile decodedTexture
+	var tileSize float32
 	for _, layer := range field.Layers {
 		if layer.Texture != "" {
 			tile = decoder.readTexture("Terrain/Detail/" + DDSName(path.Base(layer.Texture)))
 			if tile.err == nil {
+				tileSize = layer.TileSize
 				break
 			}
 		}
@@ -94,7 +96,13 @@ func TestDX11FieldTerrain(t *testing.T) {
 	scene := render.NewDX11Scene3D(device)
 	scene.View, scene.Proj = view, projection
 	scene.Begin()
-	scene.DrawModel(mesh, texture, render.Identity(), 0, false)
+	mask := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{255, 255, 255, 255}}}, false)
+	if !mask.Valid() {
+		t.Fatalf("upload terrain mask: %v", assets.RenderError())
+	}
+	defer mask.Delete()
+	scene.SetTerrainRanges([]render.TerrainRange{{Count: uint32(len(indices))}})
+	scene.DrawTerrainSplats(mesh, []render.TerrainSplat{{Tile: texture, Mask: mask, TileSize: tileSize}}, nil, nil, 1)
 	scene.End()
 	if err := scene.DX11Error(); err != nil {
 		t.Fatal(err)

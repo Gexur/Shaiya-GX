@@ -10,6 +10,7 @@ struct Fragment {
     float2 uv : TEXCOORD0;
     float4 color : COLOR0;
     nointerpolation float flatColor : TEXCOORD1;
+    float2 worldXZ : TEXCOORD2;
 };
 
 cbuffer DrawConstants : register(b0) {
@@ -20,11 +21,18 @@ cbuffer DrawConstants : register(b0) {
     float portrait;
     float padding;
     float4 circle;
+    float tileSize;
+    float hasLight;
+    uint layerBit;
+    float reserved;
 };
 
 Texture2D diffuse : register(t0);
 Texture2D portraitMask : register(t1);
+Texture2D terrainLight : register(t2);
+Texture2D terrainBlocks : register(t3);
 SamplerState diffuseSampler : register(s0);
+SamplerState clampSampler : register(s1);
 
 Fragment vertex_main(Vertex vertex) {
     Fragment output;
@@ -32,10 +40,25 @@ Fragment vertex_main(Vertex vertex) {
     output.uv = vertex.uv;
     output.color = vertex.color;
     output.flatColor = vertex.flatColor;
+    output.worldXZ = vertex.position.xz;
     return output;
 }
 
 float4 pixel_main(Fragment fragment) : SV_TARGET {
+    if (tileSize > 0.0) {
+        if (layerBit != 0) {
+            uint width, height;
+            terrainBlocks.GetDimensions(width, height);
+            int2 block = clamp((int2)(fragment.worldXZ / 32.0), int2(0, 0), int2(width, height) - 1);
+            uint bits = (uint)round(terrainBlocks.Load(int3(block, 0)).r * 255.0);
+            if ((bits & layerBit) == 0) discard;
+        }
+        float alpha = portraitMask.Sample(clampSampler, fragment.uv).a;
+        clip(alpha - alphaRef);
+        float3 tile = diffuse.Sample(diffuseSampler, fragment.worldXZ / tileSize).rgb;
+        if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
+        return float4(tile, alphaRef < 0.0 ? 1.0 : alpha);
+    }
     float4 sampleColor = diffuse.Sample(diffuseSampler, fragment.uv);
     if (portrait != 0) {
         float2 dx = ddx(fragment.uv);

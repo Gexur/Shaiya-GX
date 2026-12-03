@@ -228,3 +228,51 @@ func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style Sp
 		(*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
 		texture.view, maskView, &constants, C.UINT(style.Blend), repeat))
 }
+
+type IndexRange struct {
+	First, Count uint32
+}
+
+type TerrainStyle struct {
+	TileSize float32
+	LayerBit uint32
+	Base     bool
+}
+
+// DrawTerrain binds the section material once and draws its visible cell ranges.
+func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, transform [16]float32, style TerrainStyle, ranges []IndexRange) error {
+	if mesh == nil || mesh.vertex == nil || tile == nil || tile.view == nil ||
+		mask == nil || mask.view == nil || style.TileSize <= 0 {
+		return fmt.Errorf("DX11 terrain requires a mesh, mask, tile and positive tile size")
+	}
+	constants := C.GXDX11DrawConstants{tile_size: C.float(style.TileSize), alpha_ref: 7.5 / 255}
+	for i, value := range transform {
+		constants.transform[i] = C.float(value)
+	}
+	var lightView, blocksView *C.ID3D11ShaderResourceView
+	if light != nil && light.view != nil {
+		constants.has_light = 1
+		lightView = light.view
+	}
+	if blocks != nil && blocks.view != nil {
+		constants.layer_bit = C.UINT(style.LayerBit)
+		blocksView = blocks.view
+	}
+	blend := C.BOOL(1)
+	if style.Base {
+		blend = 0
+		constants.alpha_ref = -1
+		constants.layer_bit = 0
+	}
+	var nativeRanges *C.GXDX11Range
+	if len(ranges) != 0 {
+		for _, span := range ranges {
+			if span.First > uint32(mesh.count) || span.Count > uint32(mesh.count)-span.First {
+				return fmt.Errorf("DX11 terrain range %v exceeds mesh index count %d", span, mesh.count)
+			}
+		}
+		nativeRanges = (*C.GXDX11Range)(unsafe.Pointer(&ranges[0]))
+	}
+	return check("draw terrain", C.gx_dx11_draw_terrain(&d.native, mesh.vertex, mesh.index, mesh.count,
+		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges))))
+}

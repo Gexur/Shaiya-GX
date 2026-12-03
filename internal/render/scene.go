@@ -10,8 +10,10 @@ import (
 
 // Scene3D holds the shared 3D program and per-frame camera state.
 type Scene3D struct {
-	dx11Model func(*Mesh, *Texture, M4, float32, bool) error
-	dx11Error error
+	dx11Terrain func(*Mesh, TerrainSplat, *Texture, *Texture, M4, bool, []TerrainRange) error
+	dx11Ranges  []TerrainRange
+	dx11Model   func(*Mesh, *Texture, M4, float32, bool) error
+	dx11Error   error
 
 	LimitCrowdUploads     bool
 	coreEffectUploadBytes int
@@ -291,6 +293,10 @@ func (s *Scene3D) drawVisibleModel(m *Mesh, t *Texture, world M4, alphaRef float
 
 // DrawTerrainLayer draws one layer pass: first opaque, later alpha-blended.
 func (s *Scene3D) DrawTerrainLayer(m *Mesh, layer TerrainSplat, light, layerBlocks *Texture, first bool) {
+	if s.dx11Terrain != nil {
+		s.submitDX11Terrain(m, layer, light, layerBlocks, first, nil)
+		return
+	}
 	if s.UsesVulkan() {
 		s.queueVulkanTerrain(m, layer, light, layerBlocks, first, nil)
 		return

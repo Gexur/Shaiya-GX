@@ -17,7 +17,13 @@ func (s *fieldStream) loadMaterial(sx, sz int) Section {
 
 func (w *World) loadTerrainLayerBlocks(a *Assets) {
 	if side, blocks := w.WLD.TerrainLayerBlocks(); side > 0 {
-		if a.vulkan == nil {
+		if a.alternate != nil {
+			pixels := make([]byte, len(blocks)*4)
+			for i, bits := range blocks {
+				pixels[i*4] = bits
+			}
+			w.terrainLayerBlocks = a.uploadTexture(img.Texture{RGBA: &img.RGBA{W: side, H: side, Pix: pixels}}, false)
+		} else if a.vulkan == nil {
 			w.terrainLayerBlocks = render.UploadTerrainLayerBlocks(side, blocks)
 		} else {
 			texture, err := render.UploadVulkanTerrainLayerBlocks(a.vulkan.device, side, blocks)

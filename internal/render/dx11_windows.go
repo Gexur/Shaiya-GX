@@ -73,8 +73,26 @@ func DrawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 
 // NewDX11Scene3D uses the common camera and model submission path.
 func NewDX11Scene3D(device *dx11.Device) *Scene3D {
+	var terrainRanges []dx11.IndexRange
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11Terrain: func(mesh *Mesh, layer TerrainSplat, light, blocks *Texture, transform M4, first bool, ranges []TerrainRange) error {
+			native, ok := mesh.alternate.(*dx11.Mesh)
+			if !ok {
+				return fmt.Errorf("DX11 terrain requires a DX11 mesh")
+			}
+			terrainRanges = slices.Grow(terrainRanges[:0], len(ranges))[:len(ranges)]
+			for i, span := range ranges {
+				terrainRanges[i] = dx11.IndexRange{First: span.First, Count: span.Count}
+			}
+			if err := device.DrawTerrain(native, dx11Texture(layer.Tile), dx11Texture(layer.Mask),
+				dx11Texture(light), dx11Texture(blocks), transform,
+				dx11.TerrainStyle{TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges); err != nil {
+				return err
+			}
+			drawCalls += max(1, len(ranges))
+			return nil
+		},
 		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, alphaRef float32, blend bool) error {
 			return DrawDX11Mesh(device, mesh, texture, clipFromObject, [4]float32{1, 1, 1, 1}, alphaRef, blend)
 		},
@@ -120,3 +138,11 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 }
 
 func (s *Sprites) DX11Error() error { return s.dx11Error }
+
+func dx11Texture(texture *Texture) *dx11.Texture {
+	if texture == nil {
+		return nil
+	}
+	native, _ := texture.alternate.(*dx11.Texture)
+	return native
+}

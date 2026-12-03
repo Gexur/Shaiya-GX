@@ -50,6 +50,10 @@ typedef struct {
     float portrait;
     float padding;
     float circle[4];
+    float tile_size;
+    float has_light;
+    UINT layer_bit;
+    float reserved;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -58,6 +62,12 @@ HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format,
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
 HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
     const UINT *indices, UINT index_count, ID3D11Buffer **vertex, ID3D11Buffer **index);
+typedef struct { UINT first, count; } GXDX11Range;
+
+HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index, UINT count,
+    ID3D11ShaderResourceView *tile, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light,
+    ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
+    const GXDX11Range *ranges, UINT range_count);
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, const GXDX11DrawConstants *constants, BOOL blend, BOOL repeat);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);

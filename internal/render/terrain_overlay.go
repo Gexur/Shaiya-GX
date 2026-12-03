@@ -62,7 +62,7 @@ func (s *Scene3D) DrawTerrainSplats(m *Mesh, layers []TerrainSplat, light, layer
 		s.drawTerrainRanges(m, base, light, nil, true, ranges)
 	}
 	layers = layers[1:]
-	if !s.drawTerrainOverlays(m, layers, light, layerBlocks, ranges) {
+	if s.dx11Terrain != nil || !s.drawTerrainOverlays(m, layers, light, layerBlocks, ranges) {
 		for _, layer := range layers {
 			if ranges == 0 {
 				s.DrawTerrainLayer(m, layer, light, layerBlocks, false)
@@ -71,7 +71,9 @@ func (s *Scene3D) DrawTerrainSplats(m *Mesh, layers []TerrainSplat, light, layer
 			}
 		}
 	}
-	s.drawTerrainHalo(m, ranges)
+	if s.dx11Terrain == nil {
+		s.drawTerrainHalo(m, ranges)
+	}
 }
 
 func (s *Scene3D) drawTerrainOverlays(m *Mesh, layers []TerrainSplat, light, layerBlocks *Texture, ranges int) bool {
@@ -193,3 +195,9 @@ void main() {
  }
  frag=c;
 }`
+
+func (s *Scene3D) submitDX11Terrain(m *Mesh, layer TerrainSplat, light, blocks *Texture, first bool, ranges []TerrainRange) {
+	if m != nil && m.Count != 0 && s.dx11Error == nil {
+		s.dx11Error = s.dx11Terrain(m, layer, light, blocks, s.modelView(Identity()).Mul(s.projection), first, ranges)
+	}
+}
