@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/catalogfiles"
 	"github.com/Spelunkern/Shaiya-GX/internal/gameini"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
@@ -16,11 +17,19 @@ func TestSafeZonesImportedCamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	zones, err := parseSafeZones(ini, map[uint16]ZoneConfig{45: {}, 46: {}, 47: {}})
+	maps, err := catalogfiles.Read(filepath.Join("..", "..", "data", "game", catalogfiles.Map), catalogfiles.ParseMap)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for mapID, want := range map[uint16]int{45: 4, 46: 2, 47: 4} {
+	config, err := buildMapProperties(maps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zones, err := parseSafeZones(ini, config.Zones)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for mapID, want := range map[uint16]int{45: 4, 46: 2, 47: 4, 59: 1, 61: 1} {
 		if got := len(zones[mapID]); got != want {
 			t.Fatalf("map %d has %d combat zones, want %d", mapID, got, want)
 		}

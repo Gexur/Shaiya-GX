@@ -23,8 +23,8 @@ The [gx-v0.1.28 complete portable build](https://drive.google.com/file/d/1BzxHvy
 bundles the Windows and Linux clients, GX Server, game data, a development
 database for local play, and tools including GX Studio. Everything is ready
 to use after extraction. You can get started without building from source
-or setting up a separate database. The Direct3D 11 fallback described below
-applies to builds from the current source.
+or setting up a separate database. Install the latest GitHub binary update
+to use the Direct3D 11 fallback described below.
 
 1. Extract the entire package to a writable folder. Keep `Client/` and
    `Server/` intact.

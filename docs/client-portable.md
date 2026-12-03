@@ -38,6 +38,10 @@ development seed and the offline mount-definition migration tool.
 
 The [GitHub combined binary portable](https://github.com/Spelunkern/Shaiya-GX/releases/latest/download/gx-portable-linux-windows.tar.gz)
 has the same `Client/` and `Server/` layout, with fonts, server maps and the development seed.
+Starting with gx-v0.1.29, the server packages include 75 SVMAP files and
+a refreshed test database from the development installation. On a fresh
+start GX Server copies the seed into its writable runtime. Existing
+installations keep their runtime database when upgraded.
 Supply loose client data matching the binary release. Original client
 resources are not included in the source repository or GitHub binary archives.
 
@@ -45,7 +49,7 @@ resources are not included in the source repository or GitHub binary archives.
 
 Both executables can share the same folder and `data/` directory. Keep the included licenses and notices when redistributing. Start GX Server separately, then open the executable for your OS. The client defaults to login address 127.0.0.1:31000; use `-login IP:PORT` and `-world-port PORT` for another server. Fonts are external resources in `data/fonts/`, including lazy Unicode and colour-emoji fallbacks. Preserve that directory and its license files with the data pack. Vorbis decoding is built in. No launcher, Go installation or media tools are needed.
 
-The current Windows source builds default to Vulkan 1.3 and switch to Direct3D 11
+Starting with gx-v0.1.29, Windows builds default to Vulkan 1.3 and switch to Direct3D 11
 if Vulkan cannot start. There is no in-game selector. To choose one, set
 `RENDERER=AUTO`, `RENDERER=VULKAN` or `RENDERER=DX11` under `[GX]` in
 `CONFIG.INI`, or use the `-renderer` flag for one launch. Explicit modes
