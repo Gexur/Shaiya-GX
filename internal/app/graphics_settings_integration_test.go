@@ -37,7 +37,7 @@ func TestAAAppliesAfterRestartGL(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer arc.Close()
-	cfg := Config{RememberLayout: true, DisplayModes: win.DisplayModes, CurrentDisplayMode: win.CurrentDisplayMode, ApplyDisplayMode: win.ApplyDisplayMode}
+	cfg := Config{RememberLayout: true, DisplayModes: win.DisplayModes, CurrentDisplayMode: win.CurrentDisplayMode, ApplyDisplayMode: win.ApplyDisplay}
 	for _, mode := range []bool{false, true} {
 		a, e := New(cfg, arc)
 		if e != nil {

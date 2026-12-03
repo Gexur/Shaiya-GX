@@ -35,7 +35,7 @@ func TestDisplayOptionsPopupGL(t *testing.T) {
 	var applied []platform.DisplayMode
 	cfg := Config{DisplayModes: func() []platform.DisplayMode {
 		return []platform.DisplayMode{{Width: 800, Height: 600}, {Width: 1024, Height: 768}, {Width: 1280, Height: 720}, {Width: 1920, Height: 1080}}
-	}, ApplyDisplayMode: func(m platform.DisplayMode) error { applied = append(applied, m); return nil }}
+	}, ApplyDisplayMode: func(m platform.DisplayMode, _ platform.ScreenMode) error { applied = append(applied, m); return nil }}
 	a, err := New(cfg, arc)
 	if err != nil {
 		t.Fatal(err)
