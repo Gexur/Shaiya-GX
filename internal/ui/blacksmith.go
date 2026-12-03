@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/Spelunkern/Shaiya-GX/internal/forgecost"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
@@ -66,7 +67,8 @@ func NewBlacksmith(t Textures) (*Blacksmith, error) {
 	v.enchant = Button{Tex: enchantSheet, OffX: 348, OffY: 374, DrawW: 128, DrawH: 32, HitW: 65, HitH: 27, UV: npcVerticalUV}
 	remodel := ld.get("Btn_Remodeling.png")
 	v.compose = Button{Tex: remodel, OffX: 351, OffY: 390, DrawW: 128, DrawH: 32, HitW: 65, HitH: 27, UV: npcVerticalUV}
-	// repair_button1 holds Repair All and Cancel side by side; only Cancel is used.
+	// repair_button1 holds the Recreation menu button (the retired Repair All
+	// cells, redrawn) and Cancel side by side.
 	cancel := ld.get("repair_button1.png")
 	cancelButton := func(x, y int) Button {
 		b := Button{Tex: cancel, OffX: x, OffY: y, DrawW: 128, DrawH: 32, HitW: 66, HitH: 26}
@@ -76,7 +78,10 @@ func NewBlacksmith(t Textures) (*Blacksmith, error) {
 		return b
 	}
 	v.back = cancelButton(97, 302)
-	v.menu[0] = Button{Tex: remodel, OffX: 32, OffY: 295, DrawW: 128, DrawH: 32, HitW: 96, HitH: 26, UV: npcVerticalUV}
+	v.menu[0] = Button{Tex: cancel, OffX: 31, OffY: 295, DrawW: 128, DrawH: 32, HitW: 96, HitH: 27}
+	for i, row := range []int{0, 1, 3, 3, 2} {
+		v.menu[0].UV[i] = UV{0, float32(row) / 4, .5, float32(row+1) / 4}
+	}
 	v.menu[1] = cancelButton(148, 295)
 	v.menu[1].HitW = 66
 	v.menu[2] = Button{Tex: ld.get("repair_button3.png"), OffX: 31, OffY: 357, DrawW: 128, DrawH: 32, HitW: 96, HitH: 27, UV: npcVerticalUV}
@@ -204,21 +209,18 @@ func (v *Blacksmith) Draw(s render.QuadDrawer, f *Font, w, h int, name, welcome 
 		for i := range v.menu {
 			v.menu[i].Draw(s)
 		}
-		if busy {
-			f.Draw(s, Tr(12259), x+20, y+270, white, 208)
-		}
 		v.menuClose.Draw(s)
 		return
 	}
 	frame := v.frame
-	text := Tr(12364)
+	text := Tr(5506) // the native texts of 0x4ad1d0, 0x494d00 and 0x4e0910
 	switch v.Mode {
 	case ForgeLapis:
 		frame = v.lapis
-		text = Tr(12365)
+		text = Tr(5178)
 	case ForgeEnchant:
 		frame = v.enchantFrame
-		text = Tr(12366)
+		text = Trf(5420, forgecost.Gold(96), forgecost.Gold(40)) // native fixed amounts
 	}
 	s.Draw(frame, float32(x), float32(y), 512, 446, 0, 0, 1, 446.0/512, white)
 	lines := wrapLines(f, text, 193)
@@ -237,9 +239,6 @@ func (v *Blacksmith) Draw(s render.QuadDrawer, f *Font, w, h int, name, welcome 
 		v.enchant.Draw(s)
 	case ForgeRemake:
 		v.compose.Draw(s)
-	}
-	if busy {
-		f.Draw(s, Tr(12259), x+26, y+265, white, 208)
 	}
 	v.close.Draw(s)
 }

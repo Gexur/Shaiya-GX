@@ -54,7 +54,7 @@ func (a *App) drawBlacksmithDetails(w, h int) {
 		it := a.state.Inventory[a.blacksmith.keys[1]]
 		if d := a.forgeDefinition(it); d != nil && it.Type == 95 {
 			line := fmt.Sprintf("Gold: %d", forgecost.Gold(d.ReqIg))
-			a.font.Draw(a.sprites, line, x+26, y+181, [4]float32{1, 1, 0, 1}, 202)
+			a.font.Draw(a.sprites, line, x+26, y+265, [4]float32{1, 1, 0, 1}, 202)
 		}
 	}
 	if a.blacksmithUI.Mode == ui.ForgeEnchant && a.blacksmith.selected[0] && a.blacksmith.quote.known {
@@ -78,7 +78,7 @@ func (a *App) drawBlacksmithDetails(w, h int) {
 	if it, ok, ghost := a.blacksmithHoveredItem(a.lastMouseX-x, a.lastMouseY-y); ok {
 		if d := a.itemsItem(it.Type, it.TypeID); d != nil {
 			a.drawItemDetails(d, &it, it.Count, 0, 0, w, h, a.itemOwnPrice(d))
-			if ghost {
+			if ghost && it.Type == 30 { // a linked lapis without effect
 				a.tooltipMuted = true
 				for i := range a.tooltip {
 					a.tooltip[i].color = [4]float32{.6, .6, .6, 1}

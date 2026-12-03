@@ -642,10 +642,8 @@ case proto.ItemBagToBag:
 			a.forgeResult(v.success)
 			if v.noGold {
 				a.insufficientForgeGold(0, v.cost, 10102)
-			} else if v.success {
-				a.questMessageID(12059)
 			} else {
-				a.questMessageID(12060)
+				a.announceEnchant()
 			}
 		}
 ```
