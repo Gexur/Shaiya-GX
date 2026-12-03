@@ -37,6 +37,7 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
+	dx11Capture      func(int, int, func()) (*Texture, error)
 	dx11InstanceData []dx11Instance
 	dx11Viewport     func(int, int, int, int, func()) error
 	dx11Clear        func([4]float32) error

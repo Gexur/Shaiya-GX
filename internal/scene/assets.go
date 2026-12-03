@@ -90,10 +90,19 @@ func NewAssets(a *archive.Archive) *Assets {
 }
 
 type alternateAssetDevice struct {
-	skin    func([]render.SkinVertex, []uint32) (*render.SkinMesh, error)
-	mesh    func([]render.Vertex, []uint32) (*render.Mesh, error)
-	texture func(img.Texture, bool) (*render.Texture, error)
-	err     error
+	skin         func([]render.SkinVertex, []uint32) (*render.SkinMesh, error)
+	mesh         func([]render.Vertex, []uint32) (*render.Mesh, error)
+	texture      func(img.Texture, img.Texture, bool) (*render.Texture, error)
+	prepareWorld func(img.Texture) (img.Texture, error)
+	err          error
+}
+
+func (d *alternateAssetDevice) uploadTexture(source, pixels img.Texture, world bool) *render.Texture {
+	texture, err := d.texture(source, pixels, world)
+	if err != nil && d.err == nil {
+		d.err = err
+	}
+	return texture
 }
 
 type assetDevice struct {
@@ -203,12 +212,19 @@ func (g *assetDevice) prepareWorldTexture(source img.Texture) (img.Texture, erro
 }
 
 func (s *Assets) uploadTexture(source img.Texture, world bool) *render.Texture {
-	if s.alternate != nil {
-		texture, err := s.alternate.texture(source, world)
-		if err != nil && s.alternate.err == nil {
-			s.alternate.err = err
+	if d := s.alternate; d != nil {
+		pixels := source
+		if world {
+			var err error
+			pixels, err = d.prepareWorld(source)
+			if err != nil {
+				if d.err == nil {
+					d.err = err
+				}
+				return nil
+			}
 		}
-		return texture
+		return d.uploadTexture(source, pixels, world)
 	}
 	if s.vulkan == nil {
 		if world {

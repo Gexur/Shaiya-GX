@@ -130,3 +130,24 @@ func (d *Device) PollHover(slot int) (value float32, ready bool, err error) {
 	result := C.gx_dx11_poll_hover(&d.native, C.UINT(slot), &sample)
 	return float32(sample), result == C.S_OK, check("poll hover depth", result)
 }
+
+// CaptureTexture renders a retained color texture using a private depth buffer.
+func (d *Device) CaptureTexture(width, height int, draw func()) (*Texture, error) {
+	if d.native.target == nil || !validSize(width, height) || d.native.preview_viewport.Width != 0 {
+		return nil, fmt.Errorf("DX11 texture capture requires an open target and valid size outside a preview")
+	}
+	var capture C.GXDX11Capture
+	if err := check("begin texture capture", C.gx_dx11_begin_capture(&d.native, C.UINT(width), C.UINT(height), &capture)); err != nil {
+		return nil, err
+	}
+	var texture *Texture
+	defer func() {
+		C.gx_dx11_end_capture(&d.native, &capture)
+		if texture == nil {
+			C.gx_dx11_release_texture(capture.texture)
+		}
+	}()
+	draw()
+	texture = &Texture{view: capture.texture}
+	return texture, nil
+}

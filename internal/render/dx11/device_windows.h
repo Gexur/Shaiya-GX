@@ -42,6 +42,15 @@ typedef struct {
     UINT height;
 } GXDX11;
 
+typedef struct {
+    ID3D11RenderTargetView *target;
+    ID3D11DepthStencilView *depth;
+    ID3D11ShaderResourceView *texture;
+    UINT width, height;
+} GXDX11Capture;
+
+HRESULT gx_dx11_begin_capture(GXDX11 *dx, UINT width, UINT height, GXDX11Capture *capture);
+void gx_dx11_end_capture(GXDX11 *dx, GXDX11Capture *capture);
 HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height);
 HRESULT gx_dx11_resize(GXDX11 *dx, UINT width, UINT height);
 HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a);

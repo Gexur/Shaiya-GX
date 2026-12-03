@@ -7,6 +7,9 @@ import (
 )
 
 func (s *Scene3D) CaptureTexture(w, h int, draw func()) (*Texture, error) {
+	if s.UsesDX11() {
+		return s.dx11Capture(w, h, draw)
+	}
 	if !s.UsesVulkan() {
 		return CaptureTexture(w, h, draw)
 	}

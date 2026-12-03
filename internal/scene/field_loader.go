@@ -142,7 +142,9 @@ func (l *fieldLoader) reset() {
 func (w *World) EnableAsyncStreaming() {
 	if w.stream != nil && w.stream.loader == nil {
 		var prepareTexture func(img.Texture) (img.Texture, error)
-		if graphics := w.stream.assets.vulkan; graphics != nil {
+		if graphics := w.stream.assets.alternate; graphics != nil {
+			prepareTexture = graphics.prepareWorld
+		} else if graphics := w.stream.assets.vulkan; graphics != nil {
 			prepareTexture = graphics.prepareWorldTexture
 		} else {
 			prepareTexture = func(source img.Texture) (img.Texture, error) {
@@ -219,7 +221,9 @@ func (s *fieldStream) pollAssets(deadline time.Time) {
 				var tex *render.Texture
 				if result.err == nil {
 					t := time.Now()
-					if graphics := s.assets.vulkan; graphics != nil {
+					if graphics := s.assets.alternate; graphics != nil {
+						tex = graphics.uploadTexture(result.texture, result.mipChain, true)
+					} else if graphics := s.assets.vulkan; graphics != nil {
 						var err error
 						tex, err = render.UploadVulkanWorld(graphics.device, result.texture, result.mipChain)
 						if err != nil && graphics.err == nil {

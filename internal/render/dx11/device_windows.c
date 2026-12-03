@@ -216,3 +216,47 @@ HRESULT gx_dx11_preview(GXDX11 *dx, float x, float y, float width, float height)
 void gx_dx11_end_preview(GXDX11 *dx) {
     dx->preview_viewport.Width = 0;
 }
+
+HRESULT gx_dx11_begin_capture(GXDX11 *dx, UINT width, UINT height, GXDX11Capture *capture) {
+    D3D11_TEXTURE2D_DESC desc = {
+        .Width = width, .Height = height, .MipLevels = 1, .ArraySize = 1,
+        .Format = DXGI_FORMAT_R8G8B8A8_UNORM, .SampleDesc = {1, 0},
+        .BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE,
+    };
+    ID3D11Texture2D *color = NULL, *depth = NULL;
+    ID3D11RenderTargetView *target_view = NULL;
+    ID3D11DepthStencilView *depth_view = NULL;
+    HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &color);
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRenderTargetView(dx->device, (ID3D11Resource *)color, NULL, &target_view);
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)color, NULL, &capture->texture);
+    desc.Format = DXGI_FORMAT_D32_FLOAT;
+    desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &depth);
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilView(dx->device, (ID3D11Resource *)depth, NULL, &depth_view);
+    if (color) ID3D11Texture2D_Release(color);
+    if (depth) ID3D11Texture2D_Release(depth);
+    if (FAILED(hr)) {
+        if (target_view) ID3D11RenderTargetView_Release(target_view);
+        if (capture->texture) ID3D11ShaderResourceView_Release(capture->texture);
+        return hr;
+    }
+    capture->target = dx->target;
+    capture->depth = dx->depth;
+    capture->width = dx->width;
+    capture->height = dx->height;
+    dx->target = target_view;
+    dx->depth = depth_view;
+    dx->width = width;
+    dx->height = height;
+    return gx_dx11_clear(dx, 0, 0, 0, 1);
+}
+
+void gx_dx11_end_capture(GXDX11 *dx, GXDX11Capture *capture) {
+    ID3D11DeviceContext_OMSetRenderTargets(dx->context, 0, NULL, NULL);
+    ID3D11RenderTargetView_Release(dx->target);
+    ID3D11DepthStencilView_Release(dx->depth);
+    dx->target = capture->target;
+    dx->depth = capture->depth;
+    dx->width = capture->width;
+    dx->height = capture->height;
+}

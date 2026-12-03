@@ -274,7 +274,7 @@ func (c *Character) drawAttachments(s *render.Scene3D, finals []render.M4) {
 			a.glow.Draw(s)
 		}
 	}
-	if !s.UsesVulkan() {
+	if !s.UsesDX11() && !s.UsesVulkan() {
 		gl.DepthMask(true)
 		gl.Disable(gl.BLEND)
 	}
