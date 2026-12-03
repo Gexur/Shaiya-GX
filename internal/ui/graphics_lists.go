@@ -3,25 +3,25 @@ package ui
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-// Layout of the widened graphics page: Resolution and Graphics API on the
-// left, VSync and the frame limit to their right. Keep in sync with
+// Layout of the Display panel: VSync, the frame limit and the graphics API
+// stacked to the right of Resolution. Keep in sync with
 // .local/tools/project/patch_option_graphic.py.
 const (
-	graphicsWidth                  = 380
-	graphicsInset                  = (graphicsWidth - 308) / 2
-	graphicsShift                  = 24 // everything below the second Display row
-	displayBoxX, displayPopupX     = 100, 98
-	displayButtonX, displayButtonY = 165, 81
-	apiBoxX, apiButtonX            = 100, 165
-	vsyncX, vsyncY                 = 205, 85
-	fpsBoxX, fpsBoxY               = 270, 111
-	fpsPopupX, fpsButtonX          = 252, 335
-	listButtonY, listPopupY        = 105, 127
+	graphicsShift                  = 24 // everything below the Display panel
+	resolutionY                    = 79
+	displayBoxX, displayPopupX     = 70, 68
+	displayButtonX, displayButtonY = 135, resolutionY - 6
+	displayPopupY                  = resolutionY + 16
+	vsyncX, vsyncY                 = 158, 77
+	fpsRowY, apiRowY               = 100, 121
+	listBoxX, listBoxWidth         = 234, 40
+	listButtonX, listPopupX        = 273, 182
 )
 
 var (
@@ -29,17 +29,17 @@ var (
 	renderers = []platform.RendererPreference{platform.RendererAuto, platform.RendererVulkan, platform.RendererOpenGL}
 )
 
-// listSelector is a drop-down of the second Display row.
+// listSelector is a drop-down of one right-column row.
 type listSelector struct {
 	button      Button
-	popupX      int
+	popupY      int
 	open        bool
 	hover, held int
 }
 
-func newListSelector(arrow Button, buttonX, popupX int) listSelector {
-	arrow.OffX, arrow.OffY = buttonX, listButtonY
-	return listSelector{button: arrow, popupX: popupX, hover: -1, held: -1}
+func newListSelector(arrow Button, rowY int) listSelector {
+	arrow.OffX, arrow.OffY = listButtonX, rowY-6
+	return listSelector{button: arrow, popupY: rowY + 16, hover: -1, held: -1}
 }
 
 func (l *listSelector) reset() { l.open, l.button.held, l.hover, l.held = false, false, -1, -1 }
@@ -70,7 +70,7 @@ func (l *listSelector) update(in *platform.Input, x, y, rows, current int) (int,
 	if in.HasKey(platform.KeyEnter) && l.hover >= 0 {
 		return choose(l.hover)
 	}
-	row := PlayerMenuRowAt(in.MouseX, in.MouseY, x+l.popupX, y+listPopupY, 110, rows)
+	row := PlayerMenuRowAt(in.MouseX, in.MouseY, x+listPopupX, y+l.popupY, 110, rows)
 	if row >= 0 {
 		l.hover = row
 	}
@@ -87,6 +87,12 @@ func (l *listSelector) update(in *platform.Input, x, y, rows, current int) (int,
 		l.held = -1
 	}
 	return -1, true // the drop-down owns input until dismissed
+}
+
+// rendererName is the API's name without its version, to fit the value box.
+func rendererName(r platform.RendererPreference) string {
+	name, _, _ := strings.Cut(r.Label(), " ")
+	return name
 }
 
 // validFPSLimit also accepts hand-edited CONFIG.INI values.
@@ -130,12 +136,12 @@ func (m *GameMenu) drawGraphicsLists(s render.QuadDrawer, f *Font, solid *render
 	}
 	draw := func(l *listSelector, labels []string) {
 		if l.open {
-			m.displayPopup.Draw(s, f, solid, x+l.popupX, y+listPopupY, 110, labels, l.hover)
+			m.displayPopup.Draw(s, f, solid, x+listPopupX, y+l.popupY, 110, labels, l.hover)
 		}
 	}
 	apis := make([]string, len(renderers))
 	for i, r := range renderers {
-		apis[i] = r.Label()
+		apis[i] = rendererName(r)
 	}
 	limits := make([]string, len(fpsLimits))
 	for i, v := range fpsLimits {

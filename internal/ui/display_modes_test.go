@@ -17,20 +17,20 @@ func TestDisplayDropdownChoosesPendingModeAndCancelRestores(t *testing.T) {
 		m.Update(&platform.Input{MouseX: x + px, MouseY: y + py, Pressed: true, MouseDown: true}, 1024, 768)
 		return m.Update(&platform.Input{MouseX: x + px, MouseY: y + py, Clicked: true}, 1024, 768)
 	}
-	click(displayButtonX+10, 90)
+	click(displayButtonX+10, resolutionY+3)
 	if !m.DisplayPopupOpen() {
 		t.Fatal("resolution arrow did not open")
 	}
-	click(displayPopupX+12, 103+PlayerMenuTextInset+5)
+	click(displayPopupX+12, displayPopupY+PlayerMenuTextInset+5)
 	if m.DisplayPopupOpen() || m.Settings.DisplayMode != (platform.DisplayMode{Width: 800, Height: 600}) {
 		t.Fatal("wrong pending display mode", m.Settings.DisplayMode)
 	}
-	click(230+graphicsInset, 645)
+	click(230, 645)
 	if m.Page != MenuMain || m.Settings.DisplayMode != (platform.DisplayMode{}) {
 		t.Fatal("cancel kept pending resolution")
 	}
 	m.Open(MenuGraphics)
-	click(displayButtonX+10, 90)
+	click(displayButtonX+10, resolutionY+3)
 	m.Update(&platform.Input{Keys: []platform.Key{platform.KeyUp}}, 1024, 768)
 	if m.Settings.DisplayMode != (platform.DisplayMode{Width: 800, Height: 600}) {
 		t.Fatal("keyboard selection failed")
@@ -57,12 +57,12 @@ func TestDisplayModeScrollbarDoesNotSelectUnderlyingRow(t *testing.T) {
 		m.Update(&platform.Input{MouseX: x + px, MouseY: y + py, Pressed: true, MouseDown: true}, 1024, 768)
 		m.Update(&platform.Input{MouseX: x + px, MouseY: y + py, Clicked: true}, 1024, 768)
 	}
-	click(displayButtonX+10, 90)
-	click(displayPopupX+95, 103+8+m.displayScroll.height-19+5)
+	click(displayButtonX+10, resolutionY+3)
+	click(displayPopupX+95, displayPopupY+8+m.displayScroll.height-19+5)
 	if !m.DisplayPopupOpen() || m.displayOffset != 1 || m.Settings.DisplayMode != (platform.DisplayMode{}) {
 		t.Fatal("scrollbar selected a mode or dismissed popup")
 	}
-	click(displayPopupX+12, 103+PlayerMenuTextInset+5)
+	click(displayPopupX+12, displayPopupY+PlayerMenuTextInset+5)
 	if m.Settings.DisplayMode != (platform.DisplayMode{Width: 832, Height: 616}) {
 		t.Fatal("scrolled row did not select the displayed mode")
 	}

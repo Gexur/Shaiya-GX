@@ -80,8 +80,8 @@ func TestGraphicsSlidersAndCancel(t *testing.T) {
 	m.Open(MenuGraphics)
 	x, y := m.Origin(1024, 768)
 	for i := 0; i < 4; i++ {
-		m.Update(&platform.Input{MouseX: x + 35 + graphicsInset, MouseY: y + 184 + graphicsShift + 50*i, Pressed: true, MouseDown: true}, 1024, 768)
-		m.Update(&platform.Input{MouseX: x + 35 + graphicsInset, MouseY: y + 184 + graphicsShift + 50*i, Clicked: true}, 1024, 768)
+		m.Update(&platform.Input{MouseX: x + 35, MouseY: y + 184 + graphicsShift + 50*i, Pressed: true, MouseDown: true}, 1024, 768)
+		m.Update(&platform.Input{MouseX: x + 35, MouseY: y + 184 + graphicsShift + 50*i, Clicked: true}, 1024, 768)
 	}
 	if m.Settings.Glow != 0 || m.Settings.Brightness != 0 || m.Settings.Details != 0 || m.Settings.VisualDistance != 0 {
 		t.Fatal(m.Settings)
@@ -215,8 +215,8 @@ func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
 	for _, api := range []platform.RendererPreference{platform.RendererVulkan, platform.RendererOpenGL} {
-		click(apiButtonX+5, listButtonY+5)
-		click(apiBoxX+20, listPopupY+PlayerMenuTextInset+int(api)*PlayerMenuRowHeight+4)
+		click(listButtonX+5, apiRowY+4)
+		click(listPopupX+20, apiRowY+16+PlayerMenuTextInset+int(api)*PlayerMenuRowHeight+4)
 		if menu.Settings.Renderer != api || menu.SavedSettings().Renderer != platform.RendererAuto {
 			t.Fatalf("render selection was not pending until confirmation: %v", menu.Settings.Renderer)
 		}
@@ -237,11 +237,11 @@ func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
 	if click(vsyncX+5, vsyncY+5) != MenuChanged || menu.Settings.VSync {
 		t.Fatal("VSync checkbox did not toggle")
 	}
-	click(fpsButtonX+5, listButtonY+5)
+	click(listButtonX+5, fpsRowY+4)
 	if !menu.DisplayPopupOpen() {
 		t.Fatal("frame limit list did not open")
 	}
-	if click(fpsBoxX+20, listPopupY+PlayerMenuTextInset+2*PlayerMenuRowHeight+4) != MenuChanged || menu.Settings.FPSLimit != 60 || menu.DisplayPopupOpen() {
+	if click(listPopupX+20, fpsRowY+16+PlayerMenuTextInset+2*PlayerMenuRowHeight+4) != MenuChanged || menu.Settings.FPSLimit != 60 || menu.DisplayPopupOpen() {
 		t.Fatal("frame limit selection", menu.Settings.FPSLimit)
 	}
 }

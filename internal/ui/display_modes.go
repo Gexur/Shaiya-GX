@@ -60,7 +60,7 @@ func (m *GameMenu) updateDisplayModes(in *platform.Input, w, h, x, y int) (bool,
 		m.displayOpen = false
 		return true, MenuChanged
 	}
-	px, py := x+displayPopupX, y+103
+	px, py := x+displayPopupX, y+displayPopupY
 	row := PlayerMenuRowAt(in.MouseX, in.MouseY, px, py, 110, m.displayRows())
 	if len(m.DisplayModes) > m.displayRows() {
 		owned := m.displayScroll.dragging || m.displayScroll.arrows[0].held || m.displayScroll.arrows[1].held
@@ -113,9 +113,9 @@ func (m *GameMenu) drawDisplayModes(s render.QuadDrawer, f *Font, solid *render.
 	if hover < 0 {
 		hover = m.displaySelected() - m.displayOffset
 	}
-	m.displayPopup.Draw(s, f, solid, x+displayPopupX, y+103, 110, labels, hover)
+	m.displayPopup.Draw(s, f, solid, x+displayPopupX, y+displayPopupY, 110, labels, hover)
 	if len(m.DisplayModes) > m.displayRows() {
-		m.displayScroll.Draw(s, x+displayPopupX, y+103, len(m.DisplayModes), m.displayRows(), m.displayOffset)
+		m.displayScroll.Draw(s, x+displayPopupX, y+displayPopupY, len(m.DisplayModes), m.displayRows(), m.displayOffset)
 	}
 }
 
