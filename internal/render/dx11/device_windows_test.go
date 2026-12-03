@@ -609,10 +609,14 @@ func TestPresentAndResize(t *testing.T) {
 		}
 		near, far := clipFromObject, clipFromObject
 		near[14], far[14] = .25, .75
-		placements := []Instance{
-			{Transform: near, Palette: [4]int32{0, 0, 0, 3}, Tint: [4]float32{1, 3, 0, 1}},
-			{Transform: far, Palette: [4]int32{0, MaxMapTextures - 1, 0, 3}, Tint: [4]float32{0, 3, 3, 1}},
+		placements := make([]Instance, d.MapPlacementLimit())
+		for i := range placements {
+			placements[i] = Instance{
+				Transform: near, Palette: [4]int32{0, 0, 0, 3}, Tint: [4]float32{1, 3, float32(3 * i), 1},
+			}
 		}
+		last := &placements[len(placements)-1]
+		last.Transform, last.Palette[1], last.Tint[0] = far, MaxMapTextures-1, 0
 		var materials [MaxMapTextures]*Texture
 		for i := range materials {
 			materials[i] = texture
@@ -627,7 +631,7 @@ func TestPresentAndResize(t *testing.T) {
 			if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
 				t.Fatal(err)
 			}
-			if err := d.DrawMapPlacements(&atlas, 6, 3, MeshStyle{
+			if err := d.DrawMapPlacements(&atlas, 3*len(placements), 3, MeshStyle{
 				MapTextures: materials[:], Instances: placements,
 			}); err != nil {
 				t.Fatal(err)

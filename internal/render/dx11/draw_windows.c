@@ -200,6 +200,20 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         .BindFlags = D3D11_BIND_CONSTANT_BUFFER, .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
     };
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &instance_buffer, NULL, &dx->instances);
+    if (SUCCEEDED(hr) && dx->map_compact) {
+        const D3D11_BUFFER_DESC placements = {
+            .ByteWidth = GX_DX11_MAX_MAP_PLACEMENTS * sizeof(GXDX11Instance),
+            .Usage = D3D11_USAGE_DYNAMIC, .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+            .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
+        };
+        const D3D11_SHADER_RESOURCE_VIEW_DESC view = {
+            .Format = DXGI_FORMAT_R32G32B32A32_UINT, .ViewDimension = D3D11_SRV_DIMENSION_BUFFER,
+            .Buffer = {.FirstElement = 0, .NumElements = GX_DX11_MAX_MAP_PLACEMENTS * sizeof(GXDX11Instance) / 16},
+        };
+        hr = ID3D11Device_CreateBuffer(dx->device, &placements, NULL, &dx->map_placements);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(dx->device,
+            (ID3D11Resource *)dx->map_placements, &view, &dx->map_placement_view);
+    }
     const UINT white = 0xffffffff;
     const D3D11_SUBRESOURCE_DATA white_source = {.pSysMem = &white, .SysMemPitch = sizeof(white)};
     if (SUCCEEDED(hr)) hr = gx_dx11_texture(dx, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, 1, &white_source, &dx->white);
@@ -468,7 +482,7 @@ BOOL gx_dx11_can_compact_map(void) {
     return TRUE;
 }
 
-static HRESULT compact_map_indices(GXDX11 *dx, ID3D11ShaderResourceView *atlas, UINT max_indices, UINT placements) {
+static HRESULT compact_map_indices(GXDX11 *dx, ID3D11ShaderResourceView *atlas, UINT max_indices, UINT placements, BOOL extended) {
     if (!dx->map_index_view) {
         const D3D11_BUFFER_DESC storage = {
             .ByteWidth = 65536 * sizeof(UINT), .Usage = D3D11_USAGE_DEFAULT,
@@ -490,13 +504,16 @@ static HRESULT compact_map_indices(GXDX11 *dx, ID3D11ShaderResourceView *atlas, 
     }
     ID3D11DeviceContext *ctx = dx->context;
     ID3D11DeviceContext_CSSetShader(ctx, dx->map_compact, NULL, 0);
-    ID3D11DeviceContext_CSSetConstantBuffers(ctx, 2, 1, &dx->instances);
+    ID3D11DeviceContext_CSSetConstantBuffers(ctx, 0, 1, &dx->transform);
+    if (extended) ID3D11DeviceContext_CSSetShaderResources(ctx, 17, 1, &dx->map_placement_view);
+    else ID3D11DeviceContext_CSSetConstantBuffers(ctx, 2, 1, &dx->instances);
     ID3D11DeviceContext_CSSetShaderResources(ctx, 18, 1, &atlas);
     ID3D11DeviceContext_CSSetUnorderedAccessViews(ctx, 0, 1, &dx->map_index_view, NULL);
     ID3D11DeviceContext_Dispatch(ctx, (max_indices + 63) / 64, placements, 1);
     ID3D11UnorderedAccessView *no_output = NULL;
     ID3D11ShaderResourceView *no_input = NULL;
     ID3D11DeviceContext_CSSetUnorderedAccessViews(ctx, 0, 1, &no_output, NULL);
+    if (extended) ID3D11DeviceContext_CSSetShaderResources(ctx, 17, 1, &no_input);
     ID3D11DeviceContext_CSSetShaderResources(ctx, 18, 1, &no_input);
     ID3D11DeviceContext_IASetIndexBuffer(ctx, dx->map_index_output, DXGI_FORMAT_R32_UINT, 0);
     return S_OK;
@@ -524,27 +541,33 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
         return S_OK;
     }
-    if (instance_count > GX_DX11_MAX_INSTANCES) return E_INVALIDARG;
+    BOOL compact = constants->map_batch >= 2;
+    BOOL extended = constants->map_batch == 3;
+    UINT limit = extended ? GX_DX11_MAX_MAP_PLACEMENTS : GX_DX11_MAX_INSTANCES;
+    if (instance_count > limit) return E_INVALIDARG;
+    ID3D11Buffer *instance_buffer = extended ? dx->map_placements : dx->instances;
     D3D11_MAPPED_SUBRESOURCE mapped;
-    HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)dx->instances,
+    HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)instance_buffer,
         0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     if (FAILED(hr)) return hr;
     memcpy(mapped.pData, instances, instance_count * sizeof(*instances));
-    ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->instances, 0);
-    ID3D11DeviceContext_VSSetConstantBuffers(dx->context, 2, 1, &dx->instances);
+    ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)instance_buffer, 0);
+    if (!extended) ID3D11DeviceContext_VSSetConstantBuffers(dx->context, 2, 1, &dx->instances);
     if (constants->crowd_skin) {
         ID3D11DeviceContext_VSSetShaderResources(dx->context, 9, 1, &dx->crowd_palette_view);
     }
     if (constants->map_batch) {
-        if (constants->map_batch == 2) {
-            hr = compact_map_indices(dx, atlas, constants->map_max_indices, instance_count);
+        if (compact) {
+            hr = compact_map_indices(dx, atlas, constants->map_max_indices, instance_count, extended);
             if (FAILED(hr)) return hr;
+            if (extended) ID3D11DeviceContext_VSSetShaderResources(dx->context, 17, 1, &dx->map_placement_view);
         }
         ID3D11SamplerState *samplers[] = {dx->sampler, dx->wrap_sampler, dx->point_mip[0], dx->point_mip[1]};
         ID3D11DeviceContext_PSSetSamplers(dx->context, 2, ARRAYSIZE(samplers), samplers);
         ID3D11DeviceContext_VSSetShaderResources(dx->context, 18, 1, &atlas);
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
         atlas = NULL;
+        if (extended) ID3D11DeviceContext_VSSetShaderResources(dx->context, 17, 1, &atlas);
         ID3D11DeviceContext_VSSetShaderResources(dx->context, 18, 1, &atlas);
         ID3D11ShaderResourceView *empty[16] = {0};
         ID3D11DeviceContext_PSSetShaderResources(dx->context, 32, slot_count, empty);

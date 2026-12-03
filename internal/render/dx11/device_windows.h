@@ -39,7 +39,8 @@ typedef struct {
     ID3D11PixelShader *model_shader;
     ID3D11VertexShader *map_vertex;
     ID3D11ComputeShader *map_compact;
-    ID3D11Buffer *map_index_output;
+    ID3D11Buffer *map_placements, *map_index_output;
+    ID3D11ShaderResourceView *map_placement_view;
     ID3D11UnorderedAccessView *map_index_view;
     ID3D11PixelShader *map_pixel;
     ID3D11VertexShader *terrain_vertex;
@@ -225,6 +226,7 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
 HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count);
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
 #define GX_DX11_MAX_INSTANCES 256
+#define GX_DX11_MAX_MAP_PLACEMENTS 2048
 
 typedef struct {
     ID3D11ShaderResourceView *reflection;

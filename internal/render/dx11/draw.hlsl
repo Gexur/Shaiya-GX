@@ -185,22 +185,54 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
     return output;
 }
 
+Buffer<uint4> mapPlacements : register(t17);
 Buffer<float4> mapVertices : register(t18);
 RWBuffer<uint> mapIndices : register(u0);
+
+// GXDX11Instance stores two column-major matrices and three vectors.
+static const uint mapPlacementStride = 11;
+static const uint mapVertexBits = 20;
+
+Instance read_map_placement(uint placement) {
+    uint base = placement * mapPlacementStride;
+    Instance instance;
+    instance.transform = transpose(float4x4(
+        asfloat(mapPlacements[base]), asfloat(mapPlacements[base + 1]),
+        asfloat(mapPlacements[base + 2]), asfloat(mapPlacements[base + 3])));
+    instance.world = transpose(float4x4(
+        asfloat(mapPlacements[base + 4]), asfloat(mapPlacements[base + 5]),
+        asfloat(mapPlacements[base + 6]), asfloat(mapPlacements[base + 7])));
+    instance.viewDepth = asfloat(mapPlacements[base + 8]);
+    instance.tint = asfloat(mapPlacements[base + 9]);
+    instance.palette = asint(mapPlacements[base + 10]);
+    return instance;
+}
 
 [numthreads(64, 1, 1)]
 void compact_map(uint3 dispatchID : SV_DispatchThreadID) {
     uint placement = dispatchID.y, indexInMesh = dispatchID.x;
-    Instance instance = instances[placement];
-    if (indexInMesh >= uint(instance.tint.y)) return;
-    uint4 packed = uint4(mapVertices[uint(instance.palette.w) * 2 + indexInMesh / 4]);
-    mapIndices[uint(instance.tint.z) + indexInMesh] = (placement << 24) | packed[indexInMesh & 3];
+    uint base = placement * mapPlacementStride;
+    float4 span;
+    uint topology;
+    if (mapBatch == 3) {
+        span = asfloat(mapPlacements[base + 9]);
+        topology = mapPlacements[base + 10].w;
+    } else {
+        span = instances[placement].tint;
+        topology = instances[placement].palette.w;
+    }
+    if (indexInMesh >= uint(span.y)) return;
+    uint4 packed = uint4(mapVertices[topology * 2 + indexInMesh / 4]);
+    mapIndices[uint(span.z) + indexInMesh] = (placement << mapVertexBits) | packed[indexInMesh & 3];
 }
 
 Fragment vertex_map(uint encoded : SV_VertexID) {
-    uint placement = encoded >> 24;
-    Instance instance = instances[placement];
-    uint index = (uint(instance.palette.x) + (encoded & 0xffffff)) * 2;
+    uint shift = mapBatch >= 2 ? mapVertexBits : 24;
+    uint placement = encoded >> shift;
+    Instance instance;
+    if (mapBatch == 3) instance = read_map_placement(placement);
+    else instance = instances[placement];
+    uint index = (uint(instance.palette.x) + (encoded & ((1u << shift) - 1))) * 2;
     float4 pos = mapVertices[index];
     float4 norm = mapVertices[index + 1];
     float4 position = float4(pos.xyz, 1);
@@ -295,7 +327,7 @@ float4 pixel_map(Fragment fragment) : SV_TARGET {
     case 15: color = sample_map_material(mapColors[15], mode, uv, dx, dy); break;
     default: color = sample_map_material(mapColors[0], mode, uv, dx, dy); break;
     }
-    if (mapBatch == 2 && color.a <= fragment.flatColor) discard;
+    if (mapBatch >= 2 && color.a <= fragment.flatColor) discard;
     color.rgb *= fragment.scene.x;
     if (fragment.labelDepth != 0) color.rgb = apply_fog(color.rgb, fragment.scene.y);
     return color;

@@ -184,6 +184,8 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->sample_depth) ID3D11ComputeShader_Release(dx->sample_depth);
     if (dx->crowd_palette_view) ID3D11ShaderResourceView_Release(dx->crowd_palette_view);
     if (dx->crowd_palette) ID3D11Buffer_Release(dx->crowd_palette);
+    if (dx->map_placement_view) ID3D11ShaderResourceView_Release(dx->map_placement_view);
+    if (dx->map_placements) ID3D11Buffer_Release(dx->map_placements);
     if (dx->instances) ID3D11Buffer_Release(dx->instances);
     if (dx->palette) ID3D11Buffer_Release(dx->palette);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);

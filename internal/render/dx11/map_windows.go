@@ -76,6 +76,14 @@ func (d *Device) DrawMapIndices(a *MapAtlas, indices []uint32, style MeshStyle) 
 	return d.DrawMesh(&mesh, nil, [16]float32{}, style)
 }
 
+// MapPlacementLimit is the maximum number of placements drawn in one batch.
+func (d *Device) MapPlacementLimit() int {
+	if d.CanCompactMap() {
+		return C.GX_DX11_MAX_MAP_PLACEMENTS
+	}
+	return MaxInstances
+}
+
 // CanCompactMap reports whether the device supports the GPU index path.
 func (d *Device) CanCompactMap() bool { return d.native.map_compact != nil }
 

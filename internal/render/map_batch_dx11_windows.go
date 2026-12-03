@@ -22,6 +22,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 	var pending []dx11.MapVertex
 	var indices []uint32
 	compact := device.CanCompactMap()
+	placementLimit := device.MapPlacementLimit()
 	var placements []dx11.Instance
 	var materials []*Texture
 	var textures [dx11.MaxMapTextures]*dx11.Texture
@@ -142,7 +143,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 			}
 			for _, id := range b.visible[draw.first : draw.first+draw.count] {
 				slot := slices.Index(materials, draw.tex)
-				if len(placements) == dx11.MaxInstances ||
+				if len(placements) == placementLimit ||
 					indexCount+len(topology) > indexLimit ||
 					indexCount != 0 && cullBack != nextCull ||
 					slot < 0 && len(materials) == len(textures) {

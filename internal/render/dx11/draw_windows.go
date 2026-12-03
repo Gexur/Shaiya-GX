@@ -441,8 +441,12 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		}
 	}
 	var instances *C.GXDX11Instance
-	if len(style.Instances) > MaxInstances {
-		return fmt.Errorf("DX11 mesh batch exceeds %d instances", MaxInstances)
+	limit := MaxInstances
+	if style.MapMaxIndices != 0 {
+		limit = C.GX_DX11_MAX_MAP_PLACEMENTS
+	}
+	if len(style.Instances) > limit {
+		return fmt.Errorf("DX11 mesh batch exceeds %d instances", limit)
 	}
 	if len(style.Instances) != 0 {
 		constants.use_instances = 1
@@ -475,6 +479,9 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		constants.map_batch = 1
 		if style.MapMaxIndices != 0 {
 			constants.map_batch, constants.map_max_indices = 2, C.UINT(style.MapMaxIndices)
+			if len(style.Instances) > MaxInstances {
+				constants.map_batch = 3
+			}
 		}
 	}
 	var atlas *C.ID3D11ShaderResourceView
