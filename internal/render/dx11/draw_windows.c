@@ -484,7 +484,7 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     ID3D11PixelShader *pixel = constants->map_batch ? dx->map_pixel :
         (constants->shadow_mode || constants->water_reflect > 0.0f ? dx->pixel_shader : dx->model_shader);
     bind_draw(dx, vertex, texture, NULL, light, NULL, !no_depth, blend, repeat, constants, custom_blend, cull_back, point_mip, pixel);
-    if (slot_count) ID3D11DeviceContext_PSSetShaderResources(dx->context, 10, slot_count, slots);
+    if (slot_count) ID3D11DeviceContext_PSSetShaderResources(dx->context, 32, slot_count, slots);
     if (water && water->reflection) {
         ID3D11ShaderResourceView *views[] = {water->reflection, water->background, water->normal_a, water->normal_b};
         ID3D11DeviceContext_PSSetShaderResources(dx->context, 5, ARRAYSIZE(views), views);
@@ -516,6 +516,8 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
         atlas = NULL;
         ID3D11DeviceContext_VSSetShaderResources(dx->context, 18, 1, &atlas);
+        ID3D11ShaderResourceView *empty[16] = {0};
+        ID3D11DeviceContext_PSSetShaderResources(dx->context, 32, slot_count, empty);
     }
     else ID3D11DeviceContext_DrawIndexedInstanced(dx->context, count, instance_count, 0, 0, 0);
     return S_OK;

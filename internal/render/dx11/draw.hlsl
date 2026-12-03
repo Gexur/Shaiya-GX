@@ -82,6 +82,7 @@ cbuffer InstanceData : register(b2) {
 
 Buffer<float4> crowdBones : register(t9);
 Texture2D spriteColors[8] : register(t10);
+Texture2D mapColors[16] : register(t32);
 Texture2D diffuse : register(t0);
 Texture2D portraitMask : register(t1);
 Texture2D terrainLight : register(t2);
@@ -256,18 +257,26 @@ float4 sample_map_material(Texture2D image, uint mode, float2 uv, float2 dx, flo
 float4 pixel_map(Fragment fragment) : SV_TARGET {
     float2 uv = fragment.uv, dx = ddx(uv), dy = ddy(uv);
     clip(fragment.scene.z);
-    uint slot = fragment.textureSlot & 7;
-    uint mode = fragment.textureSlot >> 3;
+    uint slot = fragment.textureSlot & 15;
+    uint mode = fragment.textureSlot >> 4;
     float4 color;
     switch (slot) {
-    case 1: color = sample_map_material(spriteColors[1], mode, uv, dx, dy); break;
-    case 2: color = sample_map_material(spriteColors[2], mode, uv, dx, dy); break;
-    case 3: color = sample_map_material(spriteColors[3], mode, uv, dx, dy); break;
-    case 4: color = sample_map_material(spriteColors[4], mode, uv, dx, dy); break;
-    case 5: color = sample_map_material(spriteColors[5], mode, uv, dx, dy); break;
-    case 6: color = sample_map_material(spriteColors[6], mode, uv, dx, dy); break;
-    case 7: color = sample_map_material(spriteColors[7], mode, uv, dx, dy); break;
-    default: color = sample_map_material(spriteColors[0], mode, uv, dx, dy); break;
+    case 1: color = sample_map_material(mapColors[1], mode, uv, dx, dy); break;
+    case 2: color = sample_map_material(mapColors[2], mode, uv, dx, dy); break;
+    case 3: color = sample_map_material(mapColors[3], mode, uv, dx, dy); break;
+    case 4: color = sample_map_material(mapColors[4], mode, uv, dx, dy); break;
+    case 5: color = sample_map_material(mapColors[5], mode, uv, dx, dy); break;
+    case 6: color = sample_map_material(mapColors[6], mode, uv, dx, dy); break;
+    case 7: color = sample_map_material(mapColors[7], mode, uv, dx, dy); break;
+    case 8: color = sample_map_material(mapColors[8], mode, uv, dx, dy); break;
+    case 9: color = sample_map_material(mapColors[9], mode, uv, dx, dy); break;
+    case 10: color = sample_map_material(mapColors[10], mode, uv, dx, dy); break;
+    case 11: color = sample_map_material(mapColors[11], mode, uv, dx, dy); break;
+    case 12: color = sample_map_material(mapColors[12], mode, uv, dx, dy); break;
+    case 13: color = sample_map_material(mapColors[13], mode, uv, dx, dy); break;
+    case 14: color = sample_map_material(mapColors[14], mode, uv, dx, dy); break;
+    case 15: color = sample_map_material(mapColors[15], mode, uv, dx, dy); break;
+    default: color = sample_map_material(mapColors[0], mode, uv, dx, dy); break;
     }
     if (mapBatch == 2 && color.a <= fragment.flatColor) discard;
     color.rgb *= fragment.scene.x;

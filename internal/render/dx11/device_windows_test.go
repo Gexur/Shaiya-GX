@@ -611,8 +611,14 @@ func TestPresentAndResize(t *testing.T) {
 		near[14], far[14] = .25, .75
 		placements := []Instance{
 			{Transform: near, Palette: [4]int32{0, 0, 0, 3}, Tint: [4]float32{1, 3, 0, 1}},
-			{Transform: far, Palette: [4]int32{0, 1, 0, 3}, Tint: [4]float32{0, 3, 3, 1}},
+			{Transform: far, Palette: [4]int32{0, MaxMapTextures - 1, 0, 3}, Tint: [4]float32{0, 3, 3, 1}},
 		}
+		var materials [MaxMapTextures]*Texture
+		for i := range materials {
+			materials[i] = texture
+		}
+		materials[MaxMapTextures-1] = bc1
+
 		for _, sample := range []struct {
 			alphaRef float32
 			want     color.RGBA
@@ -622,7 +628,7 @@ func TestPresentAndResize(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := d.DrawMapPlacements(&atlas, 6, 3, MeshStyle{
-				MapTextures: []*Texture{texture, bc1}, Instances: placements,
+				MapTextures: materials[:], Instances: placements,
 			}); err != nil {
 				t.Fatal(err)
 			}

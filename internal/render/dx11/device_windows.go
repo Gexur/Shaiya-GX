@@ -23,6 +23,7 @@ type Device struct {
 	sceneTarget    C.GXDX11Target
 	sceneCapture   C.GXDX11Capture
 	sceneSamples   int
+	assetMemory    AssetMemory
 }
 
 // Open creates a hardware device and a flip-model swap chain for a Win32 HWND.

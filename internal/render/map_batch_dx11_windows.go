@@ -24,7 +24,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 	compact := device.CanCompactMap()
 	var placements []dx11.Instance
 	var materials []*Texture
-	var textures [8]*dx11.Texture
+	var textures [dx11.MaxMapTextures]*dx11.Texture
 	return func(s *Scene3D, b *MapBatch, translucent bool) error {
 		if !compact && !translucent {
 			b.drawSerial(s, b.draws)
@@ -168,7 +168,7 @@ func newDX11MapBatch(device *dx11.Device) func(*Scene3D, *MapBatch, bool) error 
 				// The map shaders use Palette and Tint for the resident
 				// mesh offsets, material, alpha threshold and index span.
 				placements = append(placements, dx11.Instance{
-					Transform: view.Mul(s.projection), World: world, Palette: [4]int32{base.vertices, int32(slot) | sampler<<3, lit, base.topology},
+					Transform: view.Mul(s.projection), World: world, Palette: [4]int32{base.vertices, int32(slot) | sampler<<4, lit, base.topology},
 					ViewDepth: [4]float32{view[2], view[6], view[10], view[14]}, Tint: [4]float32{draw.alpha, float32(len(topology)), float32(indexCount), 1},
 				})
 				indexCount += len(topology)

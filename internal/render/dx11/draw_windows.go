@@ -53,6 +53,8 @@ var (
 
 // Texture is an immutable shader resource owned by its caller.
 type Texture struct {
+	device   *Device
+	bytes    uint64
 	view     *C.ID3D11ShaderResourceView
 	borrowed bool
 }
@@ -112,6 +114,7 @@ func (d *Device) UploadTexture(source img.Texture) (*Texture, error) {
 	var pinned runtime.Pinner
 	defer pinned.Unpin()
 	levels := make([]C.D3D11_SUBRESOURCE_DATA, len(chain.Levels))
+	var bytes uint64
 	for i, pixels := range chain.Levels {
 		width, height := max(1, chain.W>>i), max(1, chain.H>>i)
 		pitch, rows := width*4, height
@@ -127,6 +130,7 @@ func (d *Device) UploadTexture(source img.Texture) (*Texture, error) {
 		if len(pixels) != pitch*rows {
 			return nil, fmt.Errorf("DX11 invalid pixel data for mip %d", i)
 		}
+		bytes += uint64(len(pixels))
 		pinned.Pin(&pixels[0])
 		levels[i].pSysMem = unsafe.Pointer(&pixels[0])
 		levels[i].SysMemPitch = C.UINT(pitch)
@@ -136,6 +140,8 @@ func (d *Device) UploadTexture(source img.Texture) (*Texture, error) {
 	if err := check("upload texture", result); err != nil {
 		return nil, err
 	}
+	texture.device, texture.bytes = d, bytes
+	d.assetMemory.Textures += bytes
 	return texture, nil
 }
 
@@ -143,6 +149,10 @@ func (t *Texture) Close() {
 	if t.view != nil {
 		if !t.borrowed {
 			C.gx_dx11_release_texture(t.view)
+			if t.device != nil {
+				t.device.assetMemory.Textures -= t.bytes
+				t.device, t.bytes = nil, 0
+			}
 		}
 		t.view = nil
 	}
@@ -166,6 +176,8 @@ func (d *Device) Draw(vertices []Vertex, texture *Texture, depth bool) error {
 
 // Mesh keeps immutable indexed geometry on the device.
 type Mesh struct {
+	device        *Device
+	bytes         uint64
 	vertex, index *C.ID3D11Buffer
 	count         C.UINT
 	borrowed      bool
@@ -193,6 +205,9 @@ func (d *Device) UploadMesh(vertices []Vertex, indices []uint32) (*Mesh, error) 
 	if err := check("upload mesh", result); err != nil {
 		return nil, err
 	}
+	mesh.device = d
+	mesh.bytes = uint64(len(vertices))*uint64(unsafe.Sizeof(Vertex{})) + uint64(len(indices))*4
+	d.assetMemory.Meshes += mesh.bytes
 	return mesh, nil
 }
 
@@ -251,9 +266,11 @@ func (m *Mesh) Close() {
 		return
 	}
 	if m.vertex != nil {
+		m.device.assetMemory.Meshes -= m.bytes
 		C.gx_dx11_release_buffer(m.vertex)
 		C.gx_dx11_release_buffer(m.index)
 		if m.terrainIndex != nil {
+			m.device.assetMemory.TerrainSelections -= uint64(m.terrainCount) * 4
 			C.gx_dx11_release_buffer(m.terrainIndex)
 		}
 		*m = Mesh{}
@@ -416,7 +433,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if style.PointMip {
 		pointMip = 1
 	}
-	const maxSlots = 8
+	const maxSlots = MaxMapTextures
 	var slots **C.ID3D11ShaderResourceView
 	if len(style.MapTextures) > maxSlots || len(style.MapTextures) != 0 && instances == nil {
 		return fmt.Errorf("DX11 map batch requires placements and at most %d materials", maxSlots)
@@ -578,6 +595,8 @@ func (d *Device) compactTerrain(mesh *Mesh, ranges []IndexRange) error {
 	if mesh.terrainIndex != nil {
 		C.gx_dx11_release_buffer(mesh.terrainIndex)
 	}
+	d.assetMemory.TerrainSelections += uint64(count) * 4
+	d.assetMemory.TerrainSelections -= uint64(mesh.terrainCount) * 4
 	mesh.terrainIndex, mesh.terrainCount = replacement, count
 	mesh.terrainRanges = append(mesh.terrainRanges[:0], ranges...)
 	return nil

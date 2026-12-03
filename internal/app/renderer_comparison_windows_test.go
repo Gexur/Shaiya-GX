@@ -72,6 +72,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	var draw func(*App) error
 	var finish, drain func() error
 	var videoMemory func() (uint64, uint64)
+	var dx11AssetMemory func() dx11.AssetMemory
 	var adapter string
 	switch api {
 	case "dx11":
@@ -95,6 +96,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 		}
 		finish = device.Finish
 		videoMemory = device.VideoMemory
+		dx11AssetMemory = device.AssetMemory
 	case "vulkan":
 		if present {
 			window, err := vulkan.OpenWindow(win.Window, false)
@@ -332,6 +334,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 	if videoMemory != nil {
 		used, capacity := videoMemory()
 		t.Logf("video_memory_usage_bytes=%d capacity_bytes=%d", used, capacity)
+	}
+	if dx11AssetMemory != nil {
+		t.Logf("dx11_asset_memory_bytes=%+v", dx11AssetMemory())
 	}
 	if finish != nil {
 		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)

@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	MaxMapTextures = 16
 	MaxMapIndices  = 65536
 	MaxMapVertices = 1 << 20
 )
@@ -19,6 +20,7 @@ const (
 type MapVertex [2][4]float32
 
 type MapAtlas struct {
+	device          *Device
 	view            *C.ID3D11ShaderResourceView
 	count, capacity int
 }
@@ -26,6 +28,7 @@ type MapAtlas struct {
 func (a *MapAtlas) Close() {
 	if a.view != nil {
 		C.gx_dx11_release_texture(a.view)
+		a.device.assetMemory.MapAtlases -= uint64(a.capacity) * uint64(unsafe.Sizeof(MapVertex{}))
 		*a = MapAtlas{}
 	}
 }
@@ -53,7 +56,8 @@ func (d *Device) AppendMapAtlas(a *MapAtlas, vertices []MapVertex) error {
 		return err
 	}
 	if capacity != 0 {
-		a.capacity = capacity
+		d.assetMemory.MapAtlases += uint64(capacity-a.capacity) * uint64(unsafe.Sizeof(MapVertex{}))
+		a.device, a.capacity = d, capacity
 	}
 	a.count = total
 	return nil
