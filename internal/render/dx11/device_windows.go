@@ -20,6 +20,7 @@ type Device struct {
 	terrainIndices []uint32
 	sceneTarget    C.GXDX11Target
 	sceneCapture   C.GXDX11Capture
+	sceneSamples   int
 }
 
 // Open creates a hardware device and a flip-model swap chain for a Win32 HWND.
@@ -39,6 +40,7 @@ func Open(window unsafe.Pointer, width, height int) (*Device, error) {
 		d.Close()
 		return nil, err
 	}
+	d.sceneSamples = int(C.gx_dx11_scene_samples(&d.native))
 	if err := d.initPost(); err != nil {
 		d.Close()
 		return nil, err

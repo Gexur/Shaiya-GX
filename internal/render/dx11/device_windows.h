@@ -29,6 +29,7 @@ typedef struct {
     ID3D11InputLayout *layout;
     ID3D11VertexShader *fullscreen_shader;
     ID3D11PixelShader *post_shader;
+    ID3D11PixelShader *resolve_depth_shader;
     ID3D11Buffer *post_constants;
     ID3D11ShaderResourceView *post_source;
     ID3D11RenderTargetView *glow_targets[2];
@@ -75,10 +76,13 @@ typedef struct {
     ID3D11DepthStencilView *depth;
     ID3D11ShaderResourceView *texture;
     ID3D11ShaderResourceView *depth_sample;
-    UINT width, height;
+    ID3D11RenderTargetView *resolved_depth;
+    ID3D11ShaderResourceView *resolved_depth_sample;
+    UINT width, height, samples;
 } GXDX11Target;
 
-HRESULT gx_dx11_new_scene_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target);
+UINT gx_dx11_scene_samples(GXDX11 *dx);
+HRESULT gx_dx11_new_scene_target(GXDX11 *dx, UINT width, UINT height, UINT samples, GXDX11Target *target);
 HRESULT gx_dx11_resolve_scene(GXDX11 *dx, const GXDX11Target *source);
 HRESULT gx_dx11_new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target);
 void gx_dx11_free_target(GXDX11Target *target);

@@ -31,3 +31,16 @@ float4 post_pixel(float4 position : SV_POSITION) : SV_TARGET {
     color = clamp(floor(pow(color * (255.0 / 256.0), exponent) * 255.0 + 10.0), 0.0, 255.0) / 255.0;
     return float4(color, 1.0);
 }
+
+Texture2DMS<float> multisampleDepth : register(t0);
+
+float resolve_depth_pixel(float4 position : SV_POSITION) : SV_TARGET {
+    int2 pixel = int2(position.xy);
+    bool reversed = exponent != 0.0;
+    float depth = multisampleDepth.Load(pixel, 0);
+    for (uint sampleIndex = 1; sampleIndex < mode; sampleIndex++) {
+        float sampleDepth = multisampleDepth.Load(pixel, sampleIndex);
+        depth = reversed ? max(depth, sampleDepth) : min(depth, sampleDepth);
+    }
+    return depth;
+}

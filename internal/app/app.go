@@ -899,7 +899,7 @@ func (a *App) drawFrame(w, h int) error {
 	var msaa *render.MSAATarget
 	var scaled *render.ScaledTarget
 	sw, sh := w, h
-	dx11Scaled := false
+	dx11Offscreen := false
 	if native {
 		sw, sh = a.cfg.VulkanFrame.SceneSize()
 	} else if openGL {
@@ -909,10 +909,15 @@ func (a *App) drawFrame(w, h int) error {
 		}
 		msaa = a.beginSceneAntialias(sw, sh)
 	} else {
-		sw, sh = scaledSize(w, h, a.clientSettings().Details)
-		dx11Scaled = sw != w || sh != h
-		if dx11Scaled {
-			if err := a.cfg.DX11.BeginSceneScale(sw, sh); err != nil {
+		settings := a.clientSettings()
+		sw, sh = scaledSize(w, h, settings.Details)
+		samples := 1
+		if settings.AntiAliasing {
+			samples = a.cfg.DX11.SceneSamples
+		}
+		dx11Offscreen = sw != w || sh != h || samples > 1
+		if dx11Offscreen {
+			if err := a.cfg.DX11.BeginScene(sw, sh, samples); err != nil {
 				return err
 			}
 		}
@@ -941,8 +946,8 @@ func (a *App) drawFrame(w, h int) error {
 			scaled.Resolve()
 		}
 	}
-	if dx11Scaled {
-		if err := a.cfg.DX11.EndSceneScale(); err != nil {
+	if dx11Offscreen {
+		if err := a.cfg.DX11.EndScene(); err != nil {
 			return err
 		}
 	}

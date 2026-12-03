@@ -36,6 +36,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	actors := clientMeasureInt(t, "GX_MEASURE_ACTORS", 0, 0, 400)
 	glow := clientMeasureInt(t, "GX_MEASURE_GLOW", 0, 0, 2)
 	details := clientMeasureInt(t, "GX_MEASURE_DETAILS", 2, 0, 2)
+	aa := clientMeasureInt(t, "GX_MEASURE_AA", 0, 0, 1) != 0
 	camera := os.Getenv("GX_MEASURE_CAMERA")
 	switch camera {
 	case "", "fixed":
@@ -131,7 +132,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	a.gameMenu.Settings = ui.DefaultClientSettings()
 	a.gameMenu.Settings.Glow = glow
 	a.gameMenu.Settings.Details = details
-	a.gameMenu.Settings.AntiAliasing = false
+	a.gameMenu.Settings.AntiAliasing = aa
 	if err := a.Preview("world-stream"); err != nil {
 		t.Fatal(err)
 	}
@@ -228,8 +229,8 @@ func TestWindowsRendererComparison(t *testing.T) {
 		}
 	}
 	r := clientMeasureSummary(values)
-	t.Logf("api=%s adapter=%q target=%dx%d actors=%d camera=%s glow=%d details=%d frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
-		api, adapter, width, height, actors, camera, glow, details, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+	t.Logf("api=%s adapter=%q target=%dx%d actors=%d camera=%s glow=%d details=%d aa=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
+		api, adapter, width, height, actors, camera, glow, details, aa, r.Samples, r.P50, r.P95, r.P99, r.Mean)
 	t.Logf("world_draws=%+v", a.wv.draws)
 	if finish != nil {
 		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)

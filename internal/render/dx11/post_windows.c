@@ -17,6 +17,18 @@ HRESULT gx_dx11_init_post(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->fullscreen_shader);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreatePixelShader(dx->device,
         ID3D10Blob_GetBufferPointer(pixel), ID3D10Blob_GetBufferSize(pixel), NULL, &dx->post_shader);
+    if (SUCCEEDED(hr) && gx_dx11_scene_samples(dx) > 1) {
+        if (*errors) {
+            ID3D10Blob_Release(*errors);
+            *errors = NULL;
+        }
+        ID3D10Blob_Release(pixel);
+        pixel = NULL;
+        hr = D3DCompile(shader, length, "gx_post.hlsl", NULL, NULL,
+            "resolve_depth_pixel", "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pixel, errors);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreatePixelShader(dx->device,
+            ID3D10Blob_GetBufferPointer(pixel), ID3D10Blob_GetBufferSize(pixel), NULL, &dx->resolve_depth_shader);
+    }
     if (vertex) ID3D10Blob_Release(vertex);
     if (pixel) ID3D10Blob_Release(pixel);
     const D3D11_BUFFER_DESC desc = {
@@ -39,14 +51,14 @@ typedef struct {
 } PostConstants;
 
 static void fullscreen(GXDX11 *dx, ID3D11ShaderResourceView *source, ID3D11RenderTargetView *target,
-    ID3D11BlendState *blend, const PostConstants *constants) {
+    ID3D11BlendState *blend, const PostConstants *constants, ID3D11PixelShader *shader) {
     ID3D11DeviceContext *ctx = dx->context;
     const D3D11_VIEWPORT viewport = {0, 0, constants->width, constants->height, 0, 1};
     ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)dx->post_constants, 0, NULL, constants, 0, 0);
     ID3D11DeviceContext_IASetInputLayout(ctx, NULL);
     ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11DeviceContext_VSSetShader(ctx, dx->fullscreen_shader, NULL, 0);
-    ID3D11DeviceContext_PSSetShader(ctx, dx->post_shader, NULL, 0);
+    ID3D11DeviceContext_PSSetShader(ctx, shader, NULL, 0);
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->post_constants);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &target, NULL);
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, &source);
@@ -69,7 +81,7 @@ HRESULT gx_dx11_brightness(GXDX11 *dx, float exponent) {
     HRESULT hr = copy_post_source(dx);
     if (FAILED(hr)) return hr;
     const PostConstants constants = {exponent, (float)dx->width, (float)dx->height, 0};
-    fullscreen(dx, dx->post_source, dx->target, dx->opaque, &constants);
+    fullscreen(dx, dx->post_source, dx->target, dx->opaque, &constants, dx->post_shader);
     return S_OK;
 }
 
@@ -118,20 +130,36 @@ HRESULT gx_dx11_glow(GXDX11 *dx, UINT level) {
     if (FAILED(hr)) return hr;
 
     PostConstants constants = {0, (float)width, (float)height, 1};
-    fullscreen(dx, dx->post_source, dx->glow_targets[0], dx->opaque, &constants);
+    fullscreen(dx, dx->post_source, dx->glow_targets[0], dx->opaque, &constants, dx->post_shader);
     constants.mode = level == 1 ? 2 : 3;
-    fullscreen(dx, dx->glow_inputs[0], dx->glow_targets[1], dx->opaque, &constants);
+    fullscreen(dx, dx->glow_inputs[0], dx->glow_targets[1], dx->opaque, &constants, dx->post_shader);
     constants = (PostConstants){0, (float)dx->width, (float)dx->height, 1};
-    fullscreen(dx, dx->glow_inputs[1], dx->target, dx->glow_blend, &constants);
+    fullscreen(dx, dx->glow_inputs[1], dx->target, dx->glow_blend, &constants, dx->post_shader);
     return S_OK;
 }
 
 
 HRESULT gx_dx11_resolve_scene(GXDX11 *dx, const GXDX11Target *source) {
     if (!dx->target || !source->depth_sample) return E_INVALIDARG;
+    ID3D11ShaderResourceView *depth = source->depth_sample;
+    const BOOL direct = source->samples > 1 && source->width == dx->width && source->height == dx->height;
+    if (source->samples > 1) {
+        ID3D11Resource *multisample = NULL, *resolved = NULL;
+        ID3D11RenderTargetView_GetResource(source->color, &multisample);
+        if (direct) ID3D11RenderTargetView_GetResource(dx->target, &resolved);
+        else ID3D11ShaderResourceView_GetResource(source->texture, &resolved);
+        ID3D11DeviceContext_ResolveSubresource(dx->context, resolved, 0, multisample, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+        ID3D11Resource_Release(resolved);
+        ID3D11Resource_Release(multisample);
+        const PostConstants depth_constants = {
+            dx->reverse_depth ? 1.0f : 0.0f, (float)source->width, (float)source->height, source->samples,
+        };
+        fullscreen(dx, depth, source->resolved_depth, dx->opaque, &depth_constants, dx->resolve_depth_shader);
+        depth = source->resolved_depth_sample;
+    }
     const PostConstants constants = {0, (float)dx->width, (float)dx->height, 1};
-    fullscreen(dx, source->texture, dx->target, dx->opaque, &constants);
-    dx->scaled_depth_sample = source->depth_sample;
+    if (!direct) fullscreen(dx, source->texture, dx->target, dx->opaque, &constants, dx->post_shader);
+    dx->scaled_depth_sample = depth;
     dx->scaled_depth_width = source->width;
     dx->scaled_depth_height = source->height;
     return S_OK;

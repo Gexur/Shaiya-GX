@@ -149,7 +149,7 @@ func TestPresentAndResize(t *testing.T) {
 	}
 	// The source is a different size and uses inverted scene depth.
 	d.SetReverseDepth(true)
-	if err := d.BeginSceneScale(width/2, height/2); err != nil {
+	if err := d.BeginScene(width/2, height/2, 1); err != nil {
 		t.Fatal(err)
 	}
 	if gotW, gotH := d.Size(); gotW != width/2 || gotH != height/2 {
@@ -159,7 +159,7 @@ func TestPresentAndResize(t *testing.T) {
 	if err := d.DrawMesh(mesh, texture, clipFromObject, MeshStyle{Scene: SceneStyle{ReverseDepth: true}, Tint: [4]float32{1, 1, 1, 1}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.EndSceneScale(); err != nil {
+	if err := d.EndScene(); err != nil {
 		t.Fatal(err)
 	}
 	if gotW, gotH := d.Size(); gotW != width || gotH != height {
@@ -183,6 +183,42 @@ func TestPresentAndResize(t *testing.T) {
 	checkOccludedLabel()
 	if got, ready, err := d.PollHover(0); err != nil || !ready || got != .25 {
 		t.Fatalf("scaled hover depth = %v, ready=%t, error=%v, want .25", got, ready, err)
+	}
+	samples := d.SceneSamples()
+	t.Logf("preferred scene MSAA samples: %d", samples)
+	if samples > 1 {
+		for _, divisor := range []int{1, 2} {
+			if err := d.BeginScene(width/divisor, height/divisor, samples); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.DrawMesh(mesh, texture, clipFromObject, MeshStyle{Scene: SceneStyle{ReverseDepth: true}, Tint: [4]float32{1, 1, 1, 1}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.EndScene(); err != nil {
+				t.Fatal(err)
+			}
+			if depth, ok := d.DepthAt(width/2, height/2, width, height); !ok || depth != .25 {
+				t.Fatalf("MSAA at 1/%d scale center depth %v/%t, want .25", divisor, depth, ok)
+			}
+			checkOccludedLabel()
+			if divisor == 1 {
+				frame, err := d.Capture()
+				if err != nil {
+					t.Fatal(err)
+				}
+				partial := 0
+				for y := 0; y < height; y++ {
+					for x := 0; x < width; x++ {
+						if red := frame.RGBAAt(x, y).R; red > 0 && red < want.R {
+							partial++
+						}
+					}
+				}
+				if partial == 0 {
+					t.Fatal("MSAA produced no partially covered edge pixels at full resolution")
+				}
+			}
+		}
 	}
 	d.SetReverseDepth(false)
 	clipFromObject[14] = .25
@@ -424,30 +460,47 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{G: 191, A: 255}) {
 		t.Fatalf("reflected pixel = %v, want the green reflection target", got)
 	}
-	if err := d.Clear([4]float32{1, 0, 0, 1}); err != nil {
-		t.Fatal(err)
-	}
-	background := new(Texture)
-	defer background.Close()
-	if err := d.CopyColor(background, width/4, height/4, width/2, height/2); err != nil {
-		t.Fatal(err)
-	}
 	normal, err := d.UploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{128, 128, 255, 255}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer normal.Close()
-	water.WaterBackground, water.WaterNormals = background, [2]*Texture{normal, normal}
-	water.Scene.ViewDepth[3] = 1
-	if err := d.DrawMesh(mesh, nil, clipFromObject, water); err != nil {
-		t.Fatal(err)
+	checkRefraction := func(samples int) {
+		t.Helper()
+		if samples > 1 {
+			if err := d.BeginScene(width, height, samples); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := d.Clear([4]float32{1, 0, 0, 1}); err != nil {
+			t.Fatal(err)
+		}
+		background := new(Texture)
+		defer background.Close()
+		if err := d.CopyColor(background, width/4, height/4, width/2, height/2); err != nil {
+			t.Fatal(err)
+		}
+		water.WaterBackground, water.WaterNormals = background, [2]*Texture{normal, normal}
+		water.Scene.ViewDepth[3] = 1
+		if err := d.DrawMesh(mesh, nil, clipFromObject, water); err != nil {
+			t.Fatal(err)
+		}
+		if samples > 1 {
+			if err := d.EndScene(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		frame, err := d.Capture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := frame.RGBAAt(width/2, height/2); got.R < 189 || got.R > 191 || got.G < 176 || got.G > 178 || got.B < 129 || got.B > 131 || got.A != 255 {
+			t.Fatalf("water pixel with %d samples = %v, want the mixed reflection and refraction near {190 177 130 255}", samples, got)
+		}
 	}
-	frame, err = d.Capture()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := frame.RGBAAt(width/2, height/2); got.R < 189 || got.R > 191 || got.G < 176 || got.G > 178 || got.B < 129 || got.B > 131 || got.A != 255 {
-		t.Fatalf("water pixel = %v, want the mixed reflection and refraction near {190 177 130 255}", got)
+	checkRefraction(1)
+	if samples > 1 {
+		checkRefraction(samples)
 	}
 	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
 		t.Fatal(err)

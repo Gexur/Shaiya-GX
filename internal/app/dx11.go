@@ -9,15 +9,16 @@ import (
 )
 
 type DX11Config struct {
-	Brightness      func(int) error
-	BeginSceneScale func(int, int) error
-	EndSceneScale   func() error
-	Adapter         string
-	Assets          func(*archive.Archive) *scene.Assets
-	UploadUI        render.TextureUploader
-	Scene           *render.Scene3D
-	Skinner         *render.Skinner
-	Sprites         *render.Sprites
+	Brightness   func(int) error
+	SceneSamples int
+	BeginScene   func(int, int, int) error
+	EndScene     func() error
+	Adapter      string
+	Assets       func(*archive.Archive) *scene.Assets
+	UploadUI     render.TextureUploader
+	Scene        *render.Scene3D
+	Skinner      *render.Skinner
+	Sprites      *render.Sprites
 }
 
 // DrawDX11 renders the shared frame into the Direct3D back buffer.

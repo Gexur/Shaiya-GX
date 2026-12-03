@@ -49,7 +49,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         .MaxLOD = D3D11_FLOAT32_MAX,
     };
     D3D11_RASTERIZER_DESC raster = {
-        .FillMode = D3D11_FILL_SOLID, .CullMode = D3D11_CULL_NONE, .DepthClipEnable = TRUE,
+        .FillMode = D3D11_FILL_SOLID, .CullMode = D3D11_CULL_NONE, .DepthClipEnable = TRUE, .MultisampleEnable = TRUE,
     };
     D3D11_DEPTH_STENCIL_DESC depth_state = {
         .DepthEnable = FALSE, .DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO,

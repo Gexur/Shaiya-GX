@@ -171,6 +171,7 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
     if (dx->glow_blend) ID3D11BlendState_Release(dx->glow_blend);
     if (dx->post_constants) ID3D11Buffer_Release(dx->post_constants);
+    if (dx->resolve_depth_shader) ID3D11PixelShader_Release(dx->resolve_depth_shader);
     if (dx->post_shader) ID3D11PixelShader_Release(dx->post_shader);
     if (dx->fullscreen_shader) ID3D11VertexShader_Release(dx->fullscreen_shader);
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);
@@ -242,10 +243,12 @@ void gx_dx11_free_target(GXDX11Target *target) {
     if (target->depth) ID3D11DepthStencilView_Release(target->depth);
     if (target->depth_sample) ID3D11ShaderResourceView_Release(target->depth_sample);
     if (target->texture) ID3D11ShaderResourceView_Release(target->texture);
+    if (target->resolved_depth) ID3D11RenderTargetView_Release(target->resolved_depth);
+    if (target->resolved_depth_sample) ID3D11ShaderResourceView_Release(target->resolved_depth_sample);
     memset(target, 0, sizeof(*target));
 }
 
-static HRESULT new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target, BOOL readable_depth) {
+static HRESULT new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target, BOOL readable_depth, UINT samples) {
     D3D11_TEXTURE2D_DESC desc = {
         .Width = width, .Height = height, .MipLevels = 1, .ArraySize = 1,
         .Format = DXGI_FORMAT_R8G8B8A8_UNORM, .SampleDesc = {1, 0},
@@ -253,38 +256,76 @@ static HRESULT new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *tar
     };
     ID3D11Texture2D *color = NULL, *depth = NULL;
     HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &color);
-    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRenderTargetView(dx->device, (ID3D11Resource *)color, NULL, &target->color);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)color, NULL, &target->texture);
+    if (SUCCEEDED(hr) && samples > 1) {
+        ID3D11Texture2D_Release(color);
+        color = NULL;
+        desc.SampleDesc.Count = samples;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+        hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &color);
+    }
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRenderTargetView(dx->device, (ID3D11Resource *)color, NULL, &target->color);
     desc.Format = readable_depth ? DXGI_FORMAT_R32_TYPELESS : DXGI_FORMAT_D32_FLOAT;
     desc.BindFlags = D3D11_BIND_DEPTH_STENCIL | (readable_depth ? D3D11_BIND_SHADER_RESOURCE : 0);
     const D3D11_DEPTH_STENCIL_VIEW_DESC writable = {
-        .Format = DXGI_FORMAT_D32_FLOAT, .ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D,
+        .Format = DXGI_FORMAT_D32_FLOAT,
+        .ViewDimension = samples > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D,
     };
-    const D3D11_SHADER_RESOURCE_VIEW_DESC readable = {
+    D3D11_SHADER_RESOURCE_VIEW_DESC readable = {
         .Format = DXGI_FORMAT_R32_FLOAT, .ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D,
         .Texture2D = {0, 1},
     };
+    if (samples > 1) {
+        readable.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMS;
+        readable.Texture2DMS.UnusedField_NothingToDefine = 0;
+    }
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &depth);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilView(dx->device, (ID3D11Resource *)depth, &writable, &target->depth);
     if (SUCCEEDED(hr) && readable_depth) hr = ID3D11Device_CreateShaderResourceView(dx->device,
         (ID3D11Resource *)depth, &readable, &target->depth_sample);
     if (color) ID3D11Texture2D_Release(color);
     if (depth) ID3D11Texture2D_Release(depth);
+    if (SUCCEEDED(hr) && samples > 1) {
+        ID3D11Texture2D *resolved = NULL;
+        desc.Format = DXGI_FORMAT_R32_FLOAT;
+        desc.SampleDesc.Count = 1;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &resolved);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRenderTargetView(dx->device,
+            (ID3D11Resource *)resolved, NULL, &target->resolved_depth);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(dx->device,
+            (ID3D11Resource *)resolved, NULL, &target->resolved_depth_sample);
+        if (resolved) ID3D11Texture2D_Release(resolved);
+    }
     if (FAILED(hr)) {
         gx_dx11_free_target(target);
         return hr;
     }
     target->width = width;
     target->height = height;
+    target->samples = samples;
     return S_OK;
 }
 
 HRESULT gx_dx11_new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target) {
-    return new_target(dx, width, height, target, FALSE);
+    return new_target(dx, width, height, target, FALSE, 1);
 }
 
-HRESULT gx_dx11_new_scene_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target) {
-    return new_target(dx, width, height, target, TRUE);
+UINT gx_dx11_scene_samples(GXDX11 *dx) {
+    UINT support = 0;
+    if (!dx->device || FAILED(ID3D11Device_CheckFormatSupport(dx->device, DXGI_FORMAT_R32_FLOAT, &support)) ||
+        !(support & D3D11_FORMAT_SUPPORT_MULTISAMPLE_LOAD)) return 1;
+    for (UINT samples = 4; samples > 1; samples /= 2) {
+        UINT color = 0, depth = 0;
+        if (SUCCEEDED(ID3D11Device_CheckMultisampleQualityLevels(dx->device, DXGI_FORMAT_R8G8B8A8_UNORM, samples, &color)) &&
+            SUCCEEDED(ID3D11Device_CheckMultisampleQualityLevels(dx->device, DXGI_FORMAT_D32_FLOAT, samples, &depth)) &&
+            color && depth) return samples;
+    }
+    return 1;
+}
+
+HRESULT gx_dx11_new_scene_target(GXDX11 *dx, UINT width, UINT height, UINT samples, GXDX11Target *target) {
+    return new_target(dx, width, height, target, TRUE, samples);
 }
 
 HRESULT gx_dx11_begin_capture(GXDX11 *dx, const GXDX11Target *target, GXDX11Capture *capture, BOOL reverse, const float *clear) {
@@ -339,8 +380,14 @@ HRESULT gx_dx11_copy_color(GXDX11 *dx, UINT x, UINT y, UINT width, UINT height, 
     ID3D11ShaderResourceView *empty = NULL;
     ID3D11DeviceContext_PSSetShaderResources(dx->context, 6, 1, &empty);
     ID3D11DeviceContext_OMSetRenderTargets(dx->context, 0, NULL, NULL);
-    const D3D11_BOX box = {x, y, 0, x + width, y + height, 1};
-    ID3D11DeviceContext_CopySubresourceRegion(dx->context, destination, 0, x, y, 0, source, 0, &box);
+    D3D11_RENDER_TARGET_VIEW_DESC view;
+    ID3D11RenderTargetView_GetDesc(dx->target, &view);
+    if (view.ViewDimension == D3D11_RTV_DIMENSION_TEXTURE2DMS) {
+        ID3D11DeviceContext_ResolveSubresource(dx->context, destination, 0, source, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+    } else {
+        const D3D11_BOX box = {x, y, 0, x + width, y + height, 1};
+        ID3D11DeviceContext_CopySubresourceRegion(dx->context, destination, 0, x, y, 0, source, 0, &box);
+    }
     ID3D11Resource_Release(destination);
     ID3D11Resource_Release(source);
     return S_OK;
