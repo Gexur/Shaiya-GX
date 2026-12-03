@@ -70,10 +70,16 @@ built with this code.
 
 ## Minimum system requirements
 
-| Platform | Operating system and architecture | GPU and driver |
-| --- | --- | --- |
-| Windows | Windows 10 or later, x86-64 | Vulkan 1.3 with dynamic rendering and synchronization2, or Direct3D 11 feature level 11_0 (Shader Model 5.0). |
-| Linux | x86-64 desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39). | Hardware-accelerated Vulkan 1.3 with dynamic rendering and synchronization2. |
+| Platform and renderer | Operating system and architecture | Required GPU features | Older hardware examples with documented driver support |
+| --- | --- | --- | --- |
+| Windows · Vulkan | Windows 10 or later, x86-64 | Hardware-accelerated Vulkan 1.3 with dynamic rendering and synchronization2 | Intel Core i5-8400 with [UHD Graphics 630](https://www.intel.com/content/www/us/en/support/articles/000005524/graphics.html) and its Intel driver. |
+| Windows · Direct3D 11 | Windows 10 or later, x86-64 | Direct3D feature level 11_0 (Shader Model 5.0) | Intel Core i5-4570 with [HD Graphics 4600](https://www.intel.com/content/dam/develop/external/us/en/documents/4th-gen-core-graphics-dev-guide-166010.pdf) and its Windows 10 graphics driver. |
+| Linux · Vulkan | x86-64 desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39). | Hardware-accelerated Vulkan 1.3 with dynamic rendering and synchronization2 | [AMD Radeon RX 560](https://www.amd.com/en/support/downloads/drivers.html/graphics/radeon-600-500-400/radeon-rx-500-series/radeon-rx-560.html) with [Mesa RADV](https://docs.mesa3d.org/drivers/radv.html), or GeForce GTX 1650 with [Mesa NVK](https://www.khronos.org/news/permalink/nvk-is-now-ready-for-prime-time). |
+
+The examples above meet the documented graphics API requirements. GX has been
+tested on a GeForce RTX 3050 6 GB with Vulkan on Linux and with the Windows
+Vulkan and Direct3D 11 builds under Wine. Performance on the older examples
+still needs direct testing.
 
 The client needs a writable install directory and space for the loose `data/`
 folder. Allow about 2 GB for the client and standard game data. The complete
