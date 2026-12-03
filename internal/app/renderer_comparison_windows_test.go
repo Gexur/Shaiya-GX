@@ -4,6 +4,7 @@ package app
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"testing"
@@ -33,6 +34,14 @@ func TestWindowsRendererComparison(t *testing.T) {
 	width := clientMeasureInt(t, "GX_MEASURE_WIDTH", 1280, 320, 3840)
 	height := clientMeasureInt(t, "GX_MEASURE_HEIGHT", 720, 200, 2160)
 	actors := clientMeasureInt(t, "GX_MEASURE_ACTORS", 0, 0, 400)
+	camera := os.Getenv("GX_MEASURE_CAMERA")
+	switch camera {
+	case "", "fixed":
+		camera = "fixed"
+	case "sweep":
+	default:
+		t.Fatalf("unknown GX_MEASURE_CAMERA %q", camera)
+	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	t.Setenv("GX_CONFIG_DIR", t.TempDir())
@@ -134,13 +143,19 @@ func TestWindowsRendererComparison(t *testing.T) {
 			}
 		}
 	}
+	cameraFrame := 0
 	step := func() {
 		t.Helper()
 		a.Update(&platform.Input{}, width, height, 1.0/60)
-		if actors > 0 {
+		if actors > 0 || camera == "sweep" {
+			var side float32
+			if camera == "sweep" && a.SceneReady() {
+				side = 12 * float32(math.Sin(float64(cameraFrame)*2*math.Pi/120))
+				cameraFrame++
+			}
 			a.wv.cameraReady = true
-			a.wv.cameraEye = pos.Add(render.V3{0, 8, -17})
-			a.wv.cameraTarget = pos.Add(render.V3{0, 2, 10})
+			a.wv.cameraEye = pos.Add(render.V3{side, 8, -17})
+			a.wv.cameraTarget = pos.Add(render.V3{side * .4, 2, 10})
 		}
 		if err := draw(a); err != nil {
 			t.Fatal(err)
@@ -161,6 +176,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	if !a.SceneReady() {
 		t.Fatal("fixture did not finish loading")
 	}
+	cameraFrame = 0
 	for range 120 {
 		step()
 		wait()
@@ -209,8 +225,8 @@ func TestWindowsRendererComparison(t *testing.T) {
 		}
 	}
 	r := clientMeasureSummary(values)
-	t.Logf("api=%s adapter=%q target=%dx%d actors=%d frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
-		api, adapter, width, height, actors, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+	t.Logf("api=%s adapter=%q target=%dx%d actors=%d camera=%s frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
+		api, adapter, width, height, actors, camera, r.Samples, r.P50, r.P95, r.P99, r.Mean)
 	t.Logf("world_draws=%+v", a.wv.draws)
 	if finish != nil {
 		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)
