@@ -29,7 +29,7 @@ test("all256 numeric routes, independent instances and available structure",func
             a.vars.stage=99; assert(b.vars.stage==0)
         end
     end
-    assert(definitions==27 and states==235 and transitions==353)
+    assert(definitions==27 and states==235 and transitions==354)
     for _,bad in ipairs({-1,256,1.5,"1"}) do assert(not pcall(catalog.resolve,bad)) end
 end)
 

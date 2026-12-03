@@ -368,6 +368,47 @@ func BenchmarkLuaWorldIdle(b *testing.B) {
 	}
 }
 
+func TestLuaWorldAI16RecruitsAtArrivalOrResumesAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ally bool
+	}{
+		{"ally outside player radius", true},
+		{"no ally", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sh, h := luaWorldFixture(t, 16)
+			if tc.ally {
+				ally := db.MustDefs().Mobs[2473]
+				sh.entities.Mobs = append(sh.entities.Mobs, NewStaticMob(ally, 2473, 107, 100, nil, 0))
+			}
+			h.mob = &sh.entities.Mobs[0]
+			h.players[0].PosX = 98
+			h.mob.AggroTarget = 99
+			eventOK(t, h, "attacked", 99)
+			h.mob.lua.attacked = true
+			for range 5 {
+				h.now = h.now.Add(time.Second)
+				eventOK(t, h, "idle")
+			}
+			h.mob.CurrentHP = 190
+			h.tick.Attacks = nil
+			furthestX := h.mob.PosX
+			for range 30 {
+				h.now = h.now.Add(time.Second)
+				eventOK(t, h, "idle")
+				furthestX = max(furthestX, h.mob.PosX)
+			}
+			if tc.ally && (furthestX < 106.9 || sh.entities.Mobs[1].AggroTarget != 99) {
+				t.Fatalf("AI 16 did not recruit at the arrival point: x=%.2f target=%d", furthestX, sh.entities.Mobs[1].AggroTarget)
+			}
+			if !tc.ally && (furthestX != 100 || len(h.tick.Attacks) < 2) {
+				t.Fatalf("AI 16 did not stay and keep attacking alone: x=%.2f attacks=%d", furthestX, len(h.tick.Attacks))
+			}
+		})
+	}
+}
+
 func TestLuaWorldCatalogRunsWithRealPrimitives(t *testing.T) {
 	codes := []uint8{104, 111, 112, 113, 114, 115, 116, 117, 118}
 	for code := uint8(0); code <= 36; code++ {

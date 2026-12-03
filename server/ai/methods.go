@@ -39,6 +39,7 @@ var methods = []string{
 	"recover_hp",
 	"recovery_enabled",
 	"recruit_around_user",
+	"recruit_around_mob",
 	"recruit_idle",
 	"refresh_target",
 	"remove_mobs",

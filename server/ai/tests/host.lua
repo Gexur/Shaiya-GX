@@ -9,7 +9,7 @@ function M.new()
         return function(self, ...) self.log[#self.log+1] = {name,...} end
     end
     for _, name in ipairs({"set_damage_multiplier","set_physical_defense_multiplier",
-        "set_attack_speed_multiplier","recruit_around_user","summon_legacy","select_attack_type",
+        "set_attack_speed_multiplier","recruit_around_user","recruit_around_mob","summon_legacy","select_attack_type",
         "set_battle_type","say_legacy","announce_legacy","select_escape_direction",
         "enable_all_attack_types","record_escape_origin","set_recovery_multiplier","enable_recovery",
         "set_recovery_interval_ms","set_defensive_element","select_target_user","begin_hit_count",

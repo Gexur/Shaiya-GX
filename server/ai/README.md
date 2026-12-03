@@ -81,7 +81,7 @@ tools/check.sh ./server/ai ./server/internal/world
 ```
 
 The51 policy scenarios cover every numeric route, independent actors, all
-27/235/353 machine/state/transition totals, help, HP thresholds, clocks,
+27/235/354 machine/state/transition totals, help, HP thresholds, clocks,
 non-short-circuit side effects, six controller pairs, splits and resets.
 `TestLuaWorld*` also exercises real target acquisition, recruitment, combat
 factors/cooldowns, invulnerability before first tick, summons, movement,

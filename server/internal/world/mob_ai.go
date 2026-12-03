@@ -413,6 +413,11 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 			return nil, fmt.Errorf("invalid recruitment policy")
 		}
 		h.recruit(uint32(n(0)), m.PosX, m.PosZ, m.ChaseRange, kind)
+	case "recruit_around_mob":
+		if user := uint32(n(0)); user != 0 {
+			pos := m.positionAt(h.now)
+			h.recruit(user, pos[0], pos[2], float32(n(1)), "all_idle")
+		}
 	case "recruit_around_user":
 		user := uint32(n(0))
 		for _, p := range h.players {
@@ -495,7 +500,7 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		distance := float32(n(0))
 		for i := range h.shard.entities.Mobs {
 			candidate := &h.shard.entities.Mobs[i]
-			if candidate.ID == m.ID || candidate.CurrentHP == 0 || candidate.AggroTarget != 0 {
+			if candidate.ID == m.ID || candidate.CurrentHP == 0 || candidate.AggroTarget != 0 || candidate.returningHome {
 				continue
 			}
 			d := DistanceXZ(m.PosX, m.PosZ, candidate.PosX, candidate.PosZ)
@@ -504,11 +509,12 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 				distance = d
 			}
 		}
+		o.selectedValid = best != nil
+		o.arrived = false
 		if best != nil {
 			o.selected = navPoint{best.PosX, best.PosY, best.PosZ}
-			o.selectedValid = true
-			o.arrived = false
 		}
+		return o.selectedValid, nil
 	case "fixed_move":
 		if o.hold || m.returningHome || m.CurrentHP == 0 || !m.nav.allowsXZ(h.mapID, float32(n(1)), float32(n(2))) {
 			return nil, nil

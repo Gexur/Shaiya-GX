@@ -5,9 +5,8 @@
 -- Mob 1512: Alimoss Clan Perpic.
 -- Mob 1542: Erucan Clan Garemi.
 -- Mob 1544: Apisus Clan Pylas.
--- At HP ≤20%, seek a non-battle mob with radius argument 12, move to selected position, then
--- recruit around target with radius 7 and advance stage
--- Original behavior is deliberate, including documented anomalies. See README.md.
+-- At HP ≤20%, run to an idle mob within 12 units and recruit within 7 units
+-- of the arrival point. If no idle mob is found, resume battle on the next update.
 
 local machine = require("core.machine")
 local num = require("core.numbers")
@@ -72,9 +71,14 @@ return machine.define({
         -- Runaway: original named phase, preserving transition priority.
         ["Runaway"] = {
             enter = function(ctx, v)
-                ctx:select_idle_ally_position(num.f32(12.0))
+                v.found_ally = ctx:select_idle_ally_position(num.f32(12.0))
             end,
             transitions = {
+                { to = "Battle", check = function(ctx, v)
+                    if v.found_ally then return false end
+                    v.stage = num.i32(1)
+                    return true
+                end },
                 { to = "Arrival" },
             },
         },
@@ -82,7 +86,7 @@ return machine.define({
         ["Help"] = {
             enter = function(ctx, v)
                 v.target_user_id = num.u32(ctx:target_user_id())
-                ctx:recruit_around_user(v.target_user_id, num.f32(7.0))
+                ctx:recruit_around_mob(v.target_user_id, num.f32(7.0))
             end,
             transitions = {
                 { to = "Battle", check = function(ctx, v)

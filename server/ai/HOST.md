@@ -66,7 +66,8 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | `reset_generic()` | Native generic reset behavior; not a respawn |
 | `recruit_idle(user, kind)` | kind=`same_template`, `aggressive` or `all_idle`; native adjacent-cell/range/eligibility rules, helpers acquire without recursively recruiting |
 | `recruit_around_user(user, radius)` | Original AttackUser recruitment command around the selected user; not a direct damage action |
-| `select_idle_ally_position(radius)` | Original SuchFrendlyandRun selection/movement setup |
+| `recruit_around_mob(user, radius)` | Recruits eligible idle mobs around the caller for the selected player |
+| `select_idle_ally_position(radius)` | Selects a nearby idle mob as the movement destination and returns whether one was found |
 | `record_escape_origin()` | Save native escape point |
 | `select_escape_direction(extra_distance)` | Original SetDrMove selected direction/position |
 | `select_target_user(id)` | Native selected target update and eligibility behavior |
