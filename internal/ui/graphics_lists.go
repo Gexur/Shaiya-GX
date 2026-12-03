@@ -2,15 +2,13 @@ package ui
 
 import (
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-// Layout of the Display panel: the screen mode below Resolution; VSync, the
-// frame limit and the graphics API stacked to their right. Keep in sync with
+// Layout of the Display panel: the screen mode below Resolution; VSync and the
+// frame cap side by side to their right. Keep in sync with
 // .local/tools/project/patch_option_graphic.py.
 const (
 	graphicsShift                  = 24 // everything below the Display panel
@@ -18,21 +16,17 @@ const (
 	displayBoxX, displayPopupX     = 70, 68
 	displayButtonX, displayButtonY = 135, resolutionY - 6
 	displayPopupY                  = resolutionY + 16
-	vsyncX, vsyncY                 = 233, 77
-	fpsRowY, apiRowY               = 100, 121
-	screenRowY                     = 100
-	listBoxX, listBoxWidth         = 234, 40
-	listButtonX, listPopupX        = 273, 182
+	vsyncX, vsyncY                 = 158, 77
+	fpsCapX                        = 208
+	screenRowY, displayErrorY      = 100, 121
 )
 
-var (
-	fpsLimits = []int{0, 30, 60, 75, 90, 120, 144, 165, 240}
-	renderers = platform.RendererChoices()
+// FPSCapLimit is the frame rate of the FPS Cap option.
+const FPSCapLimit = 120
 
-	screenModes = []platform.ScreenMode{platform.ScreenWindowed, platform.ScreenBorderless, platform.ScreenFullscreen}
-)
+var screenModes = []platform.ScreenMode{platform.ScreenWindowed, platform.ScreenBorderless, platform.ScreenFullscreen}
 
-// listSelector is a drop-down of one right-column row.
+// listSelector is a drop-down of one Display row.
 type listSelector struct {
 	button      Button
 	popupX      int
@@ -42,8 +36,8 @@ type listSelector struct {
 }
 
 func newListSelector(arrow Button, rowY int) listSelector {
-	arrow.OffX, arrow.OffY = listButtonX, rowY-6
-	return listSelector{button: arrow, popupX: listPopupX, popupY: rowY + 16, hover: -1, held: -1}
+	arrow.OffX, arrow.OffY = displayButtonX, rowY-6
+	return listSelector{button: arrow, popupX: displayPopupX, popupY: rowY + 16, hover: -1, held: -1}
 }
 
 func (l *listSelector) reset() { l.open, l.button.held, l.hover, l.held = false, false, -1, -1 }
@@ -89,8 +83,6 @@ func (r menuRect) around(o menuRect) menuRect {
 
 const (
 	dropResolution = iota
-	dropFPS
-	dropAPI
 	dropScreen
 	dropCount
 )
@@ -99,17 +91,10 @@ const (
 func (m *GameMenu) dropRects(i, x, y int) (menuRect, menuRect) {
 	box, top, popupX, popupY, rows := displayBoxX, displayButtonY, displayPopupX, displayPopupY, m.displayRows()
 	switch i {
-	case dropFPS:
-		box, top, popupX, popupY, rows = listBoxX, m.fps.button.OffY, listPopupX, m.fps.popupY, len(fpsLimits)
-	case dropAPI:
-		box, top, popupX, popupY, rows = listBoxX, m.api.button.OffY, listPopupX, m.api.popupY, len(renderers)
 	case dropScreen:
 		top, popupY, rows = m.screen.button.OffY, m.screen.popupY, len(screenModes)
 	}
 	end := displayButtonX
-	if i != dropResolution && i != dropScreen {
-		end = listButtonX
-	}
 	return menuRect{x + box, y + top, x + end + 20, y + top + 20},
 		menuRect{x + popupX, y + popupY, x + popupX + 110, y + popupY + rows*PlayerMenuRowHeight + 32}
 }
@@ -118,10 +103,6 @@ func (m *GameMenu) openDropdown() int {
 	switch {
 	case m.displayOpen:
 		return dropResolution
-	case m.fps.open:
-		return dropFPS
-	case m.api.open:
-		return dropAPI
 	case m.screen.open:
 		return dropScreen
 	}
@@ -129,7 +110,7 @@ func (m *GameMenu) openDropdown() int {
 }
 
 func (m *GameMenu) closeDropdowns() {
-	m.displayOpen, m.fps.open, m.api.open, m.screen.open = false, false, false, false
+	m.displayOpen, m.screen.open = false, false
 	m.displayHeld = -1
 	m.displayScroll.dragging = false
 }
@@ -140,10 +121,6 @@ func (m *GameMenu) showDropdown(i int) {
 	case dropResolution:
 		m.displayOpen, m.displayHover = true, -1
 		m.displayOffset = max(0, min(max(0, len(m.DisplayModes)-m.displayRows()), m.displaySelected()-m.displayRows()+1))
-	case dropFPS:
-		m.fps.open, m.fps.hover = true, slices.Index(fpsLimits, m.Settings.FPSLimit)
-	case dropAPI:
-		m.api.open, m.api.hover = true, slices.Index(renderers, m.Settings.Renderer)
 	case dropScreen:
 		m.screen.open, m.screen.hover = true, slices.Index(screenModes, m.Settings.ScreenMode)
 	}
@@ -152,7 +129,7 @@ func (m *GameMenu) showDropdown(i int) {
 // updateDropdowns opens on press, selects on release and closes as soon as the
 // pointer leaves. It reports whether the lists own this frame's input.
 func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
-	for _, b := range []*Button{&m.displayButton, &m.api.button, &m.fps.button, &m.screen.button} {
+	for _, b := range []*Button{&m.displayButton, &m.screen.button} {
 		b.Update(in) // hover and pressed art
 	}
 	open := m.openDropdown()
@@ -162,7 +139,7 @@ func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
 	}
 	if in.Pressed && !(open >= 0 && popup.contains(in.MouseX, in.MouseY)) {
 		for i := range dropCount {
-			if i == dropResolution && m.displayButton.Disabled || i == dropAPI && !platform.RendererConfigurable {
+			if i == dropResolution && m.displayButton.Disabled {
 				continue
 			}
 			if r, _ := m.dropRects(i, x, y); r.contains(in.MouseX, in.MouseY) {
@@ -191,16 +168,6 @@ func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
 	switch open {
 	case dropResolution:
 		return true, m.updateDisplayList(in, x, y)
-	case dropFPS:
-		if row := m.fps.update(in, x, y, len(fpsLimits)); row >= 0 && s.FPSLimit != fpsLimits[row] {
-			s.FPSLimit = fpsLimits[row]
-			return true, MenuChanged
-		}
-	case dropAPI:
-		if row := m.api.update(in, x, y, len(renderers)); row >= 0 && s.Renderer != renderers[row] {
-			s.Renderer = renderers[row]
-			return true, MenuChanged
-		}
 	case dropScreen:
 		if row := m.screen.update(in, x, y, len(screenModes)); row >= 0 && s.ScreenMode != screenModes[row] {
 			s.ScreenMode, m.DisplayError = screenModes[row], ""
@@ -208,25 +175,6 @@ func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
 		}
 	}
 	return true, MenuNone // the open list owns pointer and navigation
-}
-
-// rendererName is the API's name without its version, to fit the value box.
-func rendererName(r platform.RendererPreference) string {
-	if r == platform.RendererDX11 {
-		return "DX11"
-	}
-	name, _, _ := strings.Cut(r.Label(), " ")
-	return name
-}
-
-// validFPSLimit also accepts hand-edited CONFIG.INI values.
-func validFPSLimit(v int) bool { return v == 0 || v >= 20 && v <= 1000 }
-
-func fpsLimitLabel(v int) string {
-	if v == 0 {
-		return Tr(12399)
-	}
-	return strconv.Itoa(v)
 }
 
 func (m *GameMenu) drawGraphicsLists(s render.QuadDrawer, f *Font, solid *render.Texture, x, y int) {
@@ -238,22 +186,9 @@ func (m *GameMenu) drawGraphicsLists(s render.QuadDrawer, f *Font, solid *render
 			m.displayPopup.draw(s, f, solid, x+l.popupX, y+l.popupY, 110, labels, l.hover, dropdownHighlight)
 		}
 	}
-	apis := make([]string, len(renderers))
-	for i, r := range renderers {
-		apis[i] = rendererName(r)
-		if r == platform.RendererDX11 {
-			apis[i] = r.Label()
-		}
-	}
-	limits := make([]string, len(fpsLimits))
-	for i, v := range fpsLimits {
-		limits[i] = fpsLimitLabel(v)
-	}
 	screens := make([]string, len(screenModes))
 	for i, v := range screenModes {
 		screens[i] = screenModeLabel(v)
 	}
 	draw(&m.screen, screens)
-	draw(&m.api, apis)
-	draw(&m.fps, limits)
 }

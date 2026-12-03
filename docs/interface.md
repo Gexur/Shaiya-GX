@@ -251,7 +251,7 @@ half/three-quarter/full view and fog ranges; this scaling is an implementation
 adaptation, not a claim that the entire native distance pipeline is recovered.
 The Etc. Option area lists two options per row: Own/Other Shadows, Own Cape
 and Other Capes, Own/Other Helmets, Own/Other Skill FX and Own/Other Enchant,
-then Map Effects, Water Surface, Mob Effects, Anti Aliasing and VSync. Own
+then Map Effects, Water Surface, Mob Effects and Anti Aliasing. Own
 covers your character; Other covers other players, and effects without an
 owner such as fireworks or NPC quest markers. Checked Cape/Helmet boxes mean visible; the
 stored hide flags remain compatible with existing settings. Changes preview live, Cancel restores them, Reset restores defaults, and OK
@@ -311,8 +311,10 @@ On Wayland, Borderless and Fullscreen differ only in focus-loss handling, which
 the compositor decides. Returning to Windowed restores the previous window size
 and maximized state. Both settings apply on OK, Cancel discards them, and
 explicit `-w`/`-h` arguments force a window. The choice is saved as
-`SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. The frame limit and VSync
-are in the same panel.
+`SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. VSync and
+FPS Cap (120) are checkboxes in the same panel; the cap is saved as `FPS_LIMIT`
+(0 or 120) under `[GX]`. The graphics API is chosen only in CONFIG.INI
+(`RENDERER`, Windows) or automatically.
 
 Help remains visible but disabled in the options menu.
 Validation covers the mode transitions on GLFW's headless platform and settings

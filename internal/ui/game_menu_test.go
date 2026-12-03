@@ -206,35 +206,25 @@ func TestSoundOptionCheckboxes(t *testing.T) {
 	}
 }
 
-func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
+func TestGraphicsHasNoRendererSelector(t *testing.T) {
 	menu, _ := NewGameMenu(marketTextures{})
+	menu.Settings.Renderer = platform.RendererDX11
 	menu.Open(MenuGraphics)
 	x, y := menu.Origin(1024, 768)
 	click := func(dx, dy int) int {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
-	choices := platform.RendererChoices()
-	if !platform.RendererConfigurable {
-		click(listButtonX+5, apiRowY+4)
-		if menu.DisplayPopupOpen() {
-			t.Fatal("Linux exposed a renderer selector")
-		}
-		return
+	click(278, 125)
+	if menu.DisplayPopupOpen() {
+		t.Fatal("the renderer selector is still reachable")
 	}
-	for i, api := range choices[1:] {
-		click(listButtonX+5, apiRowY+4)
-		click(listPopupX+20, apiRowY+16+PlayerMenuTextInset+(i+1)*PlayerMenuRowHeight+4)
-		if menu.Settings.Renderer != api || menu.SavedSettings().Renderer != platform.RendererAuto {
-			t.Fatalf("render selection was not pending until confirmation: %v", menu.Settings.Renderer)
-		}
-	}
-	if result := click(menu.ok.OffX+5, menu.ok.OffY+5); result != MenuSave || menu.SavedSettings().Renderer != choices[len(choices)-1] {
-		t.Fatalf("confirm did not save the chosen API: result=%d renderer=%v", result, menu.SavedSettings().Renderer)
+	if click(menu.reset.OffX+5, menu.reset.OffY+5) != MenuChanged || menu.Settings.Renderer != platform.RendererDX11 {
+		t.Fatal("Reset changed the configured renderer")
 	}
 }
 
-func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
+func TestGraphicsVSyncAndFPSCapToggleOnOneRow(t *testing.T) {
 	menu, _ := NewGameMenu(marketTextures{})
 	menu.Open(MenuGraphics)
 	x, y := menu.Origin(1024, 768)
@@ -242,15 +232,13 @@ func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
-	if click(vsyncX+5, vsyncY+5) != MenuChanged || menu.Settings.VSync {
+	if click(vsyncX+5, vsyncY+5) != MenuChanged || menu.Settings.VSync || menu.Settings.FPSCap {
 		t.Fatal("VSync checkbox did not toggle")
 	}
-	click(listButtonX+5, fpsRowY+4)
-	if !menu.DisplayPopupOpen() {
-		t.Fatal("frame limit list did not open")
-	}
-	if click(listPopupX+20, fpsRowY+16+PlayerMenuTextInset+2*PlayerMenuRowHeight+4) != MenuChanged || menu.Settings.FPSLimit != 60 || menu.DisplayPopupOpen() {
-		t.Fatal("frame limit selection", menu.Settings.FPSLimit)
+	for _, want := range []bool{true, false} {
+		if click(fpsCapX+5, vsyncY+5) != MenuChanged || menu.Settings.FPSCap != want || menu.Settings.VSync {
+			t.Fatal("FPS Cap checkbox did not toggle")
+		}
 	}
 }
 
@@ -262,25 +250,17 @@ func TestGraphicsDropdownsCloseOnLeaveAndSwitchDirectly(t *testing.T) {
 	at := func(dx, dy int, press, release bool) {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: press, MouseDown: press, Clicked: release}, 1024, 768)
 	}
-	at(listBoxX+5, fpsRowY+4, true, false)
-	at(listBoxX+5, fpsRowY+4, false, true)
-	if !menu.fps.open {
+	at(displayBoxX+5, screenRowY+4, true, false)
+	at(displayBoxX+5, screenRowY+4, false, true)
+	if !menu.screen.open {
 		t.Fatal("value box press did not open the list")
 	}
 	at(displayButtonX+5, resolutionY, true, false)
-	if menu.fps.open || !menu.displayOpen {
+	if menu.screen.open || !menu.displayOpen {
 		t.Fatal("another trigger did not switch lists")
 	}
 	at(20, 400, false, false)
 	if menu.DisplayPopupOpen() {
 		t.Fatal("leaving the list kept it open")
-	}
-	if !platform.RendererConfigurable {
-		return
-	}
-	at(listButtonX+5, apiRowY+4, true, false)
-	at(listPopupX+20, apiRowY+16+PlayerMenuTextInset+PlayerMenuRowHeight+4, false, true)
-	if menu.DisplayPopupOpen() || menu.Settings.Renderer != platform.RendererVulkan {
-		t.Fatal("press, drag and release did not select", menu.Settings.Renderer)
 	}
 }

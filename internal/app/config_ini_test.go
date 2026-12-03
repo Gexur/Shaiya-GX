@@ -19,11 +19,12 @@ func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 	s.Music, s.Effects, s.Ambient = .25, .5, 0
 	s.Details, s.VisualDistance, s.Glow = 0, 1, 2
 	s.HideCloak, s.SwapMouse, s.BannedWords, s.VSync = true, true, true, false
+	s.FPSCap = true
 	s.ChatRows = [2]int{13, 10}
 	s.Spare[3] = true
 	s.Bindings[4] = 65
 	raw := encodeConfigINI(s)
-	for _, want := range []string{"[VIDEO]\r\nSIZE_X=1360", "TEXTURE=LOW", "RANGE=MIDDLE", "CLOAK=FALSE", "VOL_BGM=25", "INV_MOUSE=TRUE", "[KEYS]"} {
+	for _, want := range []string{"[VIDEO]\r\nSIZE_X=1360", "TEXTURE=LOW", "RANGE=MIDDLE", "CLOAK=FALSE", "VOL_BGM=25", "INV_MOUSE=TRUE", "FPS_LIMIT=120", "[KEYS]"} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("missing %q in\n%s", want, raw)
 		}

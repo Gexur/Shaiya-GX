@@ -313,4 +313,9 @@ func (a *App) gameMenuOwnsInput(in *platform.Input, w, h int) bool {
 }
 
 // FrameLimit is the player's frame cap in frames per second, 0 when unlimited.
-func (a *App) FrameLimit() int { return a.clientSettings().FPSLimit }
+func (a *App) FrameLimit() int {
+	if a.clientSettings().FPSCap {
+		return ui.FPSCapLimit
+	}
+	return 0
+}
