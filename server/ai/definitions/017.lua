@@ -6,7 +6,7 @@
 -- Mob 1559: Caliph Atemis Erucan.
 -- Mob 1561: Caliph Lacryma Apisus.
 -- Mob 1563: Prophet Kipella Turusicer.
--- HP ≤50%: attack mask 5, masked Battle for >5 s, then restore. HP ≤25% before final stage:
+-- HP ≤50%: chase without attacking for five seconds, then resume attacks. HP ≤25% before final stage:
 -- skill 42, directional movement argument 15 after >1 s, await arrival, skill 63, then >1 s and
 -- final stage
 -- Original behavior is deliberate, including documented anomalies. See README.md.
@@ -136,7 +136,9 @@ return machine.define({
         -- OverCoat: original named phase, preserving transition priority.
         ["OverCoat"] = {
             enter = function(ctx, v)
+                v.phase_started_ms = num.u32(ctx:time_ms())
                 ctx:select_attack_type(5)
+                ctx:battle(true)
             end,
             transitions = {
                 { to = "Battle1" },
@@ -146,6 +148,7 @@ return machine.define({
         ["ReTurn"] = {
             enter = function(ctx, v)
                 ctx:enable_all_attack_types()
+                ctx:battle()
             end,
             transitions = {
                 { to = "Battle", check = function(ctx, v)
@@ -157,15 +160,14 @@ return machine.define({
         -- Battle1: original named phase, preserving transition priority.
         ["Battle1"] = {
             enter = function(ctx, v)
-                v.phase_started_ms = num.u32(ctx:time_ms())
-                ctx:battle()
+                ctx:battle(true)
             end,
             update = function(ctx, v)
-                ctx:battle()
+                ctx:battle(true)
             end,
             transitions = {
                 { to = "ReTurn", check = function(ctx, v)
-                    local p1 = (num.u32((ctx:time_ms() - v.phase_started_ms)) > 5000)
+                    local p1 = (num.u32((ctx:time_ms() - v.phase_started_ms)) >= 5000)
                     return p1
                 end },
             },

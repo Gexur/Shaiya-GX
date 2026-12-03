@@ -50,24 +50,24 @@ func TestMobAttackWaitsForFirstChaseAndChecksRetargetedReach(t *testing.T) {
 	m.AggroTarget = 99
 	h.players = append(h.players, PlayerCombatSnapshot{CharacterID: 100, Alive: true, PosX: 130, PosZ: 100})
 	m.aggro = map[uint32]int64{99: 10, 100: 20}
-	h.attack(true)
+	h.attack(true, false)
 	if len(h.tick.Attacks) != 0 || m.AggroTarget != 100 {
 		t.Fatalf("stationary mob attacked the distant aggro leader: %+v", h.tick.Attacks)
 	}
 	m.nextAttackAt = time.Time{}
 	h.players[1].PosX = 106
-	h.attack(false)
+	h.attack(false, false)
 	if len(h.tick.Moves) != 1 || m.positionAt(h.now) != (navPoint{100, 0, 100}) || !m.movingAt(h.now) {
 		t.Fatalf("first chase did not start from spawn: %+v", h.tick.Moves)
 	}
 	arrival := h.now.Add(m.moveDuration)
 	h.now = arrival.Add(-time.Millisecond)
-	h.attack(false)
+	h.attack(false, false)
 	if len(h.tick.Attacks) != 0 || len(h.tick.Moves) != 1 {
 		t.Fatal("attack or new movement before arrival")
 	}
 	h.now = arrival
-	h.attack(false)
+	h.attack(false, false)
 	if len(h.tick.Attacks) != 1 || h.tick.Attacks[0].TargetCharacterID != 100 {
 		t.Fatalf("aggro leader was not attacked at arrival: %+v", h.tick.Attacks)
 	}
@@ -92,7 +92,7 @@ func TestMobAttacksUseHorizontalReach(t *testing.T) {
 			h.mob.nav = &mobNav{}
 			h.players[0].PosX, h.players[0].PosY = tc.x, tc.y
 			h.mob.AggroTarget = h.players[0].CharacterID
-			h.attack(true)
+			h.attack(true, false)
 			if got := len(h.tick.Attacks) == 1; got != tc.want {
 				t.Fatalf("basic attack queued = %t, want %t", got, tc.want)
 			}
@@ -406,6 +406,37 @@ func TestLuaWorldAI16RecruitsAtArrivalOrResumesAlone(t *testing.T) {
 				t.Fatalf("AI 16 did not stay and keep attacking alone: x=%.2f attacks=%d", furthestX, len(h.tick.Attacks))
 			}
 		})
+	}
+}
+
+func TestLuaWorldAI17PausesAttacksForFiveSeconds(t *testing.T) {
+	_, h := luaWorldFixture(t, 17)
+	h.mob.AggroTarget = 99
+	eventOK(t, h, "attacked", 99)
+	h.mob.lua.attacked = true
+	tick := func() int {
+		h.mob.nextAttackAt = time.Time{}
+		h.tick.Attacks = nil
+		eventOK(t, h, "idle")
+		return len(h.tick.Attacks)
+	}
+	for range 3 {
+		tick()
+	}
+	if tick() == 0 {
+		t.Fatal("AI 17 did not attack before reaching half health")
+	}
+	h.mob.CurrentHP = 500
+	start := h.now
+	for elapsed := time.Duration(0); elapsed < 5*time.Second; elapsed += time.Second {
+		h.now = start.Add(elapsed)
+		if tick() != 0 {
+			t.Fatalf("AI 17 attacked %s into the five-second pause", elapsed)
+		}
+	}
+	h.now = start.Add(5 * time.Second)
+	if tick() != 1 {
+		t.Fatal("AI 17 did not resume attacking after five seconds")
 	}
 }
 

@@ -390,9 +390,9 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 			o.needReset = true
 		}
 	case "attack_ai":
-		h.attack(aiBool(args, 0))
+		h.attack(aiBool(args, 0), false)
 	case "battle":
-		h.attack(false)
+		h.attack(false, aiBool(args, 0))
 	case "reset_generic":
 		m.AggroTarget = 0
 		o.lastTarget = 0
@@ -654,7 +654,7 @@ func (h *mobAIHost) moveSelected(run bool) {
 	h.tick.Moves = append(h.tick.Moves, m.moveTo(h.mapID, h.now, next, motion))
 }
 
-func (h *mobAIHost) attack(stationary bool) {
+func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 	m := h.mob
 	mods := m.mods()
 	if m.def == nil || !mods.canAct() || m.lua.fixed || m.movingAt(h.now) {
@@ -664,7 +664,7 @@ func (h *mobAIHost) attack(stationary bool) {
 	if target == nil {
 		return
 	}
-	canAttack := !h.now.Before(m.nextAttackAt)
+	canAttack := !chaseOnly && !h.now.Before(m.nextAttackAt)
 	var weakest *PlayerCombatSnapshot
 	if canAttack && mods.VisionFix == 0 {
 		weakest = m.targetWeakest(h.players)

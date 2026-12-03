@@ -58,7 +58,7 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | --- | --- |
 | `idle_wander(stationary)` | Native idle movement/home tests using NormalStep/NormalTime, obelisk, impairments and home radius; true suppresses wandering |
 | `attack_ai(stationary)` | Native attack/slot/deadline/retarget/chase mechanics; stationary routing also honors ChaseStep0 and obelisk state |
-| `battle()` | Original file-machine Battle callback, honoring the native next-attack time and target/reset rules |
+| `battle(chase_only?)` | File-machine Battle callback with normal attack timing and target rules. With `true`, the mob may chase while skipping attack selection |
 | `random_walk()`, `random_run()` | Original file-machine movement callbacks; retain native timing and selected movement semantics |
 | `move_to_selected_position()` | Continue selected movement and its arrival rules |
 | `return_home()` | Native return navigation, recovery and status handling |
