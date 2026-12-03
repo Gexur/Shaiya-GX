@@ -18,7 +18,7 @@ func (w *World) prepareDungeonOcclusion(s *render.Scene3D, eye render.V3) {
 		return
 	}
 	if w.occlusion == nil {
-		w.occlusion = render.NewTerrainOcclusion(426, 240)
+		w.occlusion = render.NewTerrainOcclusion(160, 90)
 	}
 	o := w.occlusion
 	o.Reset(s.View, s.VisibilityProjection())
@@ -39,19 +39,17 @@ func (w *World) prepareDungeonOcclusion(s *render.Scene3D, eye render.V3) {
 		}
 	}
 	sort.Slice(w.dgOrder, func(i, j int) bool { return distance(w.dgOrder[i]) < distance(w.dgOrder[j]) })
-	// Nearest bins first, until the triangle budget is spent.
-	n, triangles := 0, 0
-	for n < len(w.dgOrder) && triangles < 8192 {
-		triangles += len(w.dungeonOccluders[w.dgOrder[n]].triangles)
-		n++
-	}
-	o.Parallel(n, 4, func(m *render.TerrainOcclusion, lo, hi int) {
-		for _, i := range w.dgOrder[lo:hi] {
-			for _, t := range w.dungeonOccluders[i].triangles {
-				m.Occluder(t[0], t[1], t[2])
+	remaining := 512
+	for _, i := range w.dgOrder {
+		for _, tri := range w.dungeonOccluders[i].triangles {
+			o.Triangle(tri[0], tri[1], tri[2])
+			remaining--
+			if remaining == 0 {
+				s.Occlusion = o
+				return
 			}
 		}
-	})
+	}
 	s.Occlusion = o
 }
 
@@ -134,6 +132,13 @@ func (w *World) buildDungeonOccluders() {
 				tri[i] = transformPoint(tri[i], object.World)
 			}
 			add(tri)
+		}
+	}
+	for i := range w.dungeonOccluders {
+		b := &w.dungeonOccluders[i]
+		sort.Slice(b.triangles, func(i, j int) bool { return triangleArea2(b.triangles[i]) > triangleArea2(b.triangles[j]) })
+		if len(b.triangles) > 64 {
+			b.triangles = append([][3]render.V3(nil), b.triangles[:64]...)
 		}
 	}
 }

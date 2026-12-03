@@ -168,12 +168,8 @@ at every authored mip, including DXT alpha modes; doors, grates and unknown alph
 remain openings. Collision hulls and room-sized solid boxes are not occluders.
 Moving rotors and vertex animations do not contribute occluders.
 
-The dungeon mask is 426×240 and uses spatial bins with a budget of about 8192
-nearby triangles per camera update. Cells are sampled at their centres, so a wall
-made of many triangles has no seams, and triangles crossing the camera plane are
-clipped. Up to four workers fill private masks. Fields use a 256×144 mask with a
-lowered terrain surface within 400 units and opaque static objects within 80 units
-of the camera. It is reused only for an identical view/projection. It has no GPU readback,
+The mask is 160×90, uses spatial bins and at most 512 nearby triangles per camera
+update, and is reused only for an identical view/projection. It has no GPU readback,
 blocking occlusion query or previous-frame visibility. Clipped reflection and
 shadow passes do not reuse the main-view mask. Bounds cover full animated frames.
 Consecutive single-material model instances share draws without changing native
@@ -181,25 +177,7 @@ material order. DG merges are likewise limited to consecutive matching spatial
 materials; multipart object order is preserved. Dungeon GPU meshes are released
 when their world closes.
 
-The current mask was measured with 200 actors, an orbiting camera and 1920×1080
-offscreen frames on an RTX 3050 (earlier mask → current mask, medians):
-
-| Scene | Vulkan draws | Vulkan frame p50 | Vulkan frame p95 |
-|---|---:|---:|---:|
-| Map 1 | 135 → 122 | 5.59 → 5.41 ms | 6.96 → 6.76 ms |
-| Map 2 | 206 → 157 | 7.24 → 6.16 ms | 8.58 → 7.24 ms |
-| Map 19 | 147 → 136 | 4.92 → 5.05 ms | 7.17 → 6.62 ms |
-| Map 3 dungeon | 456 → 211 | 2.90 → 3.07 ms | 5.50 → 4.05 ms |
-| Map 15 dungeon | 395 → 124 | 3.89 → 3.75 ms | 7.66 → 5.45 ms |
-
-Forty Vulkan captures matched a frame without occlusion. Direct3D 11 through DXVK
-matched in sixteen captures of maps 2 and 15. In the dungeon pixel test one of the
-views changes 18 pixels (maximum channel difference 21) at a hairline gap between
-meshes; the test allows at most 64 channels and a difference of 32. Wine's own
-Direct3D translation differs in batched foliage with and without occlusion.
-Native Windows remains unmeasured.
-
-The following comparison measured the earlier mask. A real-assets GL comparison covers seven dungeons, 176 camera views, animation,
+A real-assets GL comparison covers seven dungeons, 176 camera views, animation,
 three aspect ratios and a map-3 arrival position. The optimized and complete
 reference traversals produced byte-identical pixels in those views. These are
 world-geometry draw calls, excluding UI/entities/effects outside that traversal;

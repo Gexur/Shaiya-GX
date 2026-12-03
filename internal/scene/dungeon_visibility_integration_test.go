@@ -207,8 +207,7 @@ func TestDungeonVisibilityPreservesPixelsGL(t *testing.T) {
 					}
 				}
 				t.Logf("map%s pose%d turn%d raw=%d batch/frustum=%d occlusion=%d hidden=%d cpu=%s/%s pixels=%d batchPixels=%d maxDelta=%d", id, pose, turn, oldCalls, batchCalls, newCalls, mask.Culled, oldTime, newTime, changed, batchChanged, maxDelta)
-				// Centre sampling can close a hairline gap between meshes.
-				if changed > 64 || maxDelta > 32 {
+				if changed > 0 {
 					t.Fatalf("dungeon visibility changed %d channels (batch=%d)", changed, batchChanged)
 				}
 				saved += oldCalls - newCalls

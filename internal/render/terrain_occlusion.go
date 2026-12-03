@@ -1,15 +1,10 @@
 package render
 
-import (
-	"math"
-	"runtime"
-	"sync"
-	"sync/atomic"
-)
+import "math"
 
 // TerrainOcclusion is a conservative CPU depth mask for the CURRENT camera.
-// Cells are sampled at their centres, so triangles sharing an edge leave no
-// gap. Depth is the farthest reciprocal W across the cell; tests add a guard cell.
+// A pixel is written only when a complete coarse pixel is covered by an
+// occluder triangle. Depth is the farthest reciprocal W across that pixel.
 // The scene supplies terrain lower envelopes or actual opaque dungeon triangles.
 // There is no previous-frame visibility, GPU readback or query wait.
 type TerrainOcclusion struct {
@@ -17,7 +12,6 @@ type TerrainOcclusion struct {
 	view, projection, vp M4
 	depth                []float32
 	covered              bool
-	workers              []*TerrainOcclusion
 	Culled               int
 }
 
@@ -29,42 +23,6 @@ func (o *TerrainOcclusion) Reset(view, projection M4) {
 	clear(o.depth)
 	o.covered = false
 	o.Culled = 0
-}
-
-// Parallel lets workers fill private masks and keeps the nearest occluder.
-func (o *TerrainOcclusion) Parallel(count, grain int, work func(o *TerrainOcclusion, lo, hi int)) {
-	workers := max(1, min(runtime.GOMAXPROCS(0), count/grain, 4))
-	for len(o.workers) < workers-1 {
-		o.workers = append(o.workers, NewTerrainOcclusion(o.Width, o.Height))
-	}
-	var next atomic.Int64
-	run := func(m *TerrainOcclusion) {
-		for {
-			hi := int(next.Add(int64(grain)))
-			lo := hi - grain
-			if lo >= count {
-				return
-			}
-			work(m, lo, min(hi, count))
-		}
-	}
-	var group sync.WaitGroup
-	for _, m := range o.workers[:workers-1] {
-		m.Reset(o.view, o.projection)
-		group.Go(func() { run(m) })
-	}
-	run(o)
-	group.Wait()
-	for _, m := range o.workers[:workers-1] {
-		if m.covered {
-			o.covered = true
-			for i, z := range m.depth {
-				if z > o.depth[i] {
-					o.depth[i] = z
-				}
-			}
-		}
-	}
 }
 
 type occlusionPoint struct{ x, y, z float32 }
@@ -82,109 +40,73 @@ func (o *TerrainOcclusion) project(p V3) (occlusionPoint, bool) {
 	}
 	return occlusionPoint{(x + 1) * .5 * float32(o.Width), (1 - y) * .5 * float32(o.Height), 1 / w}, true
 }
-func cross2(a, b, c occlusionPoint) float32 { return (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x) }
+func cross2(a, b, c occlusionPoint) float32     { return (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x) }
+func (o *TerrainOcclusion) Triangle(a, b, c V3) { o.polygon([]V3{a, b, c}) }
 
-const occlusionNear = .1
+// FlatQuad avoids coverage cracks along the diagonal between coplanar triangles.
+func (o *TerrainOcclusion) PlanarQuad(a, b, c, d V3) { o.polygon([]V3{a, b, c, d}) }
 
-// Occluder samples cell centres, so triangles sharing an edge leave no gap.
-// The guard cell in rectangleHidden absorbs the half-cell silhouette error.
-func (o *TerrainOcclusion) Occluder(a, b, c V3) {
-	m := &o.vp
-	in := [3]V3{a, b, c}
-	var h [3][3]float32
-	behind := 0
-	for i, p := range in {
-		h[i] = [3]float32{
-			p[0]*m[0] + p[1]*m[4] + p[2]*m[8] + m[12],
-			p[0]*m[1] + p[1]*m[5] + p[2]*m[9] + m[13],
-			p[0]*m[3] + p[1]*m[7] + p[2]*m[11] + m[15],
-		}
-		if h[i][2] < occlusionNear {
-			behind++
-		}
-	}
-	if behind == 3 ||
-		h[0][0] > h[0][2] && h[1][0] > h[1][2] && h[2][0] > h[2][2] ||
-		h[0][0] < -h[0][2] && h[1][0] < -h[1][2] && h[2][0] < -h[2][2] ||
-		h[0][1] > h[0][2] && h[1][1] > h[1][2] && h[2][1] > h[2][2] ||
-		h[0][1] < -h[0][2] && h[1][1] < -h[1][2] && h[2][1] < -h[2][2] {
-		return
-	}
-	var q [4]occlusionPoint
-	n := 0
-	put := func(v [3]float32) {
-		w := 1 / v[2]
-		q[n] = occlusionPoint{(v[0]*w + 1) * .5 * float32(o.Width), (1 - v[1]*w) * .5 * float32(o.Height), w}
-		n++
-	}
-	for i := range 3 {
-		u, v := h[i], h[(i+1)%3]
-		if u[2] >= occlusionNear {
-			put(u)
-		}
-		if behind > 0 && (u[2] >= occlusionNear) != (v[2] >= occlusionNear) {
-			// Same endpoint order on both triangles of an edge.
-			if u[2] > v[2] {
-				u, v = v, u
-			}
-			t := (occlusionNear - u[2]) / (v[2] - u[2])
-			put([3]float32{u[0] + (v[0]-u[0])*t, u[1] + (v[1]-u[1])*t, occlusionNear})
-		}
-	}
-	for i := 2; i < n; i++ {
-		o.fill(q[0], q[i-1], q[i])
-	}
+func (o *TerrainOcclusion) FlatQuad(lo, hi V3, y float32) {
+	o.polygon([]V3{{lo[0], y, lo[2]}, {hi[0], y, lo[2]}, {hi[0], y, hi[2]}, {lo[0], y, hi[2]}})
 }
-
-func (o *TerrainOcclusion) fill(a, b, c occlusionPoint) {
-	area := cross2(a, b, c)
+func (o *TerrainOcclusion) polygon(vertices []V3) {
+	var p [4]occlusionPoint
+	n := len(vertices)
+	for i, v := range vertices {
+		q, ok := o.project(v)
+		if !ok {
+			return
+		}
+		p[i] = q
+	}
+	area := cross2(p[0], p[1], p[2])
 	if area < 0 {
-		b, c = c, b
-		area = -area
+		for i := 0; i < n/2; i++ {
+			p[i], p[n-1-i] = p[n-1-i], p[i]
+		}
+		area = cross2(p[0], p[1], p[2])
 	}
-	if !(area > .01) {
+	if area < .0001 {
 		return
 	}
-	minY, maxY := min(a.y, b.y, c.y), max(a.y, b.y, c.y)
-	y0, y1 := max(0, int(math.Ceil(float64(max(minY, -1)-.5)))), min(o.Height-1, int(math.Floor(float64(min(maxY, float32(o.Height)+1)-.5))))
-	if y0 > y1 {
-		return
+	loX, loY := p[0].x, p[0].y
+	hiX, hiY := loX, loY
+	var edges [4][3]float32
+	for i := 0; i < n; i++ {
+		a, b := p[i], p[(i+1)%n]
+		dx, dy := b.x-a.x, b.y-a.y
+		edges[i] = [3]float32{-dy, dx, dy*a.x - dx*a.y + min(-dy, 0) + min(dx, 0)}
+		loX = min(loX, a.x)
+		hiX = max(hiX, a.x)
+		loY = min(loY, a.y)
+		hiY = max(hiY, a.y)
 	}
-	dzdx := ((b.z-a.z)*(c.y-a.y) - (c.z-a.z)*(b.y-a.y)) / area
-	dzdy := ((b.x-a.x)*(c.z-a.z) - (c.x-a.x)*(b.z-a.z)) / area
-	base := a.z - dzdx*a.x - dzdy*a.y + min(dzdx, 0) + min(dzdy, 0)
-	v := [3]occlusionPoint{a, b, c}
+	// Reciprocal W varies affinely across a planar projected polygon.
+	dzdx := ((p[1].z-p[0].z)*(p[2].y-p[0].y) - (p[2].z-p[0].z)*(p[1].y-p[0].y)) / area
+	dzdy := ((p[1].x-p[0].x)*(p[2].z-p[0].z) - (p[2].x-p[0].x)*(p[1].z-p[0].z)) / area
+	base := p[0].z - dzdx*p[0].x - dzdy*p[0].y + min(dzdx, 0) + min(dzdy, 0)
+	x0, x1 := max(0, int(math.Floor(float64(loX)))), min(o.Width-1, int(math.Ceil(float64(hiX))))
+	y0, y1 := max(0, int(math.Floor(float64(loY)))), min(o.Height-1, int(math.Ceil(float64(hiY))))
 	for y := y0; y <= y1; y++ {
-		cy := float32(y) + .5
-		l, r := float32(math.MaxFloat32), float32(-math.MaxFloat32)
-		for i := range 3 {
-			p, n := v[i], v[(i+1)%3]
-			if p.y > n.y {
-				p, n = n, p
-			}
-			if cy < p.y || cy > n.y || p.y == n.y {
-				continue
-			}
-			x := p.x + (n.x-p.x)*((cy-p.y)/(n.y-p.y))
-			l, r = min(l, x), max(r, x)
-		}
-		l, r = max(l, 0), min(r, float32(o.Width))
-		if l > r {
-			continue
-		}
-		x0, x1 := int(math.Ceil(float64(l-.5))), min(o.Width-1, int(math.Floor(float64(r-.5))))
-		row := o.depth[y*o.Width : (y+1)*o.Width]
-		z := base + dzdy*float32(y) + dzdx*float32(x0)
 		for x := x0; x <= x1; x++ {
-			if z > row[x] {
-				row[x] = z
-				o.covered = true
+			inside := true
+			for i := 0; i < n; i++ {
+				e := edges[i]
+				if e[0]*float32(x)+e[1]*float32(y)+e[2] < .0001 {
+					inside = false
+					break
+				}
 			}
-			z += dzdx
+			if inside {
+				far := base + dzdx*float32(x) + dzdy*float32(y)
+				if far > 0 {
+					o.depth[y*o.Width+x] = max(o.depth[y*o.Width+x], far)
+					o.covered = true
+				}
+			}
 		}
 	}
 }
-
 func (o *TerrainOcclusion) Box(lo, hi V3) bool {
 	if o.BoxHidden(lo, hi) {
 		o.Culled++

@@ -151,7 +151,6 @@ func buildStreamedField(parent *Assets, stem string, data *world.WLD) (*World, e
 		return nil, fmt.Errorf("field %s: invalid height grid", stem)
 	}
 	w.loadTerrainLayerBlocks(parent)
-	w.prepareCoarseTerrain()
 	s := &fieldStream{world: w, assets: parent.fork(), stem: stem, index: map[cellKey][]int{}, cells: map[cellKey]*fieldCell{}, materials: map[int]Section{}, vanis: map[string]*vaniAsset{}, terrainBatches: map[terrainBatchKey]*terrainBatch{}}
 	if s.assets.vulkan != nil {
 		s.assets.meshPool = s.assets.vulkan.device.NewMeshBufferPool()

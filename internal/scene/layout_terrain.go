@@ -23,7 +23,6 @@ func (w *World) updatePreviewHeights(previous []uint16) terrainEditBounds {
 	for i, value := range w.WLD.Heights {
 		if value != previous[i] {
 			w.heights[i] = (float32(value) - 10000) / 50
-			w.coarse = nil
 			x, z := i%w.side, i/w.side
 			bounds.minX, bounds.maxX = min(bounds.minX, x), max(bounds.maxX, x)
 			bounds.minZ, bounds.maxZ = min(bounds.minZ, z), max(bounds.maxZ, z)
