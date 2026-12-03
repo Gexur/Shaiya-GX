@@ -17,7 +17,14 @@ const (
 	MenuUser
 	MenuExtraKeys
 	MenuKeys
-	MenuHelp
+)
+
+// Main page buttons: one per subpage, then these two. Seven buttons keep the
+// native 32 px pitch, centred where the original eight stood.
+const (
+	charactersButton = 5
+	exitButton       = 6
+	mainButtonsY     = 93
 )
 
 const MenuNone, MenuClose, MenuCharacters, MenuExit, MenuChanged, MenuSave = 0, 1, 2, 3, 4, 5
@@ -37,12 +44,11 @@ type GameMenu struct {
 	displayPopup               *PlayerMenu
 	Position                   WindowPosition
 	Page                       MenuPage
-	frames                     [7]*render.Texture
-	buttons                    [8]Button
+	frames                     [6]*render.Texture
+	buttons                    [7]Button
 	close, back                Button
 	ok, cancel, reset          Button
 	slider, check              *render.Texture
-	help                       *menuHelp
 	// CharSelect is the character-select variant of the options window
 	// (Game.exe state 3 of 0x4fbbb0/0x4f9bf0): docked at the top right, and a
 	// frameless main page with only Graphics, Sound and User buttons.
@@ -114,19 +120,22 @@ func (c ClientSettings) Valid() bool {
 func NewGameMenu(t Textures) (*GameMenu, error) {
 	ld := &loader{t: t}
 	m := &GameMenu{Settings: DefaultClientSettings(), dragSlider: -1}
-	for i, name := range []string{"option_main", "option_graphic", "option_sound", "option_user", "option_plus_key", "option_key", "option_help"} {
+	for i, name := range []string{"option_main", "option_graphic", "option_sound", "option_user", "option_plus_key", "option_key"} {
 		m.frames[i] = ld.get(name + ".png")
 	}
 	tex := ld.get("option_main_button.png")
 	for i := range m.buttons {
 		b := &m.buttons[i]
-		*b = Button{Tex: tex, OffX: 64, OffY: 77 + 32*i, DrawW: 128, DrawH: 32, HitW: 128, HitH: 22}
+		*b = Button{Tex: tex, OffX: 64, OffY: mainButtonsY + 32*i, DrawW: 128, DrawH: 32, HitW: 128, HitH: 22}
 		for state, row := range []int{0, 32, 64, 64, 96} {
-			x, y := (i%4)*128, (i/4)*128+row
+			cell := i
+			if i >= charactersButton {
+				cell++ // the sheet still has the retired Help cell
+			}
+			x, y := (cell%4)*128, (cell/4)*128+row
 			b.UV[state] = UV{float32(x) / 512, float32(y) / 256, float32(x+128) / 512, float32(y+32) / 256}
 		}
 	}
-	m.help = newMenuHelp(ld)
 	m.close = nativeClose(ld.get("talk1_close_button.png"), 228, 5)
 	m.back = Button{Tex: ld.get("option_main_button2.png"), DrawW: 128, DrawH: 32, HitW: 128, HitH: 22, UV: FourRowUV}
 	m.ok = Button{Tex: ld.get("ok_button.png"), DrawW: 128, DrawH: 32, HitW: 65, HitH: 25, UV: FourRowUV}
@@ -154,8 +163,6 @@ func (m *GameMenu) Size() (int, int) {
 		return 380, 446
 	case MenuExtraKeys:
 		return 380, 306
-	case MenuHelp:
-		return 454, 448
 	default:
 		return 256, 468
 	}
@@ -170,9 +177,6 @@ func (m *GameMenu) Origin(w, h int) (int, int) {
 }
 
 func (m *GameMenu) Open(page MenuPage) {
-	if page == MenuHelp {
-		m.help.reset()
-	}
 	if page != MenuMain {
 		m.original = m.Settings
 	}
@@ -228,8 +232,6 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 		positions = [3][2]int{{220, 397}, {290, 397}, {27, 397}}
 	case MenuExtraKeys:
 		positions = [3][2]int{{220, 244}, {290, 244}, {27, 244}}
-	case MenuHelp:
-		positions = [3][2]int{{268, 397}, {349, 397}, {0, 0}}
 	}
 	for i, b := range []*Button{&m.ok, &m.cancel, &m.reset} {
 		b.OriginX, b.OriginY = x, y
@@ -240,7 +242,7 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 	m.screen.button.OriginX, m.screen.button.OriginY = x, y
 	for i := range m.buttons {
 		m.buttons[i].OriginX, m.buttons[i].OriginY = x, y
-		m.buttons[i].OffX, m.buttons[i].OffY = 64, 77+32*i
+		m.buttons[i].OffX, m.buttons[i].OffY = 64, mainButtonsY+32*i
 		if m.CharSelect && i < 3 {
 			m.buttons[i].OffX, m.buttons[i].OffY = 64+0x19, 0x11+32*i
 		}
@@ -291,19 +293,16 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 			if !m.buttons[i].Update(in) {
 				continue
 			}
-			if i == 6 {
+			if i == charactersButton {
 				return MenuCharacters
 			}
-			if i == 7 {
+			if i == exitButton {
 				return MenuExit
 			}
 			m.Open(MenuPage(i + 1))
 			break
 		}
 		return MenuNone
-	}
-	if m.Page == MenuHelp {
-		m.help.update(in, x, y)
 	}
 	if m.cancel.Update(in) {
 		m.Settings = m.original
@@ -314,7 +313,7 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		m.Open(MenuMain)
 		return MenuSave
 	}
-	if m.Page != MenuHelp && m.reset.Update(in) {
+	if m.reset.Update(in) {
 		defaults := DefaultClientSettings()
 		switch m.Page {
 		case MenuSound:
@@ -491,9 +490,7 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 	} else {
 		m.ok.Draw(s)
 		m.cancel.Draw(s)
-		if m.Page != MenuHelp {
-			m.reset.Draw(s)
-		}
+		m.reset.Draw(s)
 	}
 	knob := func(px, py int, value float64, length int) {
 		// 0x4fbbb0: 15x28 thumb, [0,.5]x[0,.84375] in the 32x32 sheet.
@@ -532,8 +529,6 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 			}
 			f.Draw(s, key, x+bx+5, y+by+5, white, 50)
 		}
-	case MenuHelp:
-		m.help.draw(s, x, y)
 	}
 	for _, c := range m.checks() {
 		if m.checkSelected(c) {

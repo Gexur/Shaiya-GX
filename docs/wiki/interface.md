@@ -326,7 +326,7 @@ FPS Cap (120) are stacked checkboxes in the same panel; the cap is saved as `FPS
 (0 or 120) under `[GX]`. The graphics API is chosen only in CONFIG.INI
 (`RENDERER`, Windows) or automatically.
 
-Help remains visible but disabled in the options menu.
+The options menu has no Help page.
 Validation covers the mode transitions on GLFW's headless platform and settings
 save/restart.
 

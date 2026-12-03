@@ -31,7 +31,7 @@ func (a *App) renderEntities() iter.Seq2[uint32, *game.Entity] {
 
 // Preview puts a screen in a fixed state for offscreen screenshots.
 func (a *App) Preview(name string) error {
-	menuPages := map[string]ui.MenuPage{"world-options": ui.MenuMain, "world-graphics": ui.MenuGraphics, "world-sound": ui.MenuSound, "world-user-options": ui.MenuUser, "world-hotkeys": ui.MenuKeys, "world-extra-hotkeys": ui.MenuExtraKeys, "world-help": ui.MenuHelp}
+	menuPages := map[string]ui.MenuPage{"world-options": ui.MenuMain, "world-graphics": ui.MenuGraphics, "world-sound": ui.MenuSound, "world-user-options": ui.MenuUser, "world-hotkeys": ui.MenuKeys, "world-extra-hotkeys": ui.MenuExtraKeys}
 	if page, ok := menuPages[name]; ok {
 		if err := a.Preview("world-inventory"); err != nil {
 			return err

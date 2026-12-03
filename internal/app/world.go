@@ -151,6 +151,7 @@ type worldView struct {
 	projectiles                 []skillProjectile
 	physicalProjectiles         []physicalProjectile
 	physicalSkillQueued         bool
+	shownSelf, shownTarget      shownHealth
 	impacts                     []skillImpact
 	areaShowers                 []skillAreaShower
 	impactCues                  []skillImpactCue

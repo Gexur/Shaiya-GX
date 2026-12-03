@@ -3081,7 +3081,7 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 
 ```go
 func (a *App) Preview(name string) error {
-	menuPages := map[string]ui.MenuPage{"world-options": ui.MenuMain, "world-graphics": ui.MenuGraphics, "world-sound": ui.MenuSound, "world-user-options": ui.MenuUser, "world-hotkeys": ui.MenuKeys, "world-extra-hotkeys": ui.MenuExtraKeys, "world-help": ui.MenuHelp}
+	menuPages := map[string]ui.MenuPage{"world-options": ui.MenuMain, "world-graphics": ui.MenuGraphics, "world-sound": ui.MenuSound, "world-user-options": ui.MenuUser, "world-hotkeys": ui.MenuKeys, "world-extra-hotkeys": ui.MenuExtraKeys}
 	if page, ok := menuPages[name]; ok {
 		if err := a.Preview("world-inventory"); err != nil {
 			return err
@@ -5135,7 +5135,7 @@ func UseSkillPacket(number uint8, target uint32, userTarget bool) []byte {
 
 ```go
 func (a *App) Preview(name string) error {
-	menuPages := map[string]ui.MenuPage{"world-options": ui.MenuMain, "world-graphics": ui.MenuGraphics, "world-sound": ui.MenuSound, "world-user-options": ui.MenuUser, "world-hotkeys": ui.MenuKeys, "world-extra-hotkeys": ui.MenuExtraKeys, "world-help": ui.MenuHelp}
+	menuPages := map[string]ui.MenuPage{"world-options": ui.MenuMain, "world-graphics": ui.MenuGraphics, "world-sound": ui.MenuSound, "world-user-options": ui.MenuUser, "world-hotkeys": ui.MenuKeys, "world-extra-hotkeys": ui.MenuExtraKeys}
 	if page, ok := menuPages[name]; ok {
 		if err := a.Preview("world-inventory"); err != nil {
 			return err

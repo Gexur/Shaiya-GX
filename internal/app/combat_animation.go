@@ -366,14 +366,14 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 			firstPending := first > actor.Time
 			firstContact := apply(result.HP-half, true)
 			if firstPending {
-				v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, firstContact})
+				v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, result.HP - half, firstContact})
 			} else {
 				firstContact()
 			}
-			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), second}, result.Target, apply(half, false)})
+			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), second}, result.Target, half, apply(half, false)})
 			return
 		case first > actor.Time:
-			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, apply(result.HP, true)})
+			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, result.HP, apply(result.HP, true)})
 			return
 		}
 	}

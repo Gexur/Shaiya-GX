@@ -16,13 +16,13 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
-func TestHelpPageGL(t *testing.T) {
+func TestCharacterSelectOptionsGL(t *testing.T) {
 	if os.Getenv("SHAIYA_TEST_RENDER") != "1" {
 		t.Skip("requires GL and original assets")
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	win, err := platform.Open(platform.Config{Title: "help", Width: 1024, Height: 768, Hidden: true, Debug: true})
+	win, err := platform.Open(platform.Config{Title: "options", Width: 1024, Height: 768, Hidden: true, Debug: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,24 +58,6 @@ func TestHelpPageGL(t *testing.T) {
 		a.gameMenu.Draw(a.sprites, a.font, 1024, 768, a.white)
 		a.sprites.End()
 		if err := render.SavePNG(filepath.Join(dir, name+".png"), 1024, 768); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a.screen = screenWorld
-	a.openGameMenu()
-	a.gameMenu.Open(ui.MenuHelp)
-	for _, step := range []struct {
-		name       string
-		tab, entry int
-	}{{"help-move", 0, 0}, {"help-interface", 2, 1}, {"help-bless", 3, 0}} {
-		a.gameMenu.HelpSelect(step.tab, step.entry)
-		gl.Viewport(0, 0, 1024, 768)
-		gl.ClearColor(.1, .1, .1, 1)
-		gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-		a.sprites.Begin(1024, 768)
-		a.gameMenu.Draw(a.sprites, a.font, 1024, 768, a.white)
-		a.sprites.End()
-		if err := render.SavePNG(filepath.Join(dir, step.name+".png"), 1024, 768); err != nil {
 			t.Fatal(err)
 		}
 	}

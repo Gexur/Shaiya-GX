@@ -278,7 +278,7 @@ func (a *App) drawCombat(w, h int) {
 	}
 	view := ui.HUDState{ViewportW: w, ViewportH: h,
 		Portrait: a.hudPortrait(w, h),
-		HP:       ui.Resource{Current: s.Pools.HP, Max: s.Details.MaxHP},
+		HP:       ui.Resource{Current: a.visibleHealth(&a.wv.shownSelf, s.SelfID, s.Pools.HP, s.Details.MaxHP), Max: s.Details.MaxHP},
 		MP:       ui.Resource{Current: s.Pools.MP, Max: s.Details.MaxMP},
 		SP:       ui.Resource{Current: s.Pools.SP, Max: s.Details.MaxSP},
 		Exp:      s.Details.Exp, PrevExp: s.Details.PrevExp, NextExp: s.Details.NextExp,
@@ -320,6 +320,9 @@ func (a *App) drawCombat(w, h int) {
 			view.TargetHP = ui.Resource{Current: h.HP, Max: h.Max}
 			view.TargetKnown = true
 		}
+	}
+	if view.TargetKnown && s.Target != s.SelfID {
+		view.TargetHP.Current = a.visibleHealth(&a.wv.shownTarget, s.Target, view.TargetHP.Current, view.TargetHP.Max)
 	}
 	a.hud.Draw(a.sprites, a.font, view)
 	a.drawTargetEffects(w, h)
