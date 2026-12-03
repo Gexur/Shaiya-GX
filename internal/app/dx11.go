@@ -19,6 +19,7 @@ type DX11Config struct {
 
 // DrawDX11 renders the shared frame into the Direct3D back buffer.
 func (a *App) DrawDX11(width, height int) error {
+	a.scene3d.SetReverseDepth(true)
 	a.drawFrame(width, height)
 	return errors.Join(a.assets.RenderError(), a.scene3d.DX11Error(), a.sprites.DX11Error())
 }

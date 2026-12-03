@@ -38,7 +38,8 @@ cbuffer DrawConstants : register(b0) {
     float tiledDiffuse;
     uint nameDepth;
     uint useInstances;
-    float2 nameDepthPadding;
+    uint reverseDepth;
+    float nameDepthPadding;
     column_major float4x4 world;
     float4 viewDepth;
     float4 lightAmbient;
@@ -133,6 +134,7 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
     }
     if (nameDepth != 0 && fragment.labelDepth >= 0.0) {
         float sceneDepth = worldDepth.Load(int3((int2)fragment.position.xy, 0));
+        if (reverseDepth != 0) sceneDepth = 1.0 - sceneDepth;
         clip(sceneDepth + 0.000001 - fragment.labelDepth);
     }
     if (tileSize > 0.0) {

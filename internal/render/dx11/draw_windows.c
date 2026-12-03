@@ -71,8 +71,13 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRasterizerState(dx->device, &raster, &dx->raster_cull);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->no_depth);
     depth_state.DepthEnable = TRUE;
-    depth_state.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
-    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->read_depth);
+    for (UINT i = 0; i < 2 && SUCCEEDED(hr); ++i) {
+        depth_state.DepthFunc = i ? D3D11_COMPARISON_GREATER_EQUAL : D3D11_COMPARISON_LESS_EQUAL;
+        depth_state.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->read_depth[i]);
+        depth_state.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->write_depth[i]);
+    }
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBlendState(dx->device, &blend, &dx->blend[0]);
     blend.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
     blend.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
@@ -137,7 +142,10 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
         ID3D11DeviceContext_PSSetShaderResources(ctx, 4, 1, &dx->depth_sample);
     }
     ID3D11DepthStencilState *depth_state = dx->no_depth;
-    if (depth) depth_state = (blend >= 0 || custom_blend) ? dx->read_depth : NULL;
+    if (depth) {
+        UINT reversed = constants->reverse_depth != 0;
+        depth_state = (blend >= 0 || custom_blend) ? dx->read_depth[reversed] : dx->write_depth[reversed];
+    }
     ID3D11DeviceContext_OMSetDepthStencilState(ctx, depth_state, 0);
     ID3D11DeviceContext_OMSetBlendState(ctx, custom_blend ? custom_blend : (blend >= 0 ? dx->blend[blend] : NULL), NULL, UINT_MAX);
 }

@@ -192,11 +192,11 @@ func (m *Mesh) Close() {
 }
 
 type SceneStyle struct {
-	World                    [16]float32
-	ViewDepth, LightAmbient  [4]float32
-	FogStartColor, ClipPlane [4]float32
-	FogEnd, CorpseFade       float32
-	Lit, ReplaceAlpha        bool
+	World                           [16]float32
+	ViewDepth, LightAmbient         [4]float32
+	FogStartColor, ClipPlane        [4]float32
+	FogEnd, CorpseFade              float32
+	Lit, ReplaceAlpha, ReverseDepth bool
 }
 
 func (s SceneStyle) apply(c *C.GXDX11DrawConstants) {
@@ -212,6 +212,9 @@ func (s SceneStyle) apply(c *C.GXDX11DrawConstants) {
 	c.fog_end, c.corpse_fade = C.float(s.FogEnd), C.float(s.CorpseFade)
 	if s.Lit {
 		c.lit = 1
+	}
+	if s.ReverseDepth {
+		c.reverse_depth = 1
 	}
 	if s.ReplaceAlpha {
 		c.replace_alpha = 1
@@ -339,6 +342,9 @@ func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style Sp
 	}
 	if style.NameDepth {
 		constants.name_depth = 1
+		if d.native.reverse_depth != 0 {
+			constants.reverse_depth = 1
+		}
 	}
 	if style.Grayscale {
 		constants.grayscale = 1

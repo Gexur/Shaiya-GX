@@ -223,6 +223,31 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 255, A: 255}) {
 		t.Fatalf("clockwise face pixel = %v, want opaque red", got)
 	}
+	d.SetReverseDepth(true)
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	reverseNear, reverseFar := clipFromObject, clipFromObject
+	reverseNear[14], reverseFar[14] = .75, .25
+	style := MeshStyle{Scene: SceneStyle{ReverseDepth: true}, Tint: [4]float32{0, 0, 1, 1}}
+	if err := d.DrawMesh(mesh, nil, reverseNear, style); err != nil {
+		t.Fatal(err)
+	}
+	style.Tint = [4]float32{1, 0, 0, 1}
+	if err := d.DrawMesh(mesh, nil, reverseFar, style); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{B: 255, A: 255}) {
+		t.Fatalf("reversed-depth pixel = %v, want opaque blue", got)
+	}
+	if got, ok := d.DepthAt(width/2, height/2, width, height); !ok || got != .25 {
+		t.Fatalf("conventional hit-test depth = %v, valid=%t, want .25", got, ok)
+	}
+	d.SetReverseDepth(false)
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

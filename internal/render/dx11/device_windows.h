@@ -35,13 +35,15 @@ typedef struct {
     ID3D11RasterizerState *raster_cull;
     ID3D11SamplerState *point_mip[2];
     ID3D11DepthStencilState *no_depth;
-    ID3D11DepthStencilState *read_depth;
+    ID3D11DepthStencilState *read_depth[2];
+    ID3D11DepthStencilState *write_depth[2];
     ID3D11BlendState *blend[3];
     ID3D11BlendState *effect_blend[11][11];
     UINT vertex_capacity;
     DXGI_ADAPTER_DESC adapter;
     UINT width;
     UINT height;
+    BOOL reverse_depth;
 } GXDX11;
 
 typedef struct {
@@ -49,6 +51,7 @@ typedef struct {
     ID3D11DepthStencilView *depth;
     ID3D11ShaderResourceView *texture;
     UINT width, height;
+    BOOL reverse_depth;
 } GXDX11Capture;
 
 HRESULT gx_dx11_begin_capture(GXDX11 *dx, UINT width, UINT height, GXDX11Capture *capture);
@@ -96,7 +99,8 @@ typedef struct {
     float tiled_diffuse;
     UINT name_depth;
     UINT use_instances;
-    float name_depth_padding[2];
+    UINT reverse_depth;
+    float name_depth_padding;
     float world[16];
     float view_depth[4];
     float light_ambient[4];

@@ -13,7 +13,7 @@ type dx11SceneState struct {
 	world                                             M4
 	viewDepth, lightAmbient, fogStartColor, clipPlane [4]float32
 	fogEnd, corpseFade                                float32
-	lit, replaceAlpha                                 bool
+	lit, replaceAlpha, reverseDepth                   bool
 }
 
 type dx11Instance struct {
@@ -628,6 +628,9 @@ func (s *Scene3D) applyDepthMode() {
 // SetReverseDepth scopes depth state without rebinding the drawing program.
 func (s *Scene3D) SetReverseDepth(enabled bool) {
 	s.ReverseDepth = enabled
+	if s.UsesDX11() {
+		return
+	}
 	if s.vulkanFrame != nil {
 		s.vulkanRaster.ReverseZ = enabled && !s.Shadow
 	} else {
@@ -727,7 +730,7 @@ func (s *Scene3D) dx11State(world, view M4, ambient float32, lit, fog bool) dx11
 	state := dx11SceneState{
 		world: world, viewDepth: [4]float32{view[2], view[6], view[10], view[14]},
 		lightAmbient: [4]float32{direction[0], direction[1], direction[2], ambient},
-		lit:          lit,
+		lit:          lit, reverseDepth: s.ReverseDepth && !s.Shadow,
 	}
 	if !s.dx11Sky {
 		state.clipPlane = s.ClipPlane

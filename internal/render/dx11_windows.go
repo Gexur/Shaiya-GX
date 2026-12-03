@@ -245,6 +245,6 @@ func nativeDX11Scene(s dx11SceneState) dx11.SceneStyle {
 	return dx11.SceneStyle{
 		World: s.world, ViewDepth: s.viewDepth, LightAmbient: s.lightAmbient,
 		FogStartColor: s.fogStartColor, ClipPlane: s.clipPlane, FogEnd: s.fogEnd,
-		CorpseFade: s.corpseFade, Lit: s.lit, ReplaceAlpha: s.replaceAlpha,
+		CorpseFade: s.corpseFade, Lit: s.lit, ReplaceAlpha: s.replaceAlpha, ReverseDepth: s.reverseDepth,
 	}
 }

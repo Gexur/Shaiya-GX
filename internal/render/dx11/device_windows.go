@@ -107,7 +107,7 @@ func (d *Device) DepthAt(x, y, width, height int) (float32, bool) {
 	}
 	var value C.float
 	hr := C.gx_dx11_depth_at(&d.native, C.UINT(x), C.UINT(y), &value)
-	return float32(value), hr >= 0
+	return d.sceneDepth(float32(value)), hr >= 0
 }
 
 // InViewport draws a UI model with depth independent of the world.
@@ -128,7 +128,7 @@ func (d *Device) RequestHover(slot, x, y int) error {
 func (d *Device) PollHover(slot int) (value float32, ready bool, err error) {
 	var sample C.float
 	result := C.gx_dx11_poll_hover(&d.native, C.UINT(slot), &sample)
-	return float32(sample), result == C.S_OK, check("poll hover depth", result)
+	return d.sceneDepth(float32(sample)), result == C.S_OK, check("poll hover depth", result)
 }
 
 // CaptureTexture renders a retained color texture using a private depth buffer.
@@ -150,4 +150,19 @@ func (d *Device) CaptureTexture(width, height int, draw func()) (*Texture, error
 	draw()
 	texture = &Texture{view: capture.texture}
 	return texture, nil
+}
+
+// SetReverseDepth sets the depth clear and readback convention of the main target.
+func (d *Device) SetReverseDepth(enabled bool) {
+	d.native.reverse_depth = 0
+	if enabled {
+		d.native.reverse_depth = 1
+	}
+}
+
+func (d *Device) sceneDepth(value float32) float32 {
+	if d.native.reverse_depth != 0 {
+		return 1 - value
+	}
+	return value
 }

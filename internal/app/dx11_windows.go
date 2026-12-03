@@ -10,6 +10,7 @@ import (
 
 // NewDX11Config connects application resources to the Windows device.
 func NewDX11Config(device *dx11.Device, mips img.MipReference) *DX11Config {
+	device.SetReverseDepth(true)
 	return &DX11Config{
 		Adapter: device.AdapterName(),
 		Assets:  func(arc *archive.Archive) *scene.Assets { return scene.NewDX11Assets(arc, device, mips) },

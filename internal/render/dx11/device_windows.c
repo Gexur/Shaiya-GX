@@ -115,7 +115,7 @@ HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a) {
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a) {
     HRESULT hr = gx_dx11_clear_color(dx, r, g, b, a);
     if (FAILED(hr)) return hr;
-    ID3D11DeviceContext_ClearDepthStencilView(dx->context, dx->depth, D3D11_CLEAR_DEPTH, 1.0f, 0);
+    ID3D11DeviceContext_ClearDepthStencilView(dx->context, dx->depth, D3D11_CLEAR_DEPTH, dx->reverse_depth ? 0.0f : 1.0f, 0);
     return S_OK;
 }
 
@@ -135,7 +135,10 @@ void gx_dx11_close(GXDX11 *dx) {
             if (dx->effect_blend[i][j]) ID3D11BlendState_Release(dx->effect_blend[i][j]);
         }
     }
-    if (dx->read_depth) ID3D11DepthStencilState_Release(dx->read_depth);
+    for (UINT i = 0; i < 2; ++i) {
+        if (dx->read_depth[i]) ID3D11DepthStencilState_Release(dx->read_depth[i]);
+        if (dx->write_depth[i]) ID3D11DepthStencilState_Release(dx->write_depth[i]);
+    }
     if (dx->no_depth) ID3D11DepthStencilState_Release(dx->no_depth);
     if (dx->point_mip[0]) ID3D11SamplerState_Release(dx->point_mip[0]);
     if (dx->point_mip[1]) ID3D11SamplerState_Release(dx->point_mip[1]);
@@ -247,6 +250,8 @@ HRESULT gx_dx11_begin_capture(GXDX11 *dx, UINT width, UINT height, GXDX11Capture
     capture->depth = dx->depth;
     capture->width = dx->width;
     capture->height = dx->height;
+    capture->reverse_depth = dx->reverse_depth;
+    dx->reverse_depth = FALSE;
     dx->target = target_view;
     dx->depth = depth_view;
     dx->width = width;
@@ -262,4 +267,5 @@ void gx_dx11_end_capture(GXDX11 *dx, GXDX11Capture *capture) {
     dx->depth = capture->depth;
     dx->width = capture->width;
     dx->height = capture->height;
+    dx->reverse_depth = capture->reverse_depth;
 }
