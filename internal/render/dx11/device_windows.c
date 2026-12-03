@@ -98,7 +98,9 @@ HRESULT gx_dx11_present(GXDX11 *dx, UINT interval) {
 void gx_dx11_close(GXDX11 *dx) {
     release_target(dx);
     if (dx->context) ID3D11DeviceContext_ClearState(dx->context);
-    if (dx->blend) ID3D11BlendState_Release(dx->blend);
+    for (UINT i = 0; i < ARRAYSIZE(dx->blend); ++i) {
+        if (dx->blend[i]) ID3D11BlendState_Release(dx->blend[i]);
+    }
     if (dx->read_depth) ID3D11DepthStencilState_Release(dx->read_depth);
     if (dx->no_depth) ID3D11DepthStencilState_Release(dx->no_depth);
     if (dx->raster) ID3D11RasterizerState_Release(dx->raster);

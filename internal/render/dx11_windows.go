@@ -2,9 +2,11 @@ package render
 
 import (
 	"fmt"
+	"slices"
 
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/render/dx11"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
 )
 
 // UploadDX11Texture wraps a Direct3D resource in the shared asset handle.
@@ -80,3 +82,41 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 }
 
 func (s *Scene3D) DX11Error() error { return s.dx11Error }
+
+// NewDX11Sprites uses GX's existing UI geometry and ordered batching.
+func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
+	var stream []dx11.Vertex
+	return &Sprites{
+		cap: maxQuads, nameDepth: -1,
+		dx11Draw: func(vertices []spriteVertex, texture, mask *Texture, options vulkan.SpriteOptions) error {
+			native, ok := texture.alternate.(*dx11.Texture)
+			if !ok {
+				return fmt.Errorf("DX11 sprite batch requires a DX11 texture")
+			}
+			var nativeMask *dx11.Texture
+			if mask != nil {
+				nativeMask, ok = mask.alternate.(*dx11.Texture)
+				if !ok {
+					return fmt.Errorf("DX11 sprite mask requires a DX11 texture")
+				}
+			}
+			stream = slices.Grow(stream[:0], len(vertices))[:len(vertices)]
+			for i, vertex := range vertices {
+				stream[i] = dx11.Vertex{
+					Position: [4]float32{2*vertex.Position[0]/options.Size[0] - 1, 1 - 2*vertex.Position[1]/options.Size[1], 0, 1},
+					UV:       vertex.UV, Color: vertex.Color, Flat: vertex.Label[1],
+				}
+			}
+			scale := options.PixelScale
+			if scale <= 0 {
+				scale = 1
+			}
+			return device.DrawSprites(stream, native, nativeMask, dx11.SpriteStyle{
+				Circle:   [4]float32{options.Circle[0] * scale, options.Circle[1] * scale, options.Circle[2] * scale, scale},
+				Portrait: options.MaskMode, Grayscale: options.Grayscale, Repeat: options.Repeat, Blend: uint8(options.Blend),
+			})
+		},
+	}
+}
+
+func (s *Sprites) DX11Error() error { return s.dx11Error }

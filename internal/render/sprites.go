@@ -15,6 +15,9 @@ import (
 // the space the original UI is laid out in. Blending is the D3D9 UI state
 // SRCALPHA / INVSRCALPHA.
 type Sprites struct {
+	dx11Draw  func([]spriteVertex, *Texture, *Texture, vulkan.SpriteOptions) error
+	dx11Error error
+
 	clipRect                   [4]float32
 	clipped                    bool
 	prog                       uint32
@@ -107,7 +110,7 @@ func (s *Sprites) Delete() {
 	if s == nil {
 		return
 	}
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		*s = Sprites{}
 		return
 	}
@@ -126,7 +129,7 @@ func (s *Sprites) Delete() {
 // Begin starts a frame of w x h pixels.
 func (s *Sprites) Begin(w, h int) {
 	s.clipped = false
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions = vulkan.SpriteOptions{Size: [2]float32{float32(w), float32(h)}, PixelScale: float32(uiPixelScale)}
 		s.vulkanMask = nil
 		return
@@ -229,7 +232,7 @@ func (s *Sprites) DrawPortrait(t *Texture, x, y, w, h float32) {
 }
 
 func (s *Sprites) setMask(mode int32, mask *Texture) {
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions.MaskMode, s.vulkanMask = mode, mask
 		return
 	}
@@ -251,7 +254,16 @@ func (s *Sprites) Flush() {
 		s.verts = s.verts[:0]
 		return
 	}
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil {
+		if s.dx11Error == nil {
+			options := s.vulkanOptions
+			options.Repeat = s.tex.repeat
+			s.dx11Error = s.dx11Draw(s.verts, s.tex, s.vulkanMask, options)
+			if s.dx11Error == nil {
+				drawCalls++
+			}
+		}
+	} else if s.vulkanFrame != nil {
 		options := s.vulkanOptions
 		options.Repeat = s.tex.repeat
 		if s.vulkanFrame.Add(s.verts, s.tex.vulkan, s.vulkanMask.vulkanSprite(), options) {
@@ -284,7 +296,7 @@ func (s *Sprites) End() { s.Flush() }
 // AdditiveBlend scopes the native additive UI blend until AlphaBlend.
 func (s *Sprites) AdditiveBlend(sourceAlpha bool) {
 	s.Flush()
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions.Blend = vulkan.SpriteAdd
 		if sourceAlpha {
 			s.vulkanOptions.Blend = vulkan.SpriteAddAlpha
@@ -300,7 +312,7 @@ func (s *Sprites) AdditiveBlend(sourceAlpha bool) {
 
 func (s *Sprites) AlphaBlend() {
 	s.Flush()
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions.Blend = vulkan.SpriteAlpha
 		return
 	}
@@ -317,7 +329,7 @@ func (s *Sprites) DrawGrayscale(t *Texture, x, y, w, h, u0, v0, u1, v1 float32, 
 }
 
 func (s *Sprites) setGrayscale(enabled bool) {
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions.Grayscale = enabled
 		return
 	}
@@ -331,7 +343,7 @@ func (s *Sprites) setGrayscale(enabled bool) {
 // DrawAdditive draws an additive sprite between ordered alpha batches.
 func (s *Sprites) DrawAdditive(texture *Texture, x, y, w, h, u0, v0, u1, v1 float32, tint [4]float32, useAlpha bool) {
 	s.Flush()
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions.Blend = vulkan.SpriteAdd
 		if useAlpha {
 			s.vulkanOptions.Blend = vulkan.SpriteAddAlpha

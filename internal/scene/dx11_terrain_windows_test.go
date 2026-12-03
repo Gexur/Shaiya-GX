@@ -3,6 +3,7 @@
 package scene
 
 import (
+	"image/color"
 	"os"
 	"path"
 	"runtime"
@@ -10,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/archive"
+	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/data/world"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
@@ -97,9 +99,25 @@ func TestDX11FieldTerrain(t *testing.T) {
 	if err := scene.DX11Error(); err != nil {
 		t.Fatal(err)
 	}
+	white := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{255, 255, 255, 255}}}, false)
+	if !white.Valid() {
+		t.Fatalf("upload UI texture: %v", assets.RenderError())
+	}
+	defer white.Delete()
+	sprites := render.NewDX11Sprites(16, device)
+	defer sprites.Delete()
+	sprites.Begin(width, height)
+	sprites.DrawFlat(white, 4, 4, 32, 32, [4]float32{0, 1, 0, 1})
+	sprites.End()
+	if err := sprites.DX11Error(); err != nil {
+		t.Fatal(err)
+	}
 	frame, err := device.Capture()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(8, 8); got != (color.RGBA{G: 255, A: 255}) {
+		t.Fatalf("DX11 sprite pixel = %v, want opaque green", got)
 	}
 	centerPixel := frame.RGBAAt(width/2, height/2)
 	if centerPixel.R == 255 && centerPixel.G == 0 && centerPixel.B == 255 {

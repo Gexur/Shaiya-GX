@@ -24,6 +24,7 @@ type Vertex struct {
 	Position [4]float32
 	UV       [2]float32
 	Color    [4]float32
+	Flat     float32
 }
 
 // Texture is an immutable shader resource owned by its caller.
@@ -186,4 +187,44 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		repeat = 1
 	}
 	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, texture.view, &constants, blend, repeat))
+}
+
+type SpriteStyle struct {
+	Circle    [4]float32
+	Portrait  int32
+	Grayscale bool
+	Repeat    bool
+	Blend     uint8
+}
+
+// DrawSprites submits an ordered batch of 2D triangles in clip coordinates.
+func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style SpriteStyle) error {
+	if len(vertices) == 0 {
+		return nil
+	}
+	if texture == nil || texture.view == nil || len(vertices)%3 != 0 || len(vertices) > 1<<24 {
+		return fmt.Errorf("DX11 sprite batch requires complete triangles and an open texture")
+	}
+	constants := C.GXDX11DrawConstants{
+		transform: [16]C.float{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+		tint:      [4]C.float{1, 1, 1, 1},
+		portrait:  C.float(style.Portrait),
+	}
+	for i, value := range style.Circle {
+		constants.circle[i] = C.float(value)
+	}
+	if style.Grayscale {
+		constants.grayscale = 1
+	}
+	var maskView *C.ID3D11ShaderResourceView
+	if mask != nil {
+		maskView = mask.view
+	}
+	var repeat C.BOOL
+	if style.Repeat {
+		repeat = 1
+	}
+	return check("draw sprites", C.gx_dx11_draw_sprites(&d.native,
+		(*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
+		texture.view, maskView, &constants, C.UINT(style.Blend), repeat))
 }

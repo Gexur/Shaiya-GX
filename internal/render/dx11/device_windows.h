@@ -21,7 +21,7 @@ typedef struct {
     ID3D11RasterizerState *raster;
     ID3D11DepthStencilState *no_depth;
     ID3D11DepthStencilState *read_depth;
-    ID3D11BlendState *blend;
+    ID3D11BlendState *blend[3];
     UINT vertex_capacity;
     DXGI_ADAPTER_DESC adapter;
     UINT width;
@@ -39,13 +39,17 @@ typedef struct {
     float position[4];
     float uv[2];
     float color[4];
+    float flat;
 } GXDX11Vertex;
 
 typedef struct {
     float transform[16];
     float tint[4];
     float alpha_ref;
-    float padding[3];
+    float grayscale;
+    float portrait;
+    float padding;
+    float circle[4];
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -57,6 +61,9 @@ HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, const GXDX11DrawConstants *constants, BOOL blend, BOOL repeat);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
+HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
+    ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
+    const GXDX11DrawConstants *constants, UINT blend, BOOL repeat);
 void gx_dx11_release_texture(ID3D11ShaderResourceView *view);
 const char *gx_dx11_blob_text(ID3DBlob *blob);
 void gx_dx11_release_blob(ID3DBlob *blob);

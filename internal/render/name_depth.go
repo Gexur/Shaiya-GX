@@ -6,7 +6,7 @@ import "github.com/Spelunkern/Shaiya-GX/internal/render/gl"
 // like Phoenix's classic overlay. No per-label CPU readback or raycasts.
 func (s *Sprites) CaptureNameDepth(w, h int) {
 	s.InvalidateNameDepth()
-	if w <= 0 || h <= 0 {
+	if w <= 0 || h <= 0 || s.dx11Draw != nil {
 		return
 	}
 	s.Flush()

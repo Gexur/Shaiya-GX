@@ -18,7 +18,7 @@ func (s *Sprites) DrawCircle(t *Texture, x, y, diameter, u0, v0, u1, v1 float32,
 }
 
 func (s *Sprites) setCircle(x, y, radius float32) {
-	if s.vulkanFrame != nil {
+	if s.dx11Draw != nil || s.vulkanFrame != nil {
 		s.vulkanOptions.Circle = [3]float32{x, y, radius}
 		return
 	}
