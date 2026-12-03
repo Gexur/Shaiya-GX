@@ -40,7 +40,7 @@ provides binary updates for an existing installation. Follow the
 [portable setup and upgrade guide](docs/client-portable.md) to apply
 updates while preserving your game data and server database.
 
-[First-run guide](docs/quickstart.md) · [Minimum system requirements](#minimum-system-requirements)
+[First-run guide](docs/quickstart.md) · [Minimum hardware](#minimum-hardware)
 
 ## Community
 
@@ -68,27 +68,31 @@ the author's or contributors' names to brand, endorse, or promote projects
 built with this code.
 
 
-## Minimum system requirements
+## Minimum hardware
 
-| Platform | Operating system and architecture | Required GPU features |
+| Platform | Processor and system | Graphics requirement |
 | --- | --- | --- |
-| Windows | Windows 10 or later, x86-64 | Hardware-accelerated Vulkan 1.3 with dynamic rendering and synchronization2, or Direct3D feature level 11_0 (Shader Model 5.0). |
-| Linux | x86-64 desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39). | Hardware-accelerated Vulkan 1.3 with dynamic rendering and synchronization2. |
+| Windows | x86-64 processor, Windows 10 or later | Hardware Vulkan 1.3 with dynamic rendering and synchronization2, or Direct3D feature level 11_0 |
+| Linux | x86-64 processor, desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39) | Hardware Vulkan 1.3 with dynamic rendering and synchronization2 |
 
-### GPU starting points by vendor
+### Oldest GPU families by vendor
 
-These are conservative starting points for driver support. Newer models in each
-vendor's lineup qualify when their driver exposes the features listed above.
+These are the oldest families whose drivers offer the required API. Newer GPUs
+qualify when their driver exposes the features above. Meeting the API
+requirement does not guarantee a playable frame rate.
 
 | Renderer | AMD | NVIDIA | Intel |
 | --- | --- | --- | --- |
-| Windows · Vulkan | Radeon RX 5500 XT (RDNA) with [AMD Adrenalin](https://www.amd.com/en/resources/support-articles/release-notes/RN-RAD-WIN-22-1-2-VULKAN-1-3.html) | GeForce GTX 1650 (Turing) with the [NVIDIA driver](https://developer.nvidia.com/vulkan-driver) | Core i5-8400 with [UHD Graphics 630](https://www.intel.com/content/www/us/en/support/articles/000005524/graphics.html) (Coffee Lake) and its Intel driver |
-| Windows · Direct3D 11 | [Radeon HD 7750](https://www.amd.com/en/support/downloads/previous-drivers.html/graphics/radeon-hd/radeon-hd-7000-series/amd-radeon-hd-7750.html) (GCN) with its AMD Windows driver | [GeForce GTX 750 Ti](https://www.nvidia.com/en-us/geforce/graphics-cards/geforce-gtx-750-ti/specifications/) (Maxwell) with its [NVIDIA Windows driver](https://www.nvidia.com/en-us/drivers/details/280090/) | Core i5-4570 with [HD Graphics 4600](https://www.intel.com/content/dam/develop/external/us/en/documents/4th-gen-core-graphics-dev-guide-166010.pdf) (Haswell) and its Intel Windows driver |
-| Linux · Vulkan | Radeon RX 560 (Polaris) with [Mesa RADV](https://docs.mesa3d.org/drivers/radv.html) | GeForce GTX 1650 (Turing) with [Mesa NVK](https://www.khronos.org/news/permalink/nvk-is-now-ready-for-prime-time) or the [NVIDIA driver](https://developer.nvidia.com/vulkan-driver) | Core i5-1135G7 with [Iris Xe Graphics](https://www.khronos.org/conformance/adopters/conformant-products/vulkan) (Tiger Lake) and Mesa ANV |
+| Windows · Direct3D 11 | Radeon HD 5000 series (TeraScale 2) | GeForce GTX 400 series (Fermi) | HD Graphics 2500/4000 (3rd generation Core) |
+| Windows · Vulkan | Radeon RX 400 series (Polaris, GCN 4) | GeForce GTX 750 Ti (Maxwell) | HD Graphics 520/530 ([6th generation Core](https://www.intel.com/content/www/us/en/support/articles/000005524/graphics-drivers.html)) |
+| Linux · Vulkan | Radeon HD 7000 series with GCN ([Mesa RADV](https://docs.mesa3d.org/drivers/radv.html) on the `amdgpu` kernel driver) | GeForce GTX 750 Ti (Maxwell), with the NVIDIA driver or [Mesa NVK](https://www.collabora.com/news-and-blog/news-and-events/nvk-enabled-for-maxwell,-pascal,-and-volta-gpus.html) 25.1 or later | HD Graphics 520/530 (6th generation Core) with Mesa ANV |
+
+Older AMD GCN 1 to 3 cards on Windows use the Direct3D 11 renderer, as their
+Windows drivers stop short of Vulkan 1.3.
 
 GX has been tested on a GeForce RTX 3050 6 GB with Vulkan on Linux and with the
-Windows Vulkan and Direct3D 11 builds under Wine. Performance on the older
-models in the table still needs direct testing.
+Windows Vulkan and Direct3D 11 builds under Wine. The older families above come
+from driver support and have not been tested with GX.
 
 The client needs a writable install directory and space for the loose `data/`
 folder. Allow about 2 GB for the client and standard game data. The complete
