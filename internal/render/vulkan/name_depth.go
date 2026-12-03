@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
-	"unsafe"
 
 	vk "github.com/bbredesen/go-vk"
 )
@@ -135,13 +134,11 @@ func depthHostBarrier(cmd vk.CommandBuffer, buffer vk.Buffer, size vk.DeviceSize
 }
 
 func (n *nameDepth) hostDepth(buffer allocation, format vk.Format, offset int) (float32, error) {
-	d := n.device
-	mapped, err := vk.MapMemory(d.logical, buffer.memory, 0, vk.DeviceSize(offset+4), 0)
+	mapped, err := buffer.memory.bytes()
 	if err != nil {
 		return 0, err
 	}
-	bits := binary.NativeEndian.Uint32(unsafe.Slice(mapped, offset+4)[offset:])
-	vk.UnmapMemory(d.logical, buffer.memory)
+	bits := binary.NativeEndian.Uint32(mapped[offset:])
 	if format == vk.FORMAT_X8_D24_UNORM_PACK32 {
 		return float32(bits&0xffffff) / 0xffffff, nil
 	}

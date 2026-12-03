@@ -99,22 +99,20 @@ func (g *MapGeometry) copyMesh(mesh *Mesh, vertexOffset, indexOffset int) bool {
 }
 
 func (d *Device) copyMapped(source, target allocation, size, offset, outputBytes int, expandIndices bool) bool {
-	input, err := vk.MapMemory(d.logical, source.memory, 0, vk.DeviceSize(size), 0)
+	input, err := source.memory.bytes()
 	if err != nil {
 		return false
 	}
-	defer vk.UnmapMemory(d.logical, source.memory)
-	output, err := vk.MapMemory(d.logical, target.memory, 0, vk.DeviceSize(offset+outputBytes), 0)
+	output, err := target.memory.bytes()
 	if err != nil {
 		return false
 	}
-	defer vk.UnmapMemory(d.logical, target.memory)
-	dest := unsafe.Add(unsafe.Pointer(output), offset)
+	dest := unsafe.Pointer(&output[offset])
 	if !expandIndices {
-		copy(unsafe.Slice((*byte)(dest), outputBytes), unsafe.Slice(input, size))
+		copy(unsafe.Slice((*byte)(dest), outputBytes), input[:size])
 		return true
 	}
-	src := unsafe.Slice((*uint16)(unsafe.Pointer(input)), size/2)
+	src := unsafe.Slice((*uint16)(unsafe.Pointer(&input[0])), size/2)
 	dst := unsafe.Slice((*uint32)(dest), outputBytes/4)
 	for i, index := range src {
 		dst[i] = uint32(index)

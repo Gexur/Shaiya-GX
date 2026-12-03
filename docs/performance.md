@@ -1465,3 +1465,24 @@ Allocation volume fell by 41% and allocation count by 36%. Frame times
 varied between runs. The p99 ranges overlapped at 14.11–19.02 ms before
 and 14.60–17.44 ms after. Each run recorded one GC cycle with less than
 0.11 ms of total stop-the-world pause.
+
+### Block allocation of Vulkan memory
+
+Buffers and images share 16 MiB device allocations, kept in separate pools per
+memory type for buffers and images. Resources above 8 MiB have an allocation of
+their own, host-visible blocks stay mapped, and each pool keeps at most one
+empty block. Many Windows drivers advertise a limit of 4,096 live allocations.
+
+Linux, RTX 3050, offscreen 1920x1080 with default settings:
+
+| Scene | Resources | Allocations before → after | Resource / reserved MiB |
+| --- | ---: | ---: | ---: |
+| Field, map 1 | 4,367 | 4,367 → 20 | 300 / 321 |
+| Field with 200 actors | 4,812 | 4,812 → 24 | 352 / 377 |
+| Dungeon, map 15 | 2,612 | 2,612 → 17 | 247 / 273 |
+
+GPU and CPU frame times matched the previous allocator within run-to-run noise.
+Offscreen captures of login, character selection, field, inventory and graphics
+options matched byte for byte. Three round trips between maps 1 and 15 returned
+to the same allocation counts. This was not measured on Windows.
+

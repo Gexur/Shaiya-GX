@@ -6,33 +6,10 @@ import (
 	vk "github.com/bbredesen/go-vk"
 )
 
-func (d *Device) allocate(requirements vk.MemoryRequirements, flags vk.MemoryPropertyFlags) (vk.DeviceMemory, error) {
-	props := &d.memory
-	for i, kind := range props.MemoryTypes[:props.MemoryTypeCount] {
-		if requirements.MemoryTypeBits&(1<<i) != 0 && kind.PropertyFlags&flags == flags {
-			memory, err := vk.AllocateMemory(d.logical, &vk.MemoryAllocateInfo{
-				AllocationSize: requirements.Size, MemoryTypeIndex: uint32(i),
-			}, nil)
-			if err == nil && kind.PropertyFlags&vk.MEMORY_PROPERTY_DEVICE_LOCAL_BIT != 0 {
-				d.gpuMemory[memory] = uint64(requirements.Size)
-				d.gpuBytes += uint64(requirements.Size)
-			}
-			return memory, err
-		}
-	}
-	return 0, fmt.Errorf("no Vulkan memory type with flags %#x", flags)
-}
-
-func (d *Device) free(memory vk.DeviceMemory) {
-	d.gpuBytes -= d.gpuMemory[memory]
-	delete(d.gpuMemory, memory)
-	vk.FreeMemory(d.logical, memory, nil)
-}
-
 type allocation struct {
 	size   vk.DeviceSize
 	buffer vk.Buffer
-	memory vk.DeviceMemory
+	memory memoryRef
 }
 
 func (d *Device) newBuffer(size vk.DeviceSize, usage vk.BufferUsageFlags, flags vk.MemoryPropertyFlags) (allocation, error) {
@@ -44,9 +21,9 @@ func (d *Device) newBuffer(size vk.DeviceSize, usage vk.BufferUsageFlags, flags 
 	if err != nil {
 		return allocation{}, fmt.Errorf("create Vulkan buffer: %w", err)
 	}
-	a.memory, err = d.allocate(vk.GetBufferMemoryRequirements(d.logical, a.buffer), flags)
+	a.memory, err = d.allocate(vk.GetBufferMemoryRequirements(d.logical, a.buffer), flags, false)
 	if err == nil {
-		err = vk.BindBufferMemory(d.logical, a.buffer, a.memory, 0)
+		err = vk.BindBufferMemory(d.logical, a.buffer, a.memory.block.memory, vk.DeviceSize(a.memory.offset))
 	}
 	if err != nil {
 		a.close(d)
@@ -59,7 +36,7 @@ func (a *allocation) close(d *Device) {
 	if a.buffer != 0 {
 		vk.DestroyBuffer(d.logical, a.buffer, nil)
 	}
-	if a.memory != 0 {
+	if a.memory.valid() {
 		d.free(a.memory)
 	}
 	*a = allocation{}
@@ -67,7 +44,7 @@ func (a *allocation) close(d *Device) {
 
 type attachment struct {
 	image  vk.Image
-	memory vk.DeviceMemory
+	memory memoryRef
 	view   vk.ImageView
 	upload *uploadedImage
 }
@@ -91,9 +68,9 @@ func (d *Device) newImageSamples(extent vk.Extent3D, format vk.Format, usage vk.
 	if err != nil {
 		return attachment{}, fmt.Errorf("create Vulkan image: %w", err)
 	}
-	a.memory, err = d.allocate(vk.GetImageMemoryRequirements(d.logical, a.image), vk.MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+	a.memory, err = d.allocate(vk.GetImageMemoryRequirements(d.logical, a.image), vk.MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true)
 	if err == nil {
-		err = vk.BindImageMemory(d.logical, a.image, a.memory, 0)
+		err = vk.BindImageMemory(d.logical, a.image, a.memory.block.memory, vk.DeviceSize(a.memory.offset))
 	}
 	if err == nil {
 		a.view, err = vk.CreateImageView(d.logical, &vk.ImageViewCreateInfo{
@@ -119,7 +96,7 @@ func (a *attachment) close(d *Device) {
 	if a.image != 0 {
 		vk.DestroyImage(d.logical, a.image, nil)
 	}
-	if a.memory != 0 {
+	if a.memory.valid() {
 		d.free(a.memory)
 	}
 	*a = attachment{}

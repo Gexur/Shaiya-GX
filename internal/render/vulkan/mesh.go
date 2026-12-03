@@ -83,12 +83,11 @@ func (m *Mesh) WithVertices(vertices []byte, indices []uint32) (*Mesh, error) {
 		}
 		return next, err
 	}
-	mapped, err := vk.MapMemory(m.device.logical, m.vertex.memory, 0, vk.DeviceSize(len(vertices)), 0)
+	mapped, err := m.vertex.memory.bytes()
 	if err != nil {
 		return nil, fmt.Errorf("map Vulkan pose buffer: %w", err)
 	}
-	copy(unsafe.Slice(mapped, len(vertices)), vertices)
-	vk.UnmapMemory(m.device.logical, m.vertex.memory)
+	copy(mapped, vertices)
 	return m, nil
 }
 
@@ -107,13 +106,12 @@ func (d *Device) initMeshBuffer(data []byte, usage vk.BufferUsageFlags, pool *Me
 	if err != nil {
 		return allocation{}, err
 	}
-	mapped, err := vk.MapMemory(d.logical, a.memory, 0, vk.DeviceSize(len(data)), 0)
+	mapped, err := a.memory.bytes()
 	if err != nil {
 		a.close(d)
 		return allocation{}, fmt.Errorf("map Vulkan mesh buffer: %w", err)
 	}
-	copy(unsafe.Slice(mapped, len(data)), data)
-	vk.UnmapMemory(d.logical, a.memory)
+	copy(mapped, data)
 	return a, nil
 }
 

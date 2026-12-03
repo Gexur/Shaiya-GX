@@ -42,7 +42,7 @@ type Device struct {
 	maxStorageRange int
 	software        bool
 	memory          vk.PhysicalDeviceMemoryProperties
-	gpuMemory       map[vk.DeviceMemory]uint64
+	blocks          map[memoryPoolKey][]*memoryBlock
 	gpuBytes        uint64
 	gpuCapacity     uint64
 }
@@ -199,7 +199,6 @@ func (d *Device) openAdapter(candidate adapter, family uint32) error {
 	d.physical, d.logical, d.family, d.name = candidate.handle, logical, family, candidate.props.DeviceName
 	d.software = candidate.props.DeviceType == vk.PHYSICAL_DEVICE_TYPE_CPU
 	d.memory = vk.GetPhysicalDeviceMemoryProperties(d.physical)
-	d.gpuMemory = make(map[vk.DeviceMemory]uint64)
 	for _, heap := range d.memory.MemoryHeaps[:d.memory.MemoryHeapCount] {
 		if heap.Flags&vk.MEMORY_HEAP_DEVICE_LOCAL_BIT != 0 {
 			d.gpuCapacity += uint64(heap.Size)
@@ -326,6 +325,7 @@ func (d *Device) Close() {
 		if d.effectKeyLayout != 0 {
 			vk.DestroyDescriptorSetLayout(d.logical, d.effectKeyLayout, nil)
 		}
+		d.releaseBlocks()
 		vk.DestroyDevice(d.logical, nil)
 	}
 	if d.instance != 0 {

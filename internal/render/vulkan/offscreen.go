@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"unsafe"
 
 	vk "github.com/bbredesen/go-vk"
 )
@@ -142,21 +141,19 @@ func (t *offscreen) captureCommands(record func(vk.CommandBuffer) vk.Image) (*im
 }
 
 func (t *offscreen) readPixels() (*image.NRGBA, error) {
-	d := t.device
 	pixels := image.NewNRGBA(image.Rect(0, 0, int(t.width), int(t.height)))
-	data, err := vk.MapMemory(d.logical, t.readback.memory, 0, vk.DeviceSize(len(pixels.Pix)), 0)
+	data, err := t.readback.memory.bytes()
 	if err != nil {
 		return nil, fmt.Errorf("map Vulkan frame readback: %w", err)
 	}
 	// Match the GL renderer's coordinates inside every pass. Its row zero
 	// is the bottom row, so reverse the rows at the screenshot boundary.
-	raw := unsafe.Slice(data, len(pixels.Pix))
+	raw := data[:len(pixels.Pix)]
 	stride := pixels.Stride
 	for y := 0; y < int(t.height); y++ {
 		source := (int(t.height) - 1 - y) * stride
 		copy(pixels.Pix[y*stride:(y+1)*stride], raw[source:source+stride])
 	}
-	vk.UnmapMemory(d.logical, t.readback.memory)
 	return pixels, nil
 }
 

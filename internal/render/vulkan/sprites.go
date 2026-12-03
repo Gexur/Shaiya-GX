@@ -201,16 +201,15 @@ func (p *spritePass) upload(batches []spriteBatch, size int) error {
 		p.stream.close(d)
 		p.stream, p.streamBytes = stream, newSize
 	}
-	mapped, err := vk.MapMemory(d.logical, p.stream.memory, 0, vk.DeviceSize(size), 0)
+	mapped, err := p.stream.memory.bytes()
 	if err != nil {
 		return fmt.Errorf("map Vulkan sprite stream: %w", err)
 	}
-	dst := unsafe.Slice(mapped, size)
+	dst := mapped[:size]
 	for _, batch := range batches {
 		src := unsafe.Slice((*byte)(unsafe.Pointer(&batch.vertices[0])), len(batch.vertices)*spriteStride)
 		dst = dst[copy(dst, src):]
 	}
-	vk.UnmapMemory(d.logical, p.stream.memory)
 	return nil
 }
 

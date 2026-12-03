@@ -346,12 +346,11 @@ func (p *scenePass) uploadGeometry(dst *allocation, capacity *int, usage vk.Buff
 		dst.close(d)
 		*dst, *capacity = buffer, next
 	}
-	mapped, err := vk.MapMemory(d.logical, dst.memory, 0, vk.DeviceSize(size), 0)
+	mapped, err := dst.memory.bytes()
 	if err != nil {
 		return fmt.Errorf("map Vulkan geometry data: %w", err)
 	}
-	copy(unsafe.Slice(mapped, size), data)
-	vk.UnmapMemory(d.logical, dst.memory)
+	copy(mapped, data)
 	return nil
 }
 
@@ -599,11 +598,11 @@ func (p *scenePass) uploadUniforms(f *Frame) error {
 		p.uniforms.close(d)
 		p.uniforms, p.uniformBytes = buffer, capacity
 	}
-	mapped, err := vk.MapMemory(d.logical, p.uniforms.memory, 0, vk.DeviceSize(size), 0)
+	mapped, err := p.uniforms.memory.bytes()
 	if err != nil {
 		return fmt.Errorf("map Vulkan scene uniforms: %w", err)
 	}
-	dst := unsafe.Slice(mapped, size)
+	dst := mapped[:size]
 	const uniformSize = int(unsafe.Sizeof(SceneUniforms{}))
 	for i := range f.meshes {
 		src := unsafe.Slice((*byte)(unsafe.Pointer(&f.meshes[i].uniforms)), uniformSize)
@@ -613,7 +612,6 @@ func (p *scenePass) uploadUniforms(f *Frame) error {
 		matrices := unsafe.Slice((*byte)(unsafe.Pointer(&f.paletteMatrices[pose.first])), pose.count*64)
 		copy(dst[p.paletteStart+i*p.paletteStride:], matrices)
 	}
-	vk.UnmapMemory(d.logical, p.uniforms.memory)
 	return nil
 }
 

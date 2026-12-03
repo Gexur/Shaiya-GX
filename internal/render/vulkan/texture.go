@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"math/bits"
-	"unsafe"
 
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	vk "github.com/bbredesen/go-vk"
@@ -102,16 +101,15 @@ func (d *Device) uploadImage(width, height uint32, format vk.Format, block int, 
 		return attachment{}, err
 	}
 	defer staging.close(d)
-	mapped, err := vk.MapMemory(d.logical, staging.memory, 0, vk.DeviceSize(size), 0)
+	mapped, err := staging.memory.bytes()
 	if err != nil {
 		tex.close(d)
 		return attachment{}, fmt.Errorf("map Vulkan texture upload: %w", err)
 	}
-	dst := unsafe.Slice(mapped, size)
+	dst := mapped[:size]
 	for _, level := range levels {
 		dst = dst[copy(dst, level):]
 	}
-	vk.UnmapMemory(d.logical, staging.memory)
 	if err := d.execute(func(cmd vk.CommandBuffer) {
 		before, after := uploadBarriers(tex, rangeOfLevels)
 		vk.CmdPipelineBarrier2(cmd, &vk.DependencyInfo{PImageMemoryBarriers: []vk.ImageMemoryBarrier2{before}})

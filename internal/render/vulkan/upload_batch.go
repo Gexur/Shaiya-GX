@@ -2,7 +2,6 @@ package vulkan
 
 import (
 	"fmt"
-	"unsafe"
 
 	vk "github.com/bbredesen/go-vk"
 )
@@ -56,12 +55,12 @@ func (d *Device) stageTexture(image attachment, subresources vk.ImageSubresource
 			if err != nil {
 				return attachment{}, err
 			}
-			mapped, err := vk.MapMemory(d.logical, batch.staging.memory, 0, vk.DeviceSize(capacity), 0)
+			mapped, err := batch.staging.memory.bytes()
 			if err != nil {
 				batch.staging.close(d)
 				return attachment{}, fmt.Errorf("map Vulkan upload batch: %w", err)
 			}
-			batch.mapped = unsafe.Slice(mapped, capacity)
+			batch.mapped = mapped[:capacity]
 		}
 	}
 	batch.used = start + size
@@ -121,8 +120,5 @@ func (b *textureUploadBatch) complete(d *Device) {
 }
 
 func (b *textureUploadBatch) close(d *Device) {
-	if b.mapped != nil {
-		vk.UnmapMemory(d.logical, b.staging.memory)
-	}
 	b.staging.close(d)
 }
