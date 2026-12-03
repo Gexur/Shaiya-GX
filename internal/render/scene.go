@@ -60,6 +60,7 @@ type Scene3D struct {
 	dx11Ranges       []TerrainRange
 	dx11Model        func(*Mesh, *Texture, M4, dx11ModelStyle) error
 	dx11Error        error
+	dx11Glow         func(int) error
 
 	LimitCrowdUploads     bool
 	coreEffectUploadBytes int
@@ -734,6 +735,16 @@ func (s *Scene3D) DrawCloth(m *Mesh, t *Texture, world M4, alphaRef, opacity flo
 }
 
 func (s *Scene3D) DX11Error() error { return s.dx11Error }
+
+// ApplyDX11Glow composites the world before drawing the interface.
+func (s *Scene3D) ApplyDX11Glow(level int) {
+	if s.dx11Error == nil && s.dx11Glow != nil && level > 0 {
+		s.dx11Error = s.dx11Glow(level)
+		if s.dx11Error == nil {
+			drawCalls += 3
+		}
+	}
+}
 
 func (s *Scene3D) submitDX11Model(mesh *Mesh, texture *Texture, world M4, style dx11ModelStyle) {
 	if s.dx11Error == nil {

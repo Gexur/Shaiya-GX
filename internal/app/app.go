@@ -938,6 +938,8 @@ func (a *App) drawFrame(w, h int) {
 	}
 	if openGL {
 		a.applySceneGlow()
+	} else if a.scene3d.UsesDX11() {
+		a.scene3d.ApplyDX11Glow(a.clientSettings().Glow)
 	}
 	if a.editorPreview {
 		render.SetUIScale(1)

@@ -161,6 +161,7 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 			}
 			return &Texture{W: w, H: h, alternate: texture}, nil
 		},
+		dx11Glow:     device.ApplyGlow,
 		dx11Clear:    device.ClearColor,
 		dx11Viewport: device.InViewport,
 		dx11Mesh: func(vertices []Vertex, indices []uint32) (*Mesh, error) {

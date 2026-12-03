@@ -69,6 +69,29 @@ func TestPresentAndResize(t *testing.T) {
 	checkBrightness(width, height, 0)
 	checkBrightness(width, height, 4)
 
+	checkGlow := func(width, height int) {
+		t.Helper()
+		for level, want := range []uint8{100, 107, 126} {
+			if err := d.Clear([4]float32{100.0 / 255, 0, 0, 1}); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.ApplyGlow(level); err != nil {
+				t.Fatal(err)
+			}
+			frame, err := d.Capture()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: want, A: 255}) {
+				t.Fatalf("glow level %d = %v, want red %d", level, got, want)
+			}
+			if depth, ok := d.DepthAt(width/2, height/2, width, height); !ok || depth != 1 {
+				t.Fatalf("glow level %d changed depth to %v (valid=%t)", level, depth, ok)
+			}
+		}
+	}
+	checkGlow(width, height)
+
 	if err := d.Clear([4]float32{0.1, 0.2, 0.4, 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -416,6 +439,7 @@ func TestPresentAndResize(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkBrightness(resizedWidth, resizedHeight, 2)
+	checkGlow(resizedWidth, resizedHeight)
 	if err := d.Clear([4]float32{0.4, 0.2, 0.1, 1}); err != nil {
 		t.Fatal(err)
 	}

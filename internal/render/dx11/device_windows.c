@@ -6,10 +6,7 @@ static void release_target(GXDX11 *dx) {
         ID3D11ShaderResourceView *none = NULL;
         ID3D11DeviceContext_PSSetShaderResources(dx->context, 4, 1, &none);
     }
-    if (dx->brightness_source) {
-        ID3D11ShaderResourceView_Release(dx->brightness_source);
-        dx->brightness_source = NULL;
-    }
+    gx_dx11_release_post_targets(dx);
     if (dx->preview_depth) {
         ID3D11DepthStencilView_Release(dx->preview_depth);
         dx->preview_depth = NULL;
@@ -171,8 +168,9 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->transform) ID3D11Buffer_Release(dx->transform);
     if (dx->indices) ID3D11Buffer_Release(dx->indices);
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
+    if (dx->glow_blend) ID3D11BlendState_Release(dx->glow_blend);
     if (dx->post_constants) ID3D11Buffer_Release(dx->post_constants);
-    if (dx->brightness_shader) ID3D11PixelShader_Release(dx->brightness_shader);
+    if (dx->post_shader) ID3D11PixelShader_Release(dx->post_shader);
     if (dx->fullscreen_shader) ID3D11VertexShader_Release(dx->fullscreen_shader);
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);
     if (dx->pixel_shader) ID3D11PixelShader_Release(dx->pixel_shader);
