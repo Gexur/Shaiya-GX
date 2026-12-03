@@ -40,6 +40,7 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
+	dx11NewShadow    func() (*ShadowMap, error)
 	dx11Capture      func(int, int, func()) (*Texture, error)
 	dx11InstanceData []dx11Instance
 	dx11Viewport     func(int, int, int, int, func()) error

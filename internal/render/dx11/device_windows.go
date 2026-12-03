@@ -131,24 +131,54 @@ func (d *Device) PollHover(slot int) (value float32, ready bool, err error) {
 	return d.sceneDepth(float32(sample)), result == C.S_OK, check("poll hover depth", result)
 }
 
-// CaptureTexture renders a retained color texture using a private depth buffer.
-func (d *Device) CaptureTexture(width, height int, draw func()) (*Texture, error) {
-	if d.native.target == nil || !validSize(width, height) || d.native.preview_viewport.Width != 0 {
-		return nil, fmt.Errorf("DX11 texture capture requires an open target and valid size outside a preview")
+// Target owns reusable color and depth surfaces for offscreen passes.
+type Target struct {
+	device *Device
+	native C.GXDX11Target
+}
+
+func (d *Device) NewTarget(width, height int) (*Target, error) {
+	if d.native.target == nil || !validSize(width, height) {
+		return nil, fmt.Errorf("DX11 offscreen target requires an open device and valid dimensions")
 	}
-	var capture C.GXDX11Capture
-	if err := check("begin texture capture", C.gx_dx11_begin_capture(&d.native, C.UINT(width), C.UINT(height), &capture)); err != nil {
+	target := &Target{device: d}
+	if err := check("allocate offscreen target", C.gx_dx11_new_target(&d.native, C.UINT(width), C.UINT(height), &target.native)); err != nil {
 		return nil, err
 	}
-	var texture *Texture
-	defer func() {
-		C.gx_dx11_end_capture(&d.native, &capture)
-		if texture == nil {
-			C.gx_dx11_release_texture(capture.texture)
-		}
-	}()
+	return target, nil
+}
+
+func (t *Target) Close() { C.gx_dx11_free_target(&t.native) }
+
+// Texture returns a borrowed color view, valid while the target is open.
+func (t *Target) Texture() *Texture { return &Texture{view: t.native.texture, borrowed: true} }
+
+func (t *Target) Capture(draw func()) error {
+	d := t.device
+	if d.native.target == nil || d.native.preview_viewport.Width != 0 {
+		return fmt.Errorf("DX11 capture requires an open device outside a preview viewport")
+	}
+	var capture C.GXDX11Capture
+	if err := check("begin texture capture", C.gx_dx11_begin_capture(&d.native, &t.native, &capture)); err != nil {
+		return err
+	}
+	defer C.gx_dx11_end_capture(&d.native, &capture)
 	draw()
-	texture = &Texture{view: capture.texture}
+	return nil
+}
+
+// CaptureTexture draws once and transfers ownership of the color view.
+func (d *Device) CaptureTexture(width, height int, draw func()) (*Texture, error) {
+	target, err := d.NewTarget(width, height)
+	if err != nil {
+		return nil, err
+	}
+	defer target.Close()
+	if err := target.Capture(draw); err != nil {
+		return nil, err
+	}
+	texture := &Texture{view: target.native.texture}
+	target.native.texture = nil
 	return texture, nil
 }
 

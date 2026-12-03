@@ -50,7 +50,8 @@ var (
 
 // Texture is an immutable shader resource owned by its caller.
 type Texture struct {
-	view *C.ID3D11ShaderResourceView
+	view     *C.ID3D11ShaderResourceView
+	borrowed bool
 }
 
 func (d *Device) initDepthReader() error {
@@ -137,7 +138,9 @@ func (d *Device) UploadTexture(source img.Texture) (*Texture, error) {
 
 func (t *Texture) Close() {
 	if t.view != nil {
-		C.gx_dx11_release_texture(t.view)
+		if !t.borrowed {
+			C.gx_dx11_release_texture(t.view)
+		}
 		t.view = nil
 	}
 }

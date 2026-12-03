@@ -14,7 +14,8 @@ import (
 const ShadowTiles = 16
 
 type ShadowMap struct {
-	dx11                    bool
+	dx11Capture             func(func()) error
+	dx11Close               func()
 	dx11Vertices            []Vertex
 	tiles                   [ShadowTiles - 1]*ShadowMap
 	actorSkin               SkinCrowd
@@ -27,7 +28,7 @@ type ShadowMap struct {
 
 func (s *Scene3D) NewShadowMap() (*ShadowMap, error) {
 	if s.UsesDX11() {
-		return &ShadowMap{dx11: true}, nil
+		return s.dx11NewShadow()
 	}
 	if !s.UsesVulkan() {
 		return NewShadowMap()
@@ -168,11 +169,8 @@ func (m *ShadowMap) DrawActorSkin(k *Skinner, s *Scene3D, groups []SkinGroup, in
 }
 
 func (m *ShadowMap) CaptureScene(scene *Scene3D, draw func()) {
-	if m.dx11 {
-		m.silhouette.Delete()
-		texture, err := scene.CaptureTexture(256, 256, draw)
-		m.silhouette = texture
-		if err != nil {
+	if m.dx11Capture != nil {
+		if err := m.dx11Capture(draw); err != nil {
 			scene.dx11Error = err
 		}
 		return
@@ -218,7 +216,7 @@ func (m *ShadowMap) ProjectMasked(s *Scene3D, projector M4, v []Vertex, idx []ui
 }
 
 func (m *ShadowMap) projectMasked(s *Scene3D, projector M4, v []Vertex, idx []uint32, opacity float32, material *Texture, cutoff float32) {
-	if m.dx11 {
+	if m.dx11Capture != nil {
 		m.projectDX11(s, projector, v, idx, opacity, material, cutoff)
 		return
 	}
@@ -292,8 +290,8 @@ func (m *ShadowMap) Delete() {
 	for _, tile := range m.tiles {
 		tile.Delete()
 	}
-	if m.dx11 {
-		m.silhouette.Delete()
+	if m.dx11Capture != nil {
+		m.dx11Close()
 		*m = ShadowMap{}
 		return
 	}

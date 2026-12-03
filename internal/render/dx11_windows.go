@@ -109,6 +109,16 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var instances [dx11.MaxInstances]dx11.Instance
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11NewShadow: func() (*ShadowMap, error) {
+			target, err := device.NewTarget(256, 256)
+			if err != nil {
+				return nil, err
+			}
+			return &ShadowMap{
+				dx11Capture: target.Capture, dx11Close: target.Close,
+				silhouette: &Texture{W: 256, H: 256, alternate: target.Texture()},
+			}, nil
+		},
 		dx11Capture: func(w, h int, draw func()) (*Texture, error) {
 			texture, err := device.CaptureTexture(w, h, draw)
 			if err != nil {
