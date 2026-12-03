@@ -20,11 +20,13 @@ func (a *App) applyDisplaySettings() bool {
 	for _, candidate := range a.gameMenu.DisplayModes {
 		available = available || candidate == mode
 	}
-	if !available {
-		a.gameMenu.DisplayError = a.tr(12244)
-		a.gameMenu.Settings.DisplayMode = a.appliedDisplay
+	if !available || a.cfg.ApplyDisplayMode == nil && mode != (platform.DisplayMode{}) {
+		// A saved size this window cannot offer (a maximized one, say) keeps
+		// the current display without a message or blocking the other settings.
 		log.Printf("display mode %s is not available", mode.Label())
-		return false
+		a.gameMenu.Settings.DisplayMode = a.appliedDisplay
+		a.gameMenu.DisplayError = ""
+		return true
 	}
 	if a.cfg.ApplyDisplayMode != nil {
 		if err := a.cfg.ApplyDisplayMode(mode); err != nil {
@@ -34,10 +36,6 @@ func (a *App) applyDisplaySettings() bool {
 			a.gameMenu.Settings.DisplayMode = a.appliedDisplay
 			return false
 		}
-	} else if mode != (platform.DisplayMode{}) {
-		a.gameMenu.DisplayError = a.tr(12244)
-		a.gameMenu.Settings.DisplayMode = a.appliedDisplay
-		return false
 	}
 	a.appliedDisplay, a.displayConfigured = mode, true
 	a.gameMenu.DisplayError = ""

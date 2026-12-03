@@ -18,7 +18,7 @@ const (
 	displayBoxX, displayPopupX     = 70, 68
 	displayButtonX, displayButtonY = 135, resolutionY - 6
 	displayPopupY                  = resolutionY + 16
-	vsyncX, vsyncY                 = 158, 77
+	vsyncX, vsyncY                 = 233, 77
 	fpsRowY, apiRowY               = 100, 121
 	listBoxX, listBoxWidth         = 234, 40
 	listButtonX, listPopupX        = 273, 182

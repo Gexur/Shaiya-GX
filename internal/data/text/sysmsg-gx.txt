@@ -333,7 +333,6 @@
 12241		"You do not need that quest item."
 12242		"That item is no longer available."
 12243		"That item is too far away."
-12244		"Display mode unavailable."
 12245		"Display change failed."
 12246		"Link lapis"
 12247		"Extract lapis"
