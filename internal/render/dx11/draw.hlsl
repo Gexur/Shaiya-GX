@@ -8,6 +8,7 @@ struct Vertex {
     uint3 bones : BLENDINDICES;
     float2 uv2 : TEXCOORD2;
     float labelDepth : TEXCOORD3;
+    uint textureSlot : TEXCOORD4;
 };
 
 struct Fragment {
@@ -19,6 +20,7 @@ struct Fragment {
     float2 uv2 : TEXCOORD3;
     nointerpolation float labelDepth : TEXCOORD4;
     float4 scene : TEXCOORD5;
+    nointerpolation uint textureSlot : TEXCOORD6;
 };
 
 cbuffer DrawConstants : register(b0) {
@@ -27,7 +29,7 @@ cbuffer DrawConstants : register(b0) {
     float alphaRef;
     float grayscale;
     float portrait;
-    float padding;
+    uint spriteSlots;
     float4 circle;
     float tileSize;
     float hasLight;
@@ -75,6 +77,7 @@ cbuffer InstanceData : register(b2) {
 };
 
 Buffer<float4> crowdBones : register(t9);
+Texture2D spriteColors[8] : register(t10);
 Texture2D diffuse : register(t0);
 Texture2D portraitMask : register(t1);
 Texture2D terrainLight : register(t2);
@@ -141,6 +144,7 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
     output.uv = vertex.uv + uvOffset;
     output.uv2 = vertex.uv2;
     output.labelDepth = vertex.labelDepth;
+    output.textureSlot = vertex.textureSlot;
     output.color = vertex.color * instanceTint;
     output.flatColor = vertex.flatColor;
     output.worldXZ = vertex.position.xz;
@@ -161,7 +165,21 @@ float3 apply_fog(float3 color, float depth) {
     return lerp(fogStartColor.xyz, color, factor);
 }
 
+float4 sample_sprite(uint slot, float2 uv, float2 dx, float2 dy) {
+    switch (slot) {
+    case 1: return spriteColors[1].SampleGrad(diffuseSampler, uv, dx, dy);
+    case 2: return spriteColors[2].SampleGrad(diffuseSampler, uv, dx, dy);
+    case 3: return spriteColors[3].SampleGrad(diffuseSampler, uv, dx, dy);
+    case 4: return spriteColors[4].SampleGrad(diffuseSampler, uv, dx, dy);
+    case 5: return spriteColors[5].SampleGrad(diffuseSampler, uv, dx, dy);
+    case 6: return spriteColors[6].SampleGrad(diffuseSampler, uv, dx, dy);
+    case 7: return spriteColors[7].SampleGrad(diffuseSampler, uv, dx, dy);
+    default: return spriteColors[0].SampleGrad(diffuseSampler, uv, dx, dy);
+    }
+}
+
 float4 pixel_main(Fragment fragment) : SV_TARGET {
+    float2 spriteDX = ddx(fragment.uv), spriteDY = ddy(fragment.uv);
     clip(fragment.scene.z);
     if (fragment.scene.w > 0.0) {
         const float thresholds[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
@@ -189,7 +207,12 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         return float4(apply_fog(tile, fragment.scene.y), alphaRef < 0.0 ? 1.0 : alpha);
     }
     float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / max(tiledDiffuse, 0.000001) : fragment.uv;
-    float4 sampleColor = diffuse.Sample(diffuseSampler, uv);
+    float4 sampleColor;
+    if (spriteSlots != 0) {
+        sampleColor = sample_sprite(fragment.textureSlot, uv, spriteDX, spriteDY);
+    } else {
+        sampleColor = diffuse.Sample(diffuseSampler, uv);
+    }
     if (shadowMode == 1) {
         if (sampleColor.a <= alphaRef) discard;
         return float4(1, 1, 1, 1);

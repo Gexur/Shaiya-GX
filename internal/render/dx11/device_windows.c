@@ -277,7 +277,7 @@ HRESULT gx_dx11_begin_capture(GXDX11 *dx, const GXDX11Target *target, GXDX11Capt
     dx->height = target->height;
 
     // The previous pass can still have this target bound for sampling.
-    ID3D11ShaderResourceView *empty[9] = {0};
+    ID3D11ShaderResourceView *empty[18] = {0};
     ID3D11DeviceContext_PSSetShaderResources(dx->context, 0, ARRAYSIZE(empty), empty);
     return gx_dx11_clear(dx, clear[0], clear[1], clear[2], clear[3]);
 }

@@ -24,28 +24,30 @@ var depthShader string
 
 // Vertex is in object space for DrawMesh and Direct3D clip space for Draw.
 type Vertex struct {
-	Position   [4]float32
-	Normal     [3]float32
-	UV         [2]float32
-	UV2        [2]float32
-	Color      [4]float32
-	Flat       float32
-	LabelDepth float32
-	Weights    [3]float32
-	Bones      [3]uint32
+	Position    [4]float32
+	Normal      [3]float32
+	UV          [2]float32
+	UV2         [2]float32
+	Color       [4]float32
+	Flat        float32
+	LabelDepth  float32
+	Weights     [3]float32
+	Bones       [3]uint32
+	TextureSlot uint32
 }
 
 // Native uploads copy Vertex values directly, so enforce the shared layout.
 var (
-	_ [unsafe.Sizeof(Vertex{})]byte              = [unsafe.Sizeof(C.GXDX11Vertex{})]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Normal)]byte     = [unsafe.Offsetof(C.GXDX11Vertex{}.normal)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.UV)]byte         = [unsafe.Offsetof(C.GXDX11Vertex{}.uv)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.UV2)]byte        = [unsafe.Offsetof(C.GXDX11Vertex{}.uv2)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Color)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.color)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Flat)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.flat)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.LabelDepth)]byte = [unsafe.Offsetof(C.GXDX11Vertex{}.label_depth)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Weights)]byte    = [unsafe.Offsetof(C.GXDX11Vertex{}.weights)]byte{}
-	_ [unsafe.Offsetof(Vertex{}.Bones)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.bones)]byte{}
+	_ [unsafe.Sizeof(Vertex{})]byte               = [unsafe.Sizeof(C.GXDX11Vertex{})]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Normal)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.normal)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.UV)]byte          = [unsafe.Offsetof(C.GXDX11Vertex{}.uv)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.UV2)]byte         = [unsafe.Offsetof(C.GXDX11Vertex{}.uv2)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Color)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.color)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Flat)]byte        = [unsafe.Offsetof(C.GXDX11Vertex{}.flat)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.LabelDepth)]byte  = [unsafe.Offsetof(C.GXDX11Vertex{}.label_depth)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Weights)]byte     = [unsafe.Offsetof(C.GXDX11Vertex{}.weights)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Bones)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.bones)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.TextureSlot)]byte = [unsafe.Offsetof(C.GXDX11Vertex{}.texture_slot)]byte{}
 )
 
 // Texture is an immutable shader resource owned by its caller.
@@ -376,6 +378,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 }
 
 type SpriteStyle struct {
+	Textures  []*Texture
 	NameDepth bool
 	Circle    [4]float32
 	Portrait  int32
@@ -417,9 +420,22 @@ func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style Sp
 	if style.Repeat {
 		repeat = 1
 	}
+	var slotViews [8]*C.ID3D11ShaderResourceView
+	if len(style.Textures) > len(slotViews) {
+		return fmt.Errorf("DX11 sprite batch exceeds %d textures", len(slotViews))
+	}
+	for i, slot := range style.Textures {
+		if slot == nil || slot.view == nil {
+			return fmt.Errorf("DX11 sprite batch texture %d is closed", i)
+		}
+		slotViews[i] = slot.view
+	}
+	if len(style.Textures) > 0 {
+		constants.sprite_slots = 1
+	}
 	return check("draw sprites", C.gx_dx11_draw_sprites(&d.native,
 		(*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
-		texture.view, maskView, &constants, C.UINT(style.Blend), repeat))
+		texture.view, maskView, &slotViews[0], C.UINT(len(style.Textures)), &constants, C.UINT(style.Blend), repeat))
 }
 
 type IndexRange struct {

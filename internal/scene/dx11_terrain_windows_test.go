@@ -112,16 +112,26 @@ func TestDX11FieldTerrain(t *testing.T) {
 	if err := scene.DX11Error(); err != nil {
 		t.Fatal(err)
 	}
-	white := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{255, 255, 255, 255}}}, false)
-	if !white.Valid() {
+	green := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{0, 255, 0, 255}}}, false)
+	if !green.Valid() {
 		t.Fatalf("upload UI texture: %v", assets.RenderError())
 	}
-	defer white.Delete()
+	defer green.Delete()
+	blue := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{0, 0, 255, 255}}}, false)
+	if !blue.Valid() {
+		t.Fatalf("upload second sprite texture: %v", assets.RenderError())
+	}
+	defer blue.Delete()
 	sprites := render.NewDX11Sprites(16, device)
 	defer sprites.Delete()
 	sprites.Begin(width, height)
-	sprites.DrawFlat(white, 4, 4, 32, 32, [4]float32{0, 1, 0, 1})
+	before = render.DrawCalls()
+	sprites.Draw(green, 4, 4, 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 1})
+	sprites.Draw(blue, 16, 16, 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 1})
 	sprites.End()
+	if calls := render.DrawCalls() - before; calls != 1 {
+		t.Fatalf("the two sprite textures used %d draws, want one", calls)
+	}
 	if err := sprites.DX11Error(); err != nil {
 		t.Fatal(err)
 	}
@@ -131,6 +141,9 @@ func TestDX11FieldTerrain(t *testing.T) {
 	}
 	if got := frame.RGBAAt(8, 8); got != (color.RGBA{G: 255, A: 255}) {
 		t.Fatalf("DX11 sprite pixel = %v, want opaque green", got)
+	}
+	if got := frame.RGBAAt(20, 20); got != (color.RGBA{B: 255, A: 255}) {
+		t.Fatalf("DX11 overlapping sprite pixel = %v, want opaque blue", got)
 	}
 	centerPixel := frame.RGBAAt(width/2, height/2)
 	if centerPixel.R == 255 && centerPixel.G == 0 && centerPixel.B == 255 {

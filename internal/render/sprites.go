@@ -19,7 +19,7 @@ type Sprites struct {
 	dx11QueueHover func(int, int) error
 	dx11ResetHover func()
 	dx11DepthAt    func(int, int, int, int) (float32, bool)
-	dx11Draw       func([]spriteVertex, *Texture, *Texture, vulkan.SpriteOptions) error
+	dx11Draw       func([]spriteVertex, *Texture, *Texture, []*Texture, vulkan.SpriteOptions) error
 	dx11Error      error
 
 	clipRect                   [4]float32
@@ -188,8 +188,10 @@ func (s *Sprites) draw(t *Texture, x, y, w, h, u0, v0, u1, v1 float32, rgba [4]f
 }
 
 func (s *Sprites) reserve(t *Texture, vertices int) uint32 {
-	if gl.Core33 && s.vulkanFrame == nil && s.prog != 0 && t != nil {
-		if len(s.verts)+vertices > s.cap*6 || s.tex == nil && len(s.verts) != 0 {
+	dx11Batch := s.dx11Draw != nil && s.vulkanOptions.MaskMode == 0
+	if (dx11Batch || gl.Core33 && s.vulkanFrame == nil && s.prog != 0) && t != nil {
+		if len(s.verts)+vertices > s.cap*6 || s.tex == nil && len(s.verts) != 0 ||
+			(dx11Batch && s.tex != nil && s.tex.repeat != t.repeat) {
 			s.Flush()
 		}
 		slot := slices.Index(s.coreTextures[:s.coreTextureCount], t)
@@ -262,11 +264,13 @@ func (s *Sprites) Flush() {
 		if s.dx11Error == nil {
 			options := s.vulkanOptions
 			options.Repeat = s.tex.repeat
-			s.dx11Error = s.dx11Draw(s.verts, s.tex, s.vulkanMask, options)
+			s.dx11Error = s.dx11Draw(s.verts, s.tex, s.vulkanMask, s.coreTextures[:s.coreTextureCount], options)
 			if s.dx11Error == nil {
 				drawCalls++
 			}
 		}
+		clear(s.coreTextures[:s.coreTextureCount])
+		s.coreTextureCount = 0
 	} else if s.vulkanFrame != nil {
 		options := s.vulkanOptions
 		options.Repeat = s.tex.repeat

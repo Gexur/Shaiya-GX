@@ -98,6 +98,7 @@ typedef struct {
     float label_depth;
     float weights[3];
     UINT bones[3];
+    UINT texture_slot;
 } GXDX11Vertex;
 
 typedef struct {
@@ -106,7 +107,7 @@ typedef struct {
     float alpha_ref;
     float grayscale;
     float portrait;
-    float padding;
+    UINT sprite_slots;
     float circle[4];
     float tile_size;
     float has_light;
@@ -171,6 +172,7 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
+    ID3D11ShaderResourceView *const *slots, UINT count_slots,
     const GXDX11DrawConstants *constants, UINT blend, BOOL repeat);
 void gx_dx11_release_texture(ID3D11ShaderResourceView *view);
 const char *gx_dx11_blob_text(ID3DBlob *blob);

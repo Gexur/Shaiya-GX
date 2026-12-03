@@ -18,6 +18,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         {"TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11Vertex, uv2), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TEXCOORD", 3, DXGI_FORMAT_R32_FLOAT, 0, offsetof(GXDX11Vertex, label_depth), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(GXDX11Vertex, normal), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 4, DXGI_FORMAT_R32_UINT, 0, offsetof(GXDX11Vertex, texture_slot), D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     HRESULT hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_main",
         "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
@@ -368,11 +369,13 @@ void gx_dx11_release_buffer(ID3D11Buffer *buffer) {
 
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
+    ID3D11ShaderResourceView *const *slots, UINT count_slots,
     const GXDX11DrawConstants *constants, UINT blend, BOOL repeat) {
     if (blend >= ARRAYSIZE(dx->blend)) return E_INVALIDARG;
     HRESULT hr = stream_vertices(dx, vertices, count);
     if (FAILED(hr)) return hr;
     bind_draw(dx, dx->vertices, texture, mask, NULL, NULL, FALSE, (int)blend, repeat, constants, NULL, FALSE, FALSE);
+    if (count_slots) ID3D11DeviceContext_PSSetShaderResources(dx->context, 10, count_slots, slots);
     ID3D11DeviceContext_Draw(dx->context, count, 0);
     return S_OK;
 }
