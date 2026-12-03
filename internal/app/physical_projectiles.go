@@ -137,6 +137,7 @@ func (a *App) finishPhysicalProjectile(p *physicalProjectile) {
 			a.startSkillImpact(r.Source, r.Target, p.impact, p.sequence)
 		}
 	}
+	a.landDeath(r.Target, 0)
 	a.reactToMobHit(p.mob)
 }
 func (a *App) updatePhysicalProjectiles(dt float32) {
@@ -179,6 +180,7 @@ func (a *App) updatePhysicalProjectiles(dt float32) {
 	}
 	clear(a.wv.physicalProjectiles[len(kept):])
 	a.wv.physicalProjectiles = kept
+	a.updateDeathWaits()
 }
 func (a *App) drawPhysicalProjectiles() {
 	if len(a.wv.physicalProjectiles) == 0 {

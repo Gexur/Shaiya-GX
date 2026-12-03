@@ -159,6 +159,7 @@ type worldView struct {
 	groundSeeded                bool
 	groundFirst                 float64
 	pendingNumbers              []pendingNumber
+	deathWaits                  map[uint32]float64 // deaths awaiting contact: id to deadline
 	effectErrors                map[string]bool
 	groundBatches               [4][]render.M4
 	groundColors                [4][][4]float32
@@ -691,13 +692,14 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		if moving || v.jumping {
 			cancelGesture(v.self)
 		}
-		if a.state.Self.Dead && !v.dead {
+		fallen := a.state.Self.Dead && !a.deathHeld(a.state.SelfID)
+		if fallen && !v.dead {
 			v.self.PlayAction(9, true)
 		}
 		if !a.state.Self.Dead && v.dead {
 			v.self.ReleaseAction()
 		}
-		v.dead = a.state.Self.Dead
+		v.dead = fallen
 		var idleVariation uint8
 		if v.selfGestureSerial != a.state.Self.GestureSerial {
 			v.selfGestureSerial = a.state.Self.GestureSerial
@@ -1225,7 +1227,7 @@ func (a *App) refreshSelf(v *worldView) {
 	if err != nil {
 		log.Printf("self character: %v", err)
 	}
-	if ch != nil && a.state.Self.Dead {
+	if ch != nil && a.state.Self.Dead && !a.deathHeld(a.state.SelfID) {
 		ch.PlayAction(9, true)
 	} else if !v.dead {
 		ch.PreserveAnimation(v.self)

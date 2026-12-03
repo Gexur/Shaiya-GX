@@ -151,8 +151,6 @@ func (a *App) confirmedSound(p []byte) {
 		if r.HP > 0 {
 			a.playMobHitSound(r.Target, r.Result)
 		}
-	case proto.CharacterDeath:
-		a.playCharacterVoice(proto.NewReader(p).U32(), voiceDeath)
 	}
 }
 

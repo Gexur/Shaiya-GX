@@ -187,14 +187,17 @@ func TestShadowAttackWeaponContactGL(t *testing.T) {
 	death.U8(1)
 	death.U32(a.state.SelfID)
 	a.applyWorldPacket(death.Bytes())
-	if !mob.dead || !mob.deathFrozen {
-		t.Fatal("the death notice did not start the monster's death before attack contact")
+	if mob.dead || !mob.deathFrozen || !a.deathHeld(victim.ID) {
+		t.Fatal("the death notice did not wait for the attack contact")
 	}
 	count := len(a.combatNumbers)
 	actor.Time = first
 	a.updatePendingNumbers()
 	if len(a.combatNumbers) != count+1 {
 		t.Fatal("the pending skill did not present damage at contact")
+	}
+	if !mob.dead || a.deathHeld(victim.ID) {
+		t.Fatal("the contact did not start the monster's death")
 	}
 	t.Logf("Shadow Attack native contact %.3fs, second %.3fs", first, second)
 }

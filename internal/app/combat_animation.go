@@ -166,10 +166,7 @@ func (a *App) confirmedAnimation(p []byte) {
 		}
 	case proto.MobDeath:
 		if mob := a.trackMob(a.state.Entities[proto.NewReader(p).U32()]); mob != nil {
-			if !mob.deathNotified {
-				mob.deathNotified, mob.deathSound = true, true
-			}
-			a.presentMobDeath(mob)
+			a.noticeMobDeath(mob)
 		}
 	case proto.MobAttackCharacter:
 		a.startMobBasicAttack(a.state.LastAttack)
@@ -209,12 +206,10 @@ func (a *App) confirmedAnimation(p []byte) {
 			a.deliverAttackResult(result, a.playerActor(result.Source), "", "")
 		}
 	case proto.CharacterDeath:
-		id := proto.NewReader(p).U32()
-		if c := a.playerActor(id); c != nil {
-			c.PlayAction(9, true)
-		}
+		a.noticeCharacterDeath(p)
 	case proto.CharacterResurrect:
 		id := proto.NewReader(p).U32()
+		delete(v.deathWaits, id)
 		if c := a.playerActor(id); c != nil {
 			c.ReleaseAction()
 		}
@@ -301,6 +296,7 @@ func (a *App) finishMobAttack(m *mobActor) {
 	if impact := m.attackImpact; impact != nil {
 		m.attackImpact = nil
 		a.presentMobAttack(*impact)
+		a.landDeath(impact.result.Target, 0)
 	}
 }
 
@@ -335,6 +331,10 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 	v := a.wv
 	showNumber := a.showsAttackResult(result)
 	target := a.state.Entities[result.Target]
+	attacker := uint32(0)
+	if actor != nil {
+		attacker = result.Source
+	}
 	apply := func(hp uint16, first bool) func() {
 		return func() {
 			if result.Target != a.state.SelfID && a.state.Entities[result.Target] != target {
@@ -355,6 +355,7 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 			if showNumber {
 				a.showCombatNumber(result.Target, hp, result.Result == 1, result.Result == 3, combatDamage)
 			}
+			a.landDeath(result.Target, attacker)
 		}
 	}
 	if actor != nil && len(v.pendingNumbers) < 62 {
@@ -365,14 +366,14 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 			firstPending := first > actor.Time
 			firstContact := apply(result.HP-half, true)
 			if firstPending {
-				v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, firstContact})
+				v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, firstContact})
 			} else {
 				firstContact()
 			}
-			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), second}, apply(half, false)})
+			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), second}, result.Target, apply(half, false)})
 			return
 		case first > actor.Time:
-			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, apply(result.HP, true)})
+			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, apply(result.HP, true)})
 			return
 		}
 	}

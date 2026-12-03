@@ -199,13 +199,21 @@ func (a *App) prepareMonsters() {
 			continue
 		}
 		if m.deathFrozen && !e.Dead {
+			delete(v.deathWaits, e.ID)
 			m.position = remotePosition{}
 			m.deathFrozen, m.deathSound, m.deathNotified = false, false, false
 			m.idleAt = 0
 		}
 		a.updateMobPosition(m)
 
-		if e.Dead {
+		if e.Dead && a.deathHeld(e.ID) {
+			// Standing at the drop point until the contact; swings finish.
+			if !m.actor.Attacking() {
+				if err := m.actor.SetAction(6); err != nil {
+					a.assets.Missing[err.Error()] = true
+				}
+			}
+		} else if e.Dead {
 			a.presentMobDeath(m)
 		} else {
 			if m.actor.Attacking() && m.attackTarget != 0 && m.attackTarget != e.ID {
@@ -244,7 +252,7 @@ func (a *App) prepareMonsters() {
 		if effects {
 			v.mobPoseSamples.Sample(m.actor.Character)
 		}
-		m.actor.PrepareEffects(float32(a.frameDT), effects, !e.Dead, &effectBudget)
+		m.actor.PrepareEffects(float32(a.frameDT), effects, !m.dead, &effectBudget)
 	}
 }
 

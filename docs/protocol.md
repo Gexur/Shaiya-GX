@@ -45,9 +45,10 @@ a World build that sends the new packet.
 World uses the same movement segment for its position queries and the duration
 in `GXMobMove` (`0x7F06`). When a moving mob dies, a zero-duration update can
 place the corpse at its last server position before `0x0606`. The client
-uses its rendered position to approach and aim. The death notice starts
-the monster's death clip at frame zero. Weapon and skill contact cues
-continue on the attacker's or projectile's own timeline. HP and targeting
+uses its rendered position to approach and aim. As in the original client
+(`0x564e50`, `0x564d40`), a monster or player death announced while a blow is
+still pending starts at its contact (`0x4332c0`, `0x419dd0`); otherwise it
+starts at once. GX releases a stalled wait after four seconds. HP and targeting
 follow the server.
 
 Monster skill packets `0x060B` and `0x060C` carry the attack animation slot.

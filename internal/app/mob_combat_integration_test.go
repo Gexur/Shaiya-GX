@@ -180,7 +180,7 @@ func TestMobMovementAndAttackContactGL(t *testing.T) {
 		}
 	})
 
-	t.Run("Demon Hushing death notice and separate impact", func(t *testing.T) {
+	t.Run("Demon Hushing death waits for the impact", func(t *testing.T) {
 		if os.Getenv("SHAIYA_AUDIO_TEST") != "1" {
 			t.Skip("requires a local audio device")
 		}
@@ -233,8 +233,8 @@ func TestMobMovementAndAttackContactGL(t *testing.T) {
 		death.U32(playerID)
 		a.applyWorldPacket(death.Bytes())
 		first, _ := actor.ContactTimes()
-		if !actor.PlayingAction(109) || first <= 0 || !mob.entity.Dead || !mob.dead || mob.deathAt != began || len(a.wv.impactCues) != 1 {
-			t.Fatal("death did not start on the notice with a skill contact still pending")
+		if !actor.PlayingAction(109) || first <= 0 || !mob.entity.Dead || mob.dead || !a.deathHeld(mobID) || len(a.wv.impactCues) != 1 {
+			t.Fatal("death did not wait for the pending skill contact")
 		}
 		if soundAt != 0 || len(a.combatNumbers) != 0 {
 			t.Fatal("the death notice played the attack impact")
@@ -252,8 +252,8 @@ func TestMobMovementAndAttackContactGL(t *testing.T) {
 			}
 		}
 		t.Logf("notice %.3fs, death %.3fs, sound %.3fs, effect %.3fs, ALT contact %.3fs", began, mob.deathAt, soundAt, impactAt, first)
-		if len(a.combatNumbers) != 1 || impactAt <= began || soundAt != impactAt || a.combatNumbers[0].Started != impactAt || mob.deathAt != began {
-			t.Fatalf("contact feedback changed the death time or split across frames: sound=%g effect=%g death=%g numbers=%+v", soundAt, impactAt, mob.deathAt, a.combatNumbers)
+		if len(a.combatNumbers) != 1 || impactAt <= began || soundAt != impactAt || a.combatNumbers[0].Started != impactAt || !mob.dead || mob.deathAt != impactAt {
+			t.Fatalf("death and contact feedback split across frames: sound=%g effect=%g death=%g numbers=%+v", soundAt, impactAt, mob.deathAt, a.combatNumbers)
 		}
 	})
 
@@ -298,12 +298,12 @@ func TestMobMovementAndAttackContactGL(t *testing.T) {
 			death.U32(playerID)
 			started := a.clock
 			a.applyWorldPacket(death.Bytes())
-			if !m.entity.Dead || a.state.Target != 0 || !m.dead || m.deathAt != started || m.actor.Time != 0 || len(a.combatNumbers) != 0 ||
+			if !m.entity.Dead || a.state.Target != 0 || m.dead || !a.deathHeld(mobID) || len(a.combatNumbers) != 0 ||
 				m.position.duration != 0 || m.pos != (render.V3{102, 4, 100}) {
-				t.Fatalf("death notice did not start the clip and freeze at the server point: %v", m.pos)
+				t.Fatalf("death notice did not wait for contact at the server point: %v", m.pos)
 			}
 			if weapon == 13 && (len(a.wv.physicalProjectiles) != 1 || a.wv.physicalProjectiles[0].released) {
-				t.Fatal("expected death before arrow release")
+				t.Fatal("expected the notice before arrow release")
 			}
 			advance := func() {
 				a.clock += a.frameDT
@@ -320,12 +320,12 @@ func TestMobMovementAndAttackContactGL(t *testing.T) {
 				want = 50
 			}
 			if len(a.combatNumbers) != 1 || a.combatNumbers[0].Amount != want || m.pos != (render.V3{102, 4, 100}) ||
-				m.deathAt != started || a.combatNumbers[0].Started <= started {
-				t.Fatalf("attack contact moved or restarted the corpse: death=%g pos=%v numbers=%+v", m.deathAt, m.pos, a.combatNumbers)
+				!m.dead || m.deathAt != a.combatNumbers[0].Started || m.deathAt <= started {
+				t.Fatalf("the contact did not start the death in place: death=%g pos=%v numbers=%+v", m.deathAt, m.pos, a.combatNumbers)
 			}
-			clipTime := m.actor.Time
+			clipTime, deathStart := m.actor.Time, m.deathAt
 			a.applyWorldPacket(death.Bytes())
-			if m.actor.Time != clipTime || m.deathAt != started {
+			if m.actor.Time != clipTime || m.deathAt != deathStart {
 				t.Fatal("duplicate death notice restarted the clip")
 			}
 			if tc.twoHits {
@@ -337,7 +337,7 @@ func TestMobMovementAndAttackContactGL(t *testing.T) {
 					t.Fatal("second contact did not retain its number after death", a.combatNumbers)
 				}
 			}
-			t.Logf("%s death on notice, first contact %.3fs later, corpse anchored at %v", tc.name, a.combatNumbers[0].Started-started, m.pos)
+			t.Logf("%s death on first contact, %.3fs after the notice, corpse anchored at %v", tc.name, a.combatNumbers[0].Started-started, m.pos)
 		})
 	}
 }

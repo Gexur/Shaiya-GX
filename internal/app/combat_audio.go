@@ -70,7 +70,8 @@ func (a *App) updateAttackSounds() {
 // pendingNumber is a blow's effects waiting for its swing's contact marker.
 type pendingNumber struct {
 	actionClock
-	apply func()
+	target uint32
+	apply  func()
 }
 
 func (a *App) updatePendingNumbers() {
@@ -89,4 +90,5 @@ func (a *App) updatePendingNumbers() {
 	}
 	clear(a.wv.pendingNumbers[len(kept):])
 	a.wv.pendingNumbers = kept
+	a.updateDeathWaits()
 }

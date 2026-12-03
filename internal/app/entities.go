@@ -202,7 +202,7 @@ func (a *App) prepareRemotePlayers() {
 				if err != nil {
 					clientlog.Warnf("player %d model: %v", id, err)
 				}
-				preserved := !e.Dead && !cached.dead && actor.PreserveAnimation(cached.character)
+				preserved := !(e.Dead && !a.deathHeld(e.ID)) && !cached.dead && actor.PreserveAnimation(cached.character)
 				if !preserved {
 					cached.mountCasting = false
 				}
@@ -219,13 +219,14 @@ func (a *App) prepareRemotePlayers() {
 		if moving {
 			cancelGesture(c)
 		}
-		if e.Dead && !cached.dead {
+		fallen := e.Dead && !a.deathHeld(e.ID)
+		if fallen && !cached.dead {
 			c.PlayAction(9, true)
 		}
-		if !e.Dead && cached.dead {
+		if !fallen && cached.dead {
 			c.ReleaseAction()
 		}
-		cached.dead = e.Dead
+		cached.dead = fallen
 		var idleVariation uint8
 		if cached.gestureSerial != e.GestureSerial {
 			cached.gestureSerial = e.GestureSerial
