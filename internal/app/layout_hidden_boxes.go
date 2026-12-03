@@ -13,31 +13,30 @@ var (
 	hiddenBoxEdge = [4]float32{1, .45, .9, .8}
 )
 
-func (a *App) drawHiddenBoxes() {
-	draw := func(model *scene.Model, transform render.M4) {
-		for _, part := range model.Parts {
-			a.scene3d.DrawTinted(part.Mesh, a.white, transform, hiddenBoxFill, true, false)
-		}
-	}
-	a.wv.world.VisitHiddenBoxes(draw)
+// visitHiddenBoxes covers the placed boxes and the ones being placed.
+func (a *App) visitHiddenBoxes(visit func(*scene.HiddenBox, render.M4)) {
+	a.wv.world.VisitHiddenBoxes(visit)
 	if a.editorObjectHidden && a.editorObjectModel != nil {
+		box := a.assets.HiddenBox(a.editorObjectModel)
 		for _, transform := range a.editorObjectTransforms {
-			draw(a.editorObjectModel, transform)
+			visit(box, transform)
 		}
 	}
 }
 
+func (a *App) drawHiddenBoxes() {
+	a.visitHiddenBoxes(func(box *scene.HiddenBox, transform render.M4) {
+		for _, mesh := range box.Meshes {
+			a.scene3d.DrawTinted(mesh, a.white, transform, hiddenBoxFill, true, false)
+		}
+	})
+}
+
 func (a *App) drawHiddenBoxEdges() {
 	vertices := a.hiddenBoxVertices[:0]
-	outline := func(model *scene.Model, transform render.M4) {
-		vertices = appendBoxEdges(vertices, transform, model.BoundMin, model.BoundMax, hiddenBoxEdge)
-	}
-	a.wv.world.VisitHiddenBoxes(outline)
-	if a.editorObjectHidden && a.editorObjectModel != nil {
-		for _, transform := range a.editorObjectTransforms {
-			outline(a.editorObjectModel, transform)
-		}
-	}
+	a.visitHiddenBoxes(func(box *scene.HiddenBox, transform render.M4) {
+		vertices = appendBoxEdges(vertices, transform, box.Min, box.Max, hiddenBoxEdge)
+	})
 	a.hiddenBoxVertices = vertices
 	if len(vertices) == 0 {
 		return

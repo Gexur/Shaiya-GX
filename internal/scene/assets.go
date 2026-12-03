@@ -272,6 +272,7 @@ type Model struct {
 	lodErrors          [2]float32
 	lodAvailable       [2]bool
 	colliders          []world.CollisionMesh
+	hidden             *HiddenBox // editor form of the colliders
 	center             render.V3
 	radius             float32
 	Parts              []Part
