@@ -27,7 +27,10 @@ bonus and some defensive interactions; do not reduce the system to a universal
 Original SysMsg 5204–5207 supplies Fire/Water/Earth/Wind; 5270 supplies
 non-elemental. The original client formatter `0x0041e240` and Roman conversion
 `0x005bf240` establish family and I/II display. Monster target icons use the
-original `enemy_elemental` sheet. Spell particles still use their authored
+original `enemy_elemental` sheet. The target window and nameplate update
+when the server changes, removes or restores the selected monster's defensive
+element. A neutral monster has no elemental icon in the target window.
+The icon shows the element family for both tiers. Spell particles still use their authored
 native recipes; no replacement element-specific art is invented.
 
 ## Exact server matrix
