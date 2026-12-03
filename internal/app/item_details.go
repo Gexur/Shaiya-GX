@@ -97,16 +97,37 @@ func stripItemColors(text string) string {
 	return out.String()
 }
 
+func itemCountryAllows(country, race uint8) bool {
+	switch country {
+	case 0:
+		return race == 0
+	case 1:
+		return race == 1
+	case 2:
+		return race == 0 || race == 1
+	case 3:
+		return race == 3
+	case 4:
+		return race == 2
+	case 5:
+		return race == 2 || race == 3
+	default:
+		return true
+	}
+}
+
 func (a *App) itemClassWarning(def *sdata.Item) (itemDetailLine, bool) {
 	if a.state == nil || len(inventoryEquipSlots(def.Type)) == 0 {
 		return itemDetailLine{}, false
 	}
 	own, ok := a.selfSlot()
-	if !ok || int(own.Class) >= len(def.Classes) || def.Classes[own.Class] != 0 {
+	if !ok || int(own.Class) >= len(def.Classes) {
 		return itemDetailLine{}, false
 	}
-	label := a.tr(456)
-	return itemDetailLine{label, [4]float32{1, 0, 0, 1}}, true
+	if itemCountryAllows(def.Country, own.Race) && def.Classes[own.Class] != 0 {
+		return itemDetailLine{}, false
+	}
+	return itemDetailLine{a.tr(456), [4]float32{1, 0, 0, 1}}, true
 }
 
 type lapisTooltipBonuses struct {

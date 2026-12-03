@@ -319,8 +319,54 @@ func TestItemClassWarningUsesSysMsgOnlyForRestrictedEquipment(t *testing.T) {
 	if _, ok := a.itemClassWarning(def); ok {
 		t.Fatal("compatible equipment displayed a warning")
 	}
-	if _, ok := a.itemClassWarning(&sdata.Item{Type: 25}); ok {
+	if _, ok := a.itemClassWarning(&sdata.Item{Type: 25, Country: 5}); ok {
 		t.Fatal("consumable displayed an equipment warning")
+	}
+}
+
+func TestItemClassWarningChecksCountryAndClass(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 1
+	a.msg = text.SysMsg{456: "Unavailable class of item."}
+
+	for _, tc := range []struct {
+		name    string
+		race    uint8
+		country uint8
+	}{
+		{"elf_archer_on_nordein_item", 1, 4},
+		{"elf_archer_on_uof_item", 1, 5},
+		{"nordein_hunter_on_elf_item", 2, 1},
+		{"nordein_hunter_on_aol_item", 2, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a.state.Slots[0] = proto.CharacterSlot{ID: 1, Race: tc.race, Class: 3}
+			def := &sdata.Item{Type: 17, Country: tc.country, Classes: [6]uint8{0, 0, 0, 1, 0, 0}}
+			line, ok := a.itemClassWarning(def)
+			if !ok || line.text != "Unavailable class of item." || line.color != [4]float32{1, 0, 0, 1} {
+				t.Fatalf("warning = %+v, present = %t", line, ok)
+			}
+		})
+	}
+
+	wantAllowed := [7][4]bool{
+		0: {true, false, false, false},
+		1: {false, true, false, false},
+		2: {true, true, false, false},
+		3: {false, false, false, true},
+		4: {false, false, true, false},
+		5: {false, false, true, true},
+		6: {true, true, true, true},
+	}
+	for country, races := range wantAllowed {
+		for race := range uint8(4) {
+			a.state.Slots[0] = proto.CharacterSlot{ID: 1, Race: race, Class: 3}
+			def := &sdata.Item{Type: 17, Country: uint8(country), Classes: [6]uint8{0, 0, 0, 1, 0, 0}}
+			_, warned := a.itemClassWarning(def)
+			if warned == races[race] {
+				t.Fatalf("country=%d race=%d: warned=%t, want allowed=%t", country, race, warned, races[race])
+			}
+		}
 	}
 }
 
