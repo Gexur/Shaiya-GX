@@ -19,25 +19,25 @@ func TestDisplayAppliesOnlyOnOKAndFailureRestoresSelection(t *testing.T) {
 		a.updateGameMenu(&platform.Input{MouseX: x + px, MouseY: y + py, Pressed: true, MouseDown: true}, 1024, 768)
 		a.updateGameMenu(&platform.Input{MouseX: x + px, MouseY: y + py, Clicked: true}, 1024, 768)
 	}
-	click(145, 90)
-	click(80, 103+ui.PlayerMenuTextInset+5)
+	click(175, 90)
+	click(110, 103+ui.PlayerMenuTextInset+5)
 	if len(calls) != 0 {
 		t.Fatal("pending resolution changed the display")
 	}
-	click(160, 669)
+	click(196, 645)
 	if len(calls) != 1 || calls[0] != (platform.DisplayMode{Width: 800, Height: 600}) {
 		t.Fatal("OK did not apply", calls)
 	}
 	a.gameMenu.Open(ui.MenuGraphics)
 	a.gameMenu.Settings.DisplayMode = platform.DisplayMode{Width: 1024, Height: 768}
 	a.cfg.ApplyDisplayMode = func(platform.DisplayMode) error { return errors.New("driver refused test mode") }
-	click(160, 669)
+	click(196, 645)
 	if a.gameMenu.Page != ui.MenuGraphics || a.gameMenu.DisplayError == "" || a.gameMenu.Settings.DisplayMode != (platform.DisplayMode{Width: 800, Height: 600}) {
 		t.Fatal("failed display change did not recover")
 	}
 	retried := false
 	a.cfg.ApplyDisplayMode = func(platform.DisplayMode) error { retried = true; return nil }
-	click(160, 669)
+	click(196, 645)
 	if !retried {
 		t.Fatal("failed change left a stale applied-mode cache")
 	}
@@ -48,7 +48,7 @@ func TestDisplayDropdownConsumesEnterBeforeChat(t *testing.T) {
 	a.gameMenu.SetDisplayModes([]platform.DisplayMode{{Width: 800, Height: 600}, {Width: 1024, Height: 768}})
 	a.gameMenu.Open(ui.MenuGraphics)
 	x, y := a.gameMenu.Origin(1024, 768)
-	for _, in := range []platform.Input{{MouseX: x + 145, MouseY: y + 90, Pressed: true, MouseDown: true}, {MouseX: x + 145, MouseY: y + 90, Clicked: true}} {
+	for _, in := range []platform.Input{{MouseX: x + 175, MouseY: y + 90, Pressed: true, MouseDown: true}, {MouseX: x + 175, MouseY: y + 90, Clicked: true}} {
 		a.gameMenu.Update(&in, 1024, 768)
 	}
 	controls, captured := a.gameMenuControls(&platform.Input{Keys: []platform.Key{platform.KeyEnter}, Down: "W"}, 1024, 768)

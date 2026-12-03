@@ -26,8 +26,7 @@ const MenuNone, MenuClose, MenuCharacters, MenuExit, MenuChanged, MenuSave = 0, 
 // controls. These coordinates take precedence over Phoenix's compact menu.
 type GameMenu struct {
 	displayButton              Button
-	rendererButton             Button
-	fps                        fpsSelector
+	api, fps                   listSelector
 	displayScroll              panelScroll
 	displayHover               int
 	displayOpen                bool
@@ -134,14 +133,12 @@ func NewGameMenu(t Textures) (*GameMenu, error) {
 	m.DisplayModes = []platform.DisplayMode{{Width: 1024, Height: 768}}
 	m.displayPopup = &PlayerMenu{frame: ld.get("TipBox.png")}
 	m.displayScroll = newPanelScroll(ld.get("scrollbar.png"), 90, 8, displayModeRows*PlayerMenuRowHeight+8)
-	m.displayButton = Button{Tex: ld.get("option_graphic_resol.png"), OffX: 135, OffY: 81, DrawW: 32, DrawH: 32, HitW: 20, HitH: 20}
+	m.displayButton = Button{Tex: ld.get("option_graphic_resol.png"), OffX: displayButtonX, OffY: displayButtonY, DrawW: 32, DrawH: 32, HitW: 20, HitH: 20}
 	for i, state := range []int{0, 1, 2, 2, 3} {
 		m.displayButton.UV[i] = UV{float32(state) / 4, 0, float32(state+1) / 4, 1}
 	}
-	m.rendererButton = m.displayButton
-	m.rendererButton.OffX, m.rendererButton.OffY = 251, 590+graphicsShift
-	m.fps.button = m.displayButton
-	m.fps.button.OffX, m.fps.button.OffY = fpsButtonX, fpsButtonY
+	m.api = newListSelector(m.displayButton, apiButtonX, apiBoxX)
+	m.fps = newListSelector(m.displayButton, fpsButtonX, fpsPopupX)
 	m.slider, m.check = ld.get("option_graphic_slider.png"), ld.get("chat_check.png")
 	return m, ld.err
 }
@@ -149,7 +146,7 @@ func NewGameMenu(t Textures) (*GameMenu, error) {
 func (m *GameMenu) Size() (int, int) {
 	switch m.Page {
 	case MenuGraphics:
-		return 308, 686 + graphicsShift // art grown for Etc. Option and the VSync row
+		return graphicsWidth, 686 // art grown by the second Display row and widened
 	case MenuSound:
 		return 256, 418
 	case MenuUser, MenuKeys:
@@ -183,7 +180,7 @@ func (m *GameMenu) Open(page MenuPage) {
 	m.displayOpen = false
 	m.displayHeld = -1
 	m.displayButton.held = false
-	m.rendererButton.held = false
+	m.api.reset()
 	m.fps.reset()
 	m.displayHover = -1
 	m.displayScroll.dragging = false
@@ -224,7 +221,7 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 	positions := [3][2]int{}
 	switch m.Page {
 	case MenuGraphics:
-		positions = [3][2]int{{149, 634 + graphicsShift}, {219, 634 + graphicsShift}, {21, 634 + graphicsShift}}
+		positions = [3][2]int{{149 + graphicsInset, 634}, {219 + graphicsInset, 634}, {21 + graphicsInset, 634}}
 	case MenuSound:
 		positions = [3][2]int{{105, 362}, {175, 362}, {15, 362}}
 	case MenuUser, MenuKeys:
@@ -240,7 +237,7 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 	}
 	m.displayButton.OriginX, m.displayButton.OriginY = x, y
 	m.displayButton.Disabled = len(m.DisplayModes) < 2
-	m.rendererButton.OriginX, m.rendererButton.OriginY = x, y
+	m.api.button.OriginX, m.api.button.OriginY = x, y
 	m.fps.button.OriginX, m.fps.button.OriginY = x, y
 	for i := range m.buttons {
 		m.buttons[i].OriginX, m.buttons[i].OriginY = x, y
@@ -258,17 +255,13 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		return MenuNone
 	}
 	if m.Page == MenuGraphics {
-		if !m.fps.open {
+		if !m.api.open && !m.fps.open {
 			if handled, result := m.updateDisplayModes(in, w, h, x, y); handled {
 				return result
 			}
 		}
-		if handled, result := m.updateFPSLimit(in, x, y); handled {
+		if handled, result := m.updateGraphicsLists(in, x, y); handled {
 			return result
-		}
-		if m.rendererButton.Update(in) {
-			m.Settings.Renderer = m.Settings.Renderer.Next()
-			return MenuChanged
 		}
 	}
 	if in.Pressed {
@@ -368,11 +361,11 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 		limits := []int{2, 4, 2, 2}
 		for i, p := range values {
 			sy := 184 + graphicsShift + i*50
-			if in.Pressed && in.MouseX >= x+27 && in.MouseX <= x+283 && in.MouseY >= y+sy-14 && in.MouseY < y+sy+14 {
+			if in.Pressed && in.MouseX >= x+27+graphicsInset && in.MouseX <= x+283+graphicsInset && in.MouseY >= y+sy-14 && in.MouseY < y+sy+14 {
 				m.dragSlider = i
 			}
 			if m.dragSlider == i {
-				value := int(math.Round(min(1, max(0, float64(in.MouseX-x-35)/240)) * float64(limits[i])))
+				value := int(math.Round(min(1, max(0, float64(in.MouseX-x-35-graphicsInset)/240)) * float64(limits[i])))
 				if *p != value {
 					*p = value
 					changed = true
@@ -466,7 +459,7 @@ func (m *GameMenu) checks() []menuCheck {
 	case MenuGraphics:
 		// Etc. Option rows of tools/patch_option_graphic.py: two options per
 		// row, every 24 px from 404.
-		const left, right = 35, 156
+		const left, right = 35 + graphicsInset, 156 + graphicsInset
 		row := func(i int) int { return 404 + graphicsShift + 24*i }
 		return []menuCheck{
 			{left, row(0), &s.Shadows}, {right, row(0), &s.OtherShadows},
@@ -521,21 +514,20 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 	case MenuGraphics:
 		for i, v := range []int{m.Settings.Glow, m.Settings.Brightness, m.Settings.Details, m.Settings.VisualDistance} {
 			limit := []int{2, 4, 2, 2}[i]
-			knob(35, 184+graphicsShift+i*50, float64(v)/float64(limit), 240)
+			knob(35+graphicsInset, 184+graphicsShift+i*50, float64(v)/float64(limit), 240)
 		}
 		modeLabel := m.Settings.DisplayMode.Label()
 		if modeLabel == "" {
 			modeLabel = fmt.Sprintf("%dx%d", w, h)
 		}
-		f.Draw(s, modeLabel, x+74, y+87, white, 65)
+		f.Draw(s, modeLabel, x+displayBoxX+4, y+87, white, 65)
 		m.displayButton.Draw(s)
-		f.Draw(s, "Renderer (restart)", x+35, y+596+graphicsShift, white, 125)
-		f.Draw(s, m.Settings.Renderer.Label(), x+164, y+596+graphicsShift, white, 85)
-		m.rendererButton.Draw(s)
+		m.api.button.Draw(s)
+		f.Draw(s, m.Settings.Renderer.Label(), x+apiBoxX+4, y+fpsBoxY, white, 65)
 		f.Draw(s, fpsLimitLabel(m.Settings.FPSLimit), x+fpsBoxX+4, y+fpsBoxY, white, 65)
 		m.fps.button.Draw(s)
 		if m.DisplayError != "" {
-			f.Draw(s, m.DisplayError, x+16, y+110, RGBColor(0xffa080), 275)
+			f.Draw(s, m.DisplayError, x+20, y+128, RGBColor(0xffa080), 340)
 		}
 	case MenuKeys, MenuExtraKeys:
 		first, end := m.bindingRange()
@@ -557,7 +549,7 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 	}
 	if len(solid) > 0 {
 		m.drawDisplayModes(s, f, solid[0], x, y)
-		m.drawFPSLimit(s, f, solid[0], x, y)
+		m.drawGraphicsLists(s, f, solid[0], x, y)
 	}
 }
 
