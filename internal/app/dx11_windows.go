@@ -12,6 +12,7 @@ import (
 func NewDX11Config(device *dx11.Device, mips img.MipReference) *DX11Config {
 	device.SetReverseDepth(true)
 	return &DX11Config{
+		BeginTiming: device.BeginTiming, EndTiming: device.EndTiming, VideoMemory: device.VideoMemory,
 		Adapter: device.AdapterName(), Brightness: device.ApplyBrightness,
 		SceneSamples: device.SceneSamples(), BeginScene: device.BeginScene, EndScene: device.EndScene,
 		Assets: func(arc *archive.Archive) *scene.Assets { return scene.NewDX11Assets(arc, device, mips) },

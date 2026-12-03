@@ -18,6 +18,7 @@ type deviceGPUFrame struct {
 }
 
 type performanceHUD struct {
+	nextDeviceMemoryPoll          time.Time
 	native                        *vulkan.Frame
 	meter                         *render.FrameMeter
 	updateCPU, drawCPU            time.Duration
@@ -114,13 +115,17 @@ func (a *App) drawPerformance(w int) {
 	if p.ram > 0 {
 		ram = fmt.Sprintf("%.0f", float64(p.ram)/1048576)
 	}
+	vram := fmt.Sprintf("%.0f", float64(p.vram)/1048576)
+	if p.hasDevice && p.vram == 0 {
+		vram = "--"
+	}
 	spans := []performanceSpan{
 		{fps, performanceFPSColor(p.fps)}, {" FPS | ", performanceNeutral},
 		{fmt.Sprintf("%.1f", p.frameMS), performanceTimeColor(p.frameMS)}, {" ms | CPU ", performanceNeutral},
 		{fmt.Sprintf("%.1f", p.cpuMS), performanceTimeColor(p.cpuMS)}, {" / GPU ", performanceNeutral},
 		{gpu, performanceTimeColor(p.gpuMS)}, {" ms | RAM ", performanceNeutral},
 		{ram, performanceMemoryColor(p.ram, p.ramTotal)}, {" / VRAM~", performanceNeutral},
-		{fmt.Sprintf("%.0f", float64(p.vram)/1048576), performanceMemoryColor(p.vram, p.vramTotal)}, {" MiB | DC ", performanceNeutral},
+		{vram, performanceMemoryColor(p.vram, p.vramTotal)}, {" MiB | DC ", performanceNeutral},
 		{fmt.Sprint(p.calls), performanceCallsColor(p.calls)},
 	}
 	width := 0

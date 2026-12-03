@@ -883,7 +883,9 @@ func (a *App) drawFrame(w, h int) error {
 		}
 		a.performance.meter.Begin()
 	}
-	a.performance.sample(a.frameDT)
+	if !a.scene3d.UsesDX11() {
+		a.performance.sample(a.frameDT)
+	}
 	render.ResetDrawCalls()
 	started := time.Now()
 	defer func() {

@@ -100,7 +100,10 @@ HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height) {
     }
     if (SUCCEEDED(hr)) hr = IDXGIFactory2_MakeWindowAssociation(factory, window, DXGI_MWA_NO_ALT_ENTER);
     if (factory) IDXGIFactory2_Release(factory);
-    if (adapter) IDXGIAdapter_Release(adapter);
+    if (adapter) {
+        IDXGIAdapter_QueryInterface(adapter, &IID_IDXGIAdapter3, (void **)&dx->memory_adapter);
+        IDXGIAdapter_Release(adapter);
+    }
     if (dxgi) IDXGIDevice_Release(dxgi);
     dx->width = width;
     dx->height = height;
@@ -144,6 +147,8 @@ HRESULT gx_dx11_present(GXDX11 *dx, UINT interval) {
 void gx_dx11_close(GXDX11 *dx) {
     release_target(dx);
     if (dx->context) ID3D11DeviceContext_ClearState(dx->context);
+    gx_dx11_release_timing(dx);
+    if (dx->memory_adapter) IDXGIAdapter3_Release(dx->memory_adapter);
     if (dx->finish_query) ID3D11Query_Release(dx->finish_query);
     if (dx->opaque) ID3D11BlendState_Release(dx->opaque);
     for (UINT i = 0; i < ARRAYSIZE(dx->blend); ++i) {

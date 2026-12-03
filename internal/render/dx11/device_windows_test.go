@@ -91,6 +91,25 @@ func TestPresentAndResize(t *testing.T) {
 		}
 	}
 	checkGlow(width, height)
+	var gpuMS float64
+	for range 8 {
+		gpuMS = max(gpuMS, d.BeginTiming())
+		if err := d.Clear([4]float32{.3, .5, .7, 1}); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.ApplyGlow(2); err != nil {
+			t.Fatal(err)
+		}
+		d.EndTiming()
+		if err := d.Finish(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	usage, capacity := d.VideoMemory()
+	t.Logf("GPU timestamp %.3f ms, local VRAM usage %d bytes, capacity %d bytes", gpuMS, usage, capacity)
+	if gpuMS <= 0 {
+		t.Error("no GPU timestamp returned")
+	}
 
 	if err := d.Clear([4]float32{0.1, 0.2, 0.4, 1}); err != nil {
 		t.Fatal(err)

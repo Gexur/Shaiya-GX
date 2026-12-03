@@ -3,13 +3,21 @@
 
 #define COBJMACROS
 #include <d3d11.h>
-#include <dxgi1_2.h>
+#include <dxgi1_4.h>
+
+typedef struct {
+    ID3D11Query *clock, *start, *end;
+} GXDX11Timing;
 
 typedef struct {
     ID3D11Device *device;
     ID3D11DeviceContext *context;
     ID3D11Query *finish_query;
     IDXGISwapChain1 *swap;
+    IDXGIAdapter3 *memory_adapter;
+    GXDX11Timing timing[6];
+    UINT timing_next, timing_read, timing_pending;
+    BOOL timing_active, timing_failed;
     ID3D11RenderTargetView *target;
     ID3D11RenderTargetView *window_target;
     ID3D11ShaderResourceView *window_color;
@@ -105,6 +113,10 @@ HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_preview(GXDX11 *dx, float x, float y, float width, float height);
 void gx_dx11_end_preview(GXDX11 *dx);
+double gx_dx11_begin_timing(GXDX11 *dx);
+void gx_dx11_end_timing(GXDX11 *dx);
+void gx_dx11_release_timing(GXDX11 *dx);
+UINT64 gx_dx11_memory(GXDX11 *dx);
 HRESULT gx_dx11_finish(GXDX11 *dx);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
 HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);
