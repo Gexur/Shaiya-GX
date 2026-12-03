@@ -217,3 +217,8 @@ func (d *Device) CopyColor(texture *Texture, x, y, width, height int) error {
 	return check("copy scene color", C.gx_dx11_copy_color(&d.native,
 		C.UINT(x), C.UINT(y), C.UINT(width), C.UINT(height), &texture.view))
 }
+
+// Finish waits for submitted work without reading back a frame or presenting.
+func (d *Device) Finish() error {
+	return check("wait for GPU", C.gx_dx11_finish(&d.native))
+}

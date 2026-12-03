@@ -8,6 +8,7 @@
 typedef struct {
     ID3D11Device *device;
     ID3D11DeviceContext *context;
+    ID3D11Query *finish_query;
     IDXGISwapChain1 *swap;
     ID3D11RenderTargetView *target;
     ID3D11DepthStencilView *depth;
@@ -75,6 +76,7 @@ HRESULT gx_dx11_clear_color(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_preview(GXDX11 *dx, float x, float y, float width, float height);
 void gx_dx11_end_preview(GXDX11 *dx);
+HRESULT gx_dx11_finish(GXDX11 *dx);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
 HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);
 HRESULT gx_dx11_init_depth_reader(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);

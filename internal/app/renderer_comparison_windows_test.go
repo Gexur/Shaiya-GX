@@ -1,0 +1,188 @@
+//go:build integration
+
+package app
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"github.com/Spelunkern/Shaiya-GX/internal/data/archive"
+	"github.com/Spelunkern/Shaiya-GX/internal/game"
+	"github.com/Spelunkern/Shaiya-GX/internal/platform"
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/dx11"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/gl"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
+)
+
+// TestWindowsRendererComparison measures completed offscreen frames at a
+// common queue depth of one. Use a fresh process for each API and scene.
+func TestWindowsRendererComparison(t *testing.T) {
+	api, data := os.Getenv("GX_MEASURE_API"), os.Getenv("SHAIYA_DATA")
+	if api == "" || data == "" {
+		t.Skip("set GX_MEASURE_API and SHAIYA_DATA to run the renderer comparison")
+	}
+	n := clientMeasureInt(t, "GX_MEASURE_FRAMES", 180, 30, 30000)
+	width := clientMeasureInt(t, "GX_MEASURE_WIDTH", 1280, 320, 3840)
+	height := clientMeasureInt(t, "GX_MEASURE_HEIGHT", 720, 200, 2160)
+	actors := clientMeasureInt(t, "GX_MEASURE_ACTORS", 0, 0, 400)
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	t.Setenv("GX_CONFIG_DIR", t.TempDir())
+	win, err := platform.Open(platform.Config{
+		Title: "GX renderer comparison", Width: width, Height: height, Hidden: true,
+		OpenGL33: api == "opengl", NoClientAPI: api != "opengl",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer win.Close()
+	width, height = win.GetFramebufferSize()
+	cfg := Config{ParityCapture: true}
+	clear := [4]float32{0, 0, 0, 1}
+	var draw func(*App) error
+	var adapter string
+	switch api {
+	case "dx11":
+		device, err := dx11.Open(unsafe.Pointer(win.GetWin32Window()), width, height)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer device.Close()
+		adapter, cfg.DX11 = device.AdapterName(), NewDX11Config(device, "")
+		draw = func(a *App) error {
+			if err := device.Clear(clear); err != nil {
+				return err
+			}
+			if err := a.DrawDX11(width, height); err != nil {
+				return err
+			}
+			return device.Finish()
+		}
+	case "vulkan":
+		device, err := vulkan.Open(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer device.Close()
+		device.EnableTextureBatches()
+		adapter = device.Name()
+		frame, err := device.NewFrame(uint32(width), uint32(height), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer frame.Close()
+		cfg.VulkanFrame = frame
+		draw = func(a *App) error {
+			a.Draw(width, height)
+			return frame.Render(clear)
+		}
+	case "opengl":
+		if err := render.InitWithOptions(render.InitOptions{Core33: true}); err != nil {
+			t.Fatal(err)
+		}
+		adapter, _ = render.GPUName()
+		draw = func(a *App) error {
+			gl.Viewport(0, 0, int32(width), int32(height))
+			gl.ClearColor(0, 0, 0, 1)
+			gl.DepthMask(true)
+			gl.ClearDepth(1)
+			gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+			a.Draw(width, height)
+			gl.Finish()
+			if code := gl.GetError(); code != gl.NO_ERROR {
+				return fmt.Errorf("OpenGL frame error %#x", code)
+			}
+			return nil
+		}
+	default:
+		t.Fatalf("unknown GX_MEASURE_API %q", api)
+	}
+	arc, err := archive.OpenDirectory(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer arc.Close()
+	a, err := New(cfg, arc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	a.gameMenu.Settings = ui.DefaultClientSettings()
+	a.gameMenu.Settings.Glow, a.gameMenu.Settings.Brightness = 0, ui.DefaultClientSettings().Brightness
+	a.gameMenu.Settings.AntiAliasing = false
+	if err := a.Preview("world-stream"); err != nil {
+		t.Fatal(err)
+	}
+	pos := a.wv.pos
+	if actors > 0 {
+		for i := range actors {
+			id := uint32(100 + i)
+			x, z := pos[0]+float32(i%20-10)*1.6, pos[2]+float32(i/20)*1.8
+			a.state.Entities[id] = &game.Entity{ID: id, Kind: game.KindUser,
+				X: x, Y: a.wv.world.Height(x, z), Z: z,
+				Shape: &proto.UserShape{ID: id, Race: 0, Class: 0, Height: 2, Name: fmt.Sprintf("Actor%03d", i)},
+			}
+		}
+	}
+	step := func() {
+		t.Helper()
+		a.Update(&platform.Input{}, width, height, 1.0/60)
+		if actors > 0 {
+			a.wv.cameraReady = true
+			a.wv.cameraEye = pos.Add(render.V3{0, 8, -17})
+			a.wv.cameraTarget = pos.Add(render.V3{0, 2, 10})
+		}
+		if err := draw(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 500 && !a.SceneReady(); i++ {
+		step()
+	}
+	if !a.SceneReady() {
+		t.Fatal("fixture did not finish loading")
+	}
+	for range 120 {
+		step()
+	}
+	cached := 0
+	for _, actor := range a.wv.actors {
+		if actor.character != nil {
+			cached++
+		}
+	}
+	if cached != actors || a.wv.draws.WorldGeometry == 0 {
+		t.Fatalf("render fixture incomplete: cached actors=%d/%d, draws=%+v", cached, actors, a.wv.draws)
+	}
+	kernel := windows.NewLazySystemDLL("kernel32.dll")
+	counter := kernel.NewProc("QueryPerformanceCounter")
+	frequency := kernel.NewProc("QueryPerformanceFrequency")
+	var ticksPerSecond int64
+	if ok, _, err := frequency.Call(uintptr(unsafe.Pointer(&ticksPerSecond))); ok == 0 || ticksPerSecond <= 0 {
+		t.Fatalf("QueryPerformanceFrequency: %v", err)
+	}
+	ticks := func() int64 {
+		var value int64
+		if ok, _, err := counter.Call(uintptr(unsafe.Pointer(&value))); ok == 0 {
+			t.Fatalf("QueryPerformanceCounter: %v", err)
+		}
+		return value
+	}
+	values := make([]float64, n)
+	for i := range values {
+		start := ticks()
+		step()
+		values[i] = float64(ticks()-start) * 1000 / float64(ticksPerSecond)
+	}
+	r := clientMeasureSummary(values)
+	t.Logf("api=%s adapter=%q target=%dx%d actors=%d frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
+		api, adapter, width, height, actors, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+}

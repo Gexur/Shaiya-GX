@@ -127,6 +127,7 @@ HRESULT gx_dx11_present(GXDX11 *dx, UINT interval) {
 void gx_dx11_close(GXDX11 *dx) {
     release_target(dx);
     if (dx->context) ID3D11DeviceContext_ClearState(dx->context);
+    if (dx->finish_query) ID3D11Query_Release(dx->finish_query);
     if (dx->opaque) ID3D11BlendState_Release(dx->opaque);
     for (UINT i = 0; i < ARRAYSIZE(dx->blend); ++i) {
         if (dx->blend[i]) ID3D11BlendState_Release(dx->blend[i]);
@@ -317,4 +318,23 @@ HRESULT gx_dx11_copy_color(GXDX11 *dx, UINT x, UINT y, UINT width, UINT height, 
     ID3D11Resource_Release(destination);
     ID3D11Resource_Release(source);
     return S_OK;
+}
+
+HRESULT gx_dx11_finish(GXDX11 *dx) {
+    if (!dx->context) return E_FAIL;
+    if (!dx->finish_query) {
+        const D3D11_QUERY_DESC desc = {D3D11_QUERY_EVENT, 0};
+        HRESULT hr = ID3D11Device_CreateQuery(dx->device, &desc, &dx->finish_query);
+        if (FAILED(hr)) return hr;
+    }
+    ID3D11DeviceContext_End(dx->context, (ID3D11Asynchronous *)dx->finish_query);
+    ID3D11DeviceContext_Flush(dx->context);
+    ULONGLONG start = GetTickCount64();
+    for (;;) {
+        HRESULT hr = ID3D11DeviceContext_GetData(dx->context,
+            (ID3D11Asynchronous *)dx->finish_query, NULL, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+        if (hr != S_FALSE) return hr;
+        if (GetTickCount64() - start >= 10000) return HRESULT_FROM_WIN32(WAIT_TIMEOUT);
+        SwitchToThread();
+    }
 }
