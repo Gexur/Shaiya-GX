@@ -4,9 +4,9 @@
 
 The three views use original EP5 artwork and buttons. Place equipment first.
 All placed items and socketed lapis have the same mutable inventory tooltip.
-Lapis and lapisias have no sockets of their own in that tooltip. Both show
-their compatible equipment categories using original SysMsg labels and native
-target flags; see [item effects](item-effects.md).
+Lapis and lapisias have no sockets of their own in that tooltip. Lapis show
+their compatible equipment; lapisias do not, as in the original client; see
+[item effects](item-effects.md).
 
 A placed object is a reference to its inventory slot, not a second copy. Clicking
 a placed consumable removes the reference without consuming it. Stacks show
@@ -189,17 +189,10 @@ blending. A failure clears a previous success flash. Native WAV sources are
 imported as Ogg resources; original game assets remain external to Git.
 
 
-## Client-side tooltip rates
+## Item tooltips
 
-Lapis show a light-green `Base link chance: N%` footer below their original
-description, like the Max OJ equipment footer. The client derives this from
-Item.SData ReqIg as `min(100,max(1,289-8*ReqIg))`; blessing and hammers are excluded
-from this base display. The actual attempt still uses the server quote.
-Linking hammers (`Special=36`, real family26) show `Linking bonus: +N%` from
-ReqVg as added percentage points. Extraction hammers (`Special=58`) show
-`Extraction chance: N%`, clamped0–100. These footers use client definitions only;
-no additional quote request or server mutation is needed to hover an item.
-
+Lapis and hammer tooltips do not show linking chances, as in the original
+client. The server quote in the blacksmith window is the actual chance.
 
 Lapisia gold cost appears in yellow beneath the operation instructions, as soon
 as a lapisia is placed, without waiting for a quote. Client and server share the

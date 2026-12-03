@@ -40,8 +40,8 @@ func TestItemDetailUsesInstanceAndGemDefinitions(t *testing.T) {
 		texts = append(texts, row.text)
 	}
 	joined := strings.Join(texts, "|")
-	if !strings.Contains(joined, "endurance : 17/1200") {
-		t.Fatal("native endurance row missing", joined)
+	if strings.Contains(joined, "endurance") || strings.Contains(joined, "17/1200") {
+		t.Fatal("GX has no item endurance", joined)
 	}
 	for _, want := range []string{"Sword [2]", "STR +  1", "Lapis: Power Lapis", "Lapis: Lapis 9"} {
 		if !strings.Contains(joined, want) {
@@ -92,7 +92,7 @@ func TestEquipmentTooltipHasNoModeRequirement(t *testing.T) {
 }
 
 func TestLapisTooltipTargetsFollowPlacementFlags(t *testing.T) {
-	for _, typ := range []uint8{30, 95} {
+	for _, typ := range []uint8{30} {
 		def := &sdata.Item{Type: typ, Name: "Gem", MinLevel: 1, Country: 1,
 			Classes: [6]uint8{1, 0, 1, 0, 1, 0}, Grow: 1,
 			RequiredStats: [6]uint16{1}, Description: "original description"}
@@ -145,14 +145,17 @@ func TestSpeedTooltipUsesNativeFieldsActiveLapisAndSysMsg(t *testing.T) {
 	if weapon.AttackTime != 5 || weapon.Speed != 1 {
 		t.Fatal("tooltip mutated cached definition")
 	}
-	for _, d := range []*sdata.Item{{Type: 22, AttackTime: 1}, {Type: 30, AttackTime: 2}} {
-		rows := itemDetailLines(d, nil, 1, "", nil, a.msg)
-		found := false
-		for _, r := range rows {
-			found = found || r.text == "ATTACK +"+fmt.Sprint(d.AttackTime)
+	// Only weapons draw attack rows; lapis and lapisia never draw theirs.
+	for _, typ := range []uint8{22, 30, 95} {
+		for _, r := range itemDetailLines(&sdata.Item{Type: typ, Name: "X", AttackTime: 2, Attack: 9}, nil, 1, "", nil, a.msg) {
+			if strings.HasPrefix(r.text, "ATTACK") || strings.Contains(r.text, "attack") {
+				t.Fatal("non-weapon attack row", typ, r.text)
+			}
 		}
-		if !found {
-			t.Fatal("native attack bonus missing", rows)
+	}
+	for _, r := range itemDetailLines(&sdata.Item{Type: 95, Name: "X", MinLevel: 1, Country: 1}, nil, 1, "", nil) {
+		if r.text == "Item possible to equip" {
+			t.Fatal("lapisia has no target list")
 		}
 	}
 	rows := itemDetailLines(&sdata.Item{Type: 25, AttackTime: 1, Speed: 9}, nil, 1, "", nil, a.msg)
@@ -197,10 +200,13 @@ func TestAbsorptionTooltipTotalsNativeLapisAndEnchant(t *testing.T) {
 	for _, row := range a.tooltip {
 		rows[row.text] = true
 	}
-	for _, want := range []string{"Damage ABSORB 555"} {
+	for _, want := range []string{"Damage ABSORB 540"} {
 		if !rows[want] {
 			t.Fatalf("missing %q: %v", want, a.tooltip)
 		}
+	}
+	if a.tooltipExtra.subtitle != "Damage ABSORB +15" {
+		t.Fatal("enchant row", a.tooltipExtra.subtitle)
 	}
 	if def.ExpAbsorb != 30 || a.tooltipDescription != "native description" {
 		t.Fatal("cached definition or description changed")
@@ -234,11 +240,12 @@ func TestAbsorptionTooltipArmor20AndLapis60(t *testing.T) {
 		craft  string
 		gems   [6]uint8
 		want   string
+		rows   int
 	}{
-		{0, it.Craft, it.Gems, "Damage Absorption 160"},
-		{30, it.Craft, it.Gems, "Damage Absorption 190"},
-		{0, "", it.Gems, "Damage Absorption 60"},
-		{0, it.Craft, [6]uint8{}, "Damage Absorption 100"},
+		{0, it.Craft, it.Gems, "Damage Absorption 60", 1},
+		{30, it.Craft, it.Gems, "Damage Absorption 90", 1},
+		{0, "", it.Gems, "Damage Absorption 60", 1},
+		{0, it.Craft, [6]uint8{}, "", 0},
 	} {
 		def.ExpAbsorb, it.Craft, it.Gems = tt.native, tt.craft, tt.gems
 		a.drawItemDetails(def, &it, 1, 0, 0, 1024, 768, "")
@@ -254,7 +261,10 @@ func TestAbsorptionTooltipArmor20AndLapis60(t *testing.T) {
 				t.Fatal("split absorption row", row)
 			}
 		}
-		if count != 1 {
+		if (a.tooltipExtra.subtitle == "Damage Absorption +100") != (tt.craft != "") {
+			t.Fatal("enchant row", a.tooltipExtra.subtitle)
+		}
+		if count != tt.rows {
 			t.Fatalf("absorption rows=%d", count)
 		}
 		if tt.craft != "" && a.tooltip[0].text != "Armor [20]" {
@@ -275,20 +285,11 @@ func TestAbsorptionTooltipUsesServerIniBonuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := proto.InventoryItem{Type: 17, Craft: "00000000000000000070", Gems: [6]uint8{1}}
-	for _, tt := range []struct{ craft, want string }{{"00000000000000000070", "Damage Absorption 867"}, {"00000000000000000099", "Damage Absorption 978"}} {
+	for _, tt := range []struct{ craft, want string }{{"00000000000000000070", "Damage Absorption +777"}, {"00000000000000000099", "Damage Absorption +888"}} {
 		it.Craft = tt.craft
 		a.drawItemDetails(def, &it, 1, 0, 0, 1024, 768, "")
-		found := 0
-		for _, row := range a.tooltip {
-			if strings.HasPrefix(row.text, "Damage Absorption ") {
-				found++
-				if row.text != tt.want {
-					t.Fatal(row.text, tt.want)
-				}
-			}
-		}
-		if found != 1 {
-			t.Fatal("total absorption row missing/duplicated", a.tooltip)
+		if a.tooltipExtra.subtitle != tt.want {
+			t.Fatal(a.tooltipExtra.subtitle, tt.want)
 		}
 	}
 	// A configured zero replaces the old hardcoded +100, including removing

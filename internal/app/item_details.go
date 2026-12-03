@@ -202,12 +202,11 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 	}
 	add(name, itemNameColor(def))
 	rt := itemtype.Real(def.Type)
-	equipment := (rt >= 1 && rt <= 25) && !itemHasRestoration(def.Type)
 	yellow := [4]float32{1, 1, 0, 1}
-	if def.Type == 30 || def.Type == 95 {
+	if def.Type == 30 {
 		add(label(5181), yellow)
 		// Use the same native target flags as placement. These fields are
-		// overloaded on lapis/lapisias, rather than character requirements.
+		// overloaded on lapis, rather than character requirements.
 		for _, target := range []struct {
 			typ uint8
 			msg int
@@ -224,8 +223,10 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 			}
 		}
 	}
+	// Native 0x4a3950: only weapons draw the attack and attack speed rows.
+	weapon := rt >= 1 && rt <= 15
 	enchantAttack := itemWeaponEnchantAttack(def, instance, bonuses.enchantRules)
-	if def.Attack != 0 || def.AttackAdd != 0 || enchantAttack != 0 {
+	if weapon {
 		minAttack := uint32(def.Attack) + enchantAttack
 		maxAttack := minAttack + uint32(def.AttackAdd)
 		// Native 0x4a3950: linked lapis on the minimum attack tint the whole
@@ -240,15 +241,9 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 			add(fmt.Sprintf("%s %s", label(5191), value), white)
 		}
 	}
-	if rt >= 1 && rt <= 15 {
+	if weapon {
 		add(label(5192+int(attackspeed.Tier(def.AttackTime, 0))), white)
-	} else if (equipment || def.Type == 30) && def.AttackTime > 0 {
-		// GX row: SysMsg supplies the localized attack-speed prefix.
-		prefix := strings.TrimSpace(strings.Replace(label(5197), label(5276), "", 1))
-		add(fmt.Sprintf("%s +%d", prefix, def.AttackTime), [4]float32{1, 1, 0, 1})
-	}
-	// Native category 5 (weapons) never draws Defense/Resistance rows.
-	if rt := itemtype.Real(def.Type); rt < 1 || rt > 15 {
+	} else if def.Type != 30 {
 		add(formatDefenseBonusLine(label(5202), def.Def, bonuses.def), white)
 		add(formatDefenseBonusLine(label(5203), def.Resist, bonuses.resist), white)
 	}
@@ -293,13 +288,11 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 			add(bonus(i, stat.remake), orange)
 		}
 	}
-	if (equipment || def.Type == 30) && def.Speed > 0 {
+	if def.Speed > 0 && !itemHasRestoration(def.Type) {
 		add(label(5209), yellow)
 	}
-	if equipment || def.Type == 30 {
-		if absorption := itemAbsorption(def, instance, bonuses.enchantRules) + bonuses.absorption; absorption > 0 {
-			add(fmt.Sprintf("%s %s %d", label(5082), label(485), absorption), yellow)
-		}
+	if absorption := uint32(def.ExpAbsorb) + bonuses.absorption; absorption > 0 && (rt >= 1 && rt <= 25 || def.Type == 30) && !itemHasRestoration(def.Type) {
+		add(fmt.Sprintf("%s %s %d", label(5082), label(485), absorption), yellow)
 	}
 	if def.Type != 30 && def.Type != 95 && def.MinLevel > 0 {
 		add(fmt.Sprintf("%s %5d", label(5211), def.MinLevel), white)
@@ -348,18 +341,6 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 			add(label(id)+" : "+ui.GoldText(uint32(value)), color)
 		} else {
 			add(price, white)
-		}
-	}
-	// 0x4a71bf: the last row, absent on lapis, quest and mount families.
-	switch def.Type {
-	case 27, 28, 29, 30, 95, 99:
-	default:
-		if def.Quality > 0 {
-			current := def.Quality
-			if instance != nil {
-				current = instance.Quality
-			}
-			add(fmt.Sprintf("%s : %d/%d", label(5221), current, def.Quality), white)
 		}
 	}
 	// Keep names available to nonvisual consumers; the tooltip places sockets
@@ -429,18 +410,17 @@ func itemWeaponEnchantAttack(def *sdata.Item, instance *proto.InventoryItem, rul
 	return 0
 }
 
-// itemAbsorption combines native Exp and eligible armor enchantment. Linked
-// lapis are added by drawItemDetails; the craft level remains in the item name.
-func itemAbsorption(def *sdata.Item, instance *proto.InventoryItem, rules ...*proto.EnchantRules) uint32 {
-	total := uint32(def.ExpAbsorb)
+// itemArmorEnchantAbsorption is the absorption added by armor enchantment.
+func itemArmorEnchantAbsorption(def *sdata.Item, instance *proto.InventoryItem, rules ...*proto.EnchantRules) uint32 {
 	craft, highDigit, ok := itemEnchantEligibility(def, instance)
 	if !ok || highDigit < '5' {
-		return total
+		return 0
 	}
 	if len(rules) > 0 && rules[0] != nil {
-		total += rules[0].ArmorBonus[craft.enchant]
-	} else if craft.enchant <= 20 {
-		total += uint32(craft.enchant) * 5
+		return rules[0].ArmorBonus[craft.enchant]
 	}
-	return total
+	if craft.enchant <= 20 {
+		return uint32(craft.enchant) * 5
+	}
+	return 0
 }

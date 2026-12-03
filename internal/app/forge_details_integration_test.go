@@ -157,23 +157,6 @@ func TestForgeDetailsOriginalAssetsGL(t *testing.T) {
 	it := a.state.Inventory[a.blacksmith.keys[0]]
 	d := a.itemsItem(it.Type, it.TypeID)
 	a.drawItemDetails(d, &it, 1, 0, 0, 1024, 768, "")
-	if a.tooltipExtra.maxOJ != 13 {
-		t.Fatal("native Max OJ not exposed", a.tooltipExtra)
-	}
-	layout := layoutTooltip(a.tooltipFont, a.tooltip, true, a.tooltipDescription, len(a.tooltipSockets), a.tooltipExtra)
-	foundOJ := false
-	for _, run := range layout.runs {
-		if strings.Contains(run.text, fmt.Sprintf("Max OJ 13/1300 (%d stats)", a.tooltipExtra.maxOJStats)) {
-			foundOJ = true
-			if run.color != ([4]float32{.6, 1, .6, 1}) {
-				t.Fatal("OJ color incorrect")
-			}
-		}
-	}
-	if !foundOJ || layout.materialY == 0 {
-		t.Fatal("OJ/material footer missing")
-	}
-
 	for _, r := range a.tooltip {
 		previous.WriteString(r.text)
 	}

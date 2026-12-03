@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
@@ -9,27 +8,8 @@ import (
 )
 
 type tooltipExtras struct {
-	maxOJ        uint16
-	maxOJStats   uint8
-	forgeInfo    string
-	material     *sdata.Item
-	effects      []tooltipItemEffect
-	immunities   []tooltipItemEffect
-	effectChance bool
-	// Headings come from SysMsg (the app fills them in).
-	effectsLabel, immuneLabel string
-}
-
-type tooltipItemEffect struct {
-	sdata.Skill
-	fallback *sdata.Item
-}
-
-func (e tooltipItemEffect) icon() (string, ui.UV, bool) {
-	if file, uv, ok := ui.SkillIcon(e.Icon); ok || e.fallback == nil {
-		return file, uv, ok
-	}
-	return ui.ItemIcon(e.fallback.Type, e.fallback.Icon)
+	// Second line under the name, in the name's colour.
+	subtitle string
 }
 
 type tooltipSocket struct {
@@ -44,10 +24,8 @@ type tooltipRun struct {
 	emphasis bool
 }
 type tooltipLayout struct {
-	runs                 []tooltipRun
-	height, socketY      int
-	materialX, materialY int
-	effectIcons          [][2]int
+	runs            []tooltipRun
+	height, socketY int
 }
 
 func wrapTooltip(f *ui.Font, text string, color [4]float32) [][]tooltipGlyph {
@@ -126,6 +104,11 @@ func layoutTooltipPriced(f, heading *ui.Font, rows []itemDetailLine, item bool, 
 	}
 	height, _ := block(rows[0].text, rows[0].color, 10, false, true)
 	y := 10 + height + 5
+	if item && len(extras) > 0 && extras[0].subtitle != "" {
+		line := max(25, y)
+		_, n := block(extras[0].subtitle, rows[0].color, line, false, false)
+		y = line + n*15
+	}
 	if item {
 		y = max(40, y)
 		for i, row := range rows[1:] {
@@ -152,58 +135,6 @@ func layoutTooltipPriced(f, heading *ui.Font, rows []itemDetailLine, item bool, 
 		}
 		_, n := block(description, white, y, false, false)
 		y += n * 15
-	}
-	if item && len(extras) > 0 {
-		e := extras[0]
-		addEffects := func(label string, skills []tooltipItemEffect, showChance bool) {
-			if len(skills) == 0 {
-				return
-			}
-			y += 5
-			block(label, [4]float32{.75, .75, .75, 1}, y+3, false, false)
-			x := 16 + f.Width(label)
-			for _, skill := range skills {
-				chance := ""
-				width := 18
-				if showChance && skill.Effect == 3 && skill.SuccessType >= 1 && skill.SuccessType <= 3 {
-					chance = fmt.Sprintf("(%d%%)", skill.SuccessValue)
-					width = 22 + f.Width(chance)
-				}
-				if x+width > 198 {
-					x = 10
-					y += 22
-				}
-				layout.effectIcons = append(layout.effectIcons, [2]int{x, y})
-				if chance != "" {
-					layout.runs = append(layout.runs, tooltipRun{chance, white, x + 22, y + 3, false, false})
-				}
-				x += width + 6
-			}
-			y += 22
-		}
-		addEffects(e.effectsLabel, e.effects, e.effectChance)
-		addEffects(e.immuneLabel, e.immunities, false)
-		if e.maxOJ > 0 {
-			y += 5
-			_, n := block(fmt.Sprintf("Max OJ %d/%d (%d stats)", e.maxOJ, e.maxOJ*100, e.maxOJStats), [4]float32{.6, 1, .6, 1}, y, false, false)
-			y += max(15, n*15)
-		}
-		if e.forgeInfo != "" {
-			y += 5
-			_, n := block(e.forgeInfo, [4]float32{.6, 1, .6, 1}, y, false, false)
-			y += max(15, n*15)
-		}
-		if e.material != nil {
-			y += 5
-			prefix := "Enchant: "
-			layout.materialX, layout.materialY = 10+f.Width(prefix), y
-			gap := " "
-			for f.Width(gap) < 16 && len(gap) < 16 {
-				gap += " "
-			}
-			_, n := block(prefix+gap+e.material.Name, white, y, false, false)
-			y += max(15, n*15)
-		}
 	}
 	layout.socketY = y + 3
 	if item && sockets > 0 {
