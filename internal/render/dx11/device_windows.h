@@ -33,6 +33,10 @@ typedef struct {
     ID3D11PixelShader *terrain_base;
     ID3D11PixelShader *terrain_overlay;
     ID3D11InputLayout *layout;
+    ID3D11InputLayout *sprite_layout;
+    ID3D11VertexShader *sprite_vertex;
+    ID3D11Buffer *sprite_vertices;
+    UINT sprite_capacity;
     ID3D11VertexShader *fullscreen_shader;
     ID3D11PixelShader *post_shader;
     ID3D11PixelShader *resolve_depth_shader;
@@ -128,6 +132,11 @@ typedef struct {
 } GXDX11Vertex;
 
 typedef struct {
+    float position[2], uv[2], color[4], label[2];
+    UINT texture_slot;
+} GXDX11ScreenVertex;
+
+typedef struct {
     float transform[16];
     float tint[4];
     float alpha_ref;
@@ -163,6 +172,8 @@ typedef struct {
     float water_time;
     UINT water_normals;
     UINT water_below;
+    float screen_size[2];
+    float screen_padding[2];
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
@@ -198,7 +209,7 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light, const GXDX11Water *water,
     const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
-HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
+HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const void *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
     ID3D11ShaderResourceView *const *slots, UINT count_slots,
     const GXDX11DrawConstants *constants, UINT blend, BOOL repeat);

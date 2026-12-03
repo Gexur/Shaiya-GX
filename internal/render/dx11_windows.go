@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"slices"
+	"unsafe"
 
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/render/dx11"
@@ -202,9 +203,10 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	}
 }
 
+var _ = dx11.ScreenVertex(spriteVertex{})
+
 // NewDX11Sprites uses GX's existing UI geometry and ordered batching.
 func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
-	var stream []dx11.Vertex
 	var textureSlots [8]*dx11.Texture
 	hover := dx11HoverReadback{device: device}
 	return &Sprites{
@@ -222,14 +224,7 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 					return fmt.Errorf("DX11 sprite mask requires a DX11 texture")
 				}
 			}
-			stream = slices.Grow(stream[:0], len(vertices))[:len(vertices)]
-			for i, vertex := range vertices {
-				stream[i] = dx11.Vertex{
-					Position: [4]float32{2*vertex.Position[0]/options.Size[0] - 1, 1 - 2*vertex.Position[1]/options.Size[1], 0, 1},
-					UV:       vertex.UV,
-					Color:    vertex.Color, Flat: vertex.Label[1], LabelDepth: vertex.Label[0], TextureSlot: vertex.TextureSlot,
-				}
-			}
+			stream := unsafe.Slice((*dx11.ScreenVertex)(unsafe.Pointer(unsafe.SliceData(vertices))), len(vertices))
 			scale := options.PixelScale
 			if scale <= 0 {
 				scale = 1
@@ -237,7 +232,7 @@ func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 			for i, slot := range slots {
 				textureSlots[i] = dx11Texture(slot)
 			}
-			return device.DrawSprites(stream, native, nativeMask, dx11.SpriteStyle{
+			return device.DrawScreenSprites(stream, options.Size, native, nativeMask, dx11.SpriteStyle{
 				Textures: textureSlots[:len(slots)], Circle: [4]float32{options.Circle[0] * scale, options.Circle[1] * scale, options.Circle[2] * scale, scale},
 				Portrait: options.MaskMode, NameDepth: options.NameDepth, Grayscale: options.Grayscale, Repeat: options.Repeat, Blend: uint8(options.Blend),
 			})

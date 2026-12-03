@@ -404,18 +404,47 @@ type SpriteStyle struct {
 	Blend     uint8
 }
 
+// ScreenVertex matches the shared UI geometry, in logical pixels.
+type ScreenVertex struct {
+	Position, UV [2]float32
+	Color        [4]float32
+	Label        [2]float32
+	TextureSlot  uint32
+}
+
+var (
+	_ [unsafe.Sizeof(ScreenVertex{})]byte               = [unsafe.Sizeof(C.GXDX11ScreenVertex{})]byte{}
+	_ [unsafe.Offsetof(ScreenVertex{}.UV)]byte          = [unsafe.Offsetof(C.GXDX11ScreenVertex{}.uv)]byte{}
+	_ [unsafe.Offsetof(ScreenVertex{}.Color)]byte       = [unsafe.Offsetof(C.GXDX11ScreenVertex{}.color)]byte{}
+	_ [unsafe.Offsetof(ScreenVertex{}.Label)]byte       = [unsafe.Offsetof(C.GXDX11ScreenVertex{}.label)]byte{}
+	_ [unsafe.Offsetof(ScreenVertex{}.TextureSlot)]byte = [unsafe.Offsetof(C.GXDX11ScreenVertex{}.texture_slot)]byte{}
+)
+
 // DrawSprites submits an ordered batch of 2D triangles in clip coordinates.
 func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style SpriteStyle) error {
-	if len(vertices) == 0 {
+	return d.drawSprites(unsafe.Pointer(unsafe.SliceData(vertices)), len(vertices), [2]float32{}, texture, mask, style)
+}
+
+// DrawScreenSprites transforms logical pixels in the vertex shader.
+func (d *Device) DrawScreenSprites(vertices []ScreenVertex, size [2]float32, texture, mask *Texture, style SpriteStyle) error {
+	if size[0] <= 0 || size[1] <= 0 {
+		return fmt.Errorf("DX11 sprite batch requires a positive screen size")
+	}
+	return d.drawSprites(unsafe.Pointer(unsafe.SliceData(vertices)), len(vertices), size, texture, mask, style)
+}
+
+func (d *Device) drawSprites(vertices unsafe.Pointer, count int, size [2]float32, texture, mask *Texture, style SpriteStyle) error {
+	if count == 0 {
 		return nil
 	}
-	if texture == nil || texture.view == nil || len(vertices)%3 != 0 || len(vertices) > 1<<24 {
+	if texture == nil || texture.view == nil || count%3 != 0 || count > 1<<24 {
 		return fmt.Errorf("DX11 sprite batch requires complete triangles and an open texture")
 	}
 	constants := C.GXDX11DrawConstants{
-		transform: [16]C.float{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
-		tint:      [4]C.float{1, 1, 1, 1},
-		portrait:  C.float(style.Portrait),
+		transform:   [16]C.float{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+		tint:        [4]C.float{1, 1, 1, 1},
+		portrait:    C.float(style.Portrait),
+		screen_size: [2]C.float{C.float(size[0]), C.float(size[1])},
 	}
 	for i, value := range style.Circle {
 		constants.circle[i] = C.float(value)
@@ -458,7 +487,7 @@ func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style Sp
 		constants.sprite_slots = 1
 	}
 	return check("draw sprites", C.gx_dx11_draw_sprites(&d.native,
-		(*C.GXDX11Vertex)(unsafe.Pointer(&vertices[0])), C.UINT(len(vertices)),
+		vertices, C.UINT(count),
 		texture.view, maskView, &slotViews[0], C.UINT(len(style.Textures)), &constants, C.UINT(style.Blend), repeat))
 }
 

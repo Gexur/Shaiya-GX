@@ -59,6 +59,8 @@ cbuffer DrawConstants : register(b0) {
     float waterTime;
     uint waterNormals;
     uint waterBelow;
+    float2 screenSize;
+    float2 screenPadding;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -157,6 +159,27 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
         diffuseFactor = saturate(lightAmbient.w + max(0.0, directional));
     }
     output.scene = float4(diffuseFactor, dot(objectViewDepth, position), dot(clipPlane, mul(objectToWorld, position)), fade);
+    return output;
+}
+
+struct ScreenVertex {
+    float2 position : POSITION;
+    float2 uv : TEXCOORD0;
+    float4 color : COLOR0;
+    float2 label : TEXCOORD3;
+    uint textureSlot : TEXCOORD4;
+};
+
+Fragment vertex_sprite(ScreenVertex vertex) {
+    Fragment output = (Fragment)0;
+    float2 clipPosition = 2 * vertex.position / screenSize;
+    output.position = float4(clipPosition.x - 1, 1 - clipPosition.y, 0, 1);
+    output.uv = vertex.uv;
+    output.color = vertex.color;
+    output.flatColor = vertex.label.y;
+    output.labelDepth = vertex.label.x;
+    output.scene.x = 1;
+    output.textureSlot = vertex.textureSlot;
     return output;
 }
 

@@ -38,6 +38,27 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
             ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->terrain_vertex);
         if (vertex) ID3D10Blob_Release(vertex);
     }
+    if (SUCCEEDED(hr)) {
+        const D3D11_INPUT_ELEMENT_DESC sprite_elements[] = {
+            {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11ScreenVertex, position), D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11ScreenVertex, uv), D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(GXDX11ScreenVertex, color), D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 3, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11ScreenVertex, label), D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 4, DXGI_FORMAT_R32_UINT, 0, offsetof(GXDX11ScreenVertex, texture_slot), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        };
+        if (*errors) {
+            ID3D10Blob_Release(*errors);
+            *errors = NULL;
+        }
+        vertex = NULL;
+        hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_sprite",
+            "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateVertexShader(dx->device,
+            ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), NULL, &dx->sprite_vertex);
+        if (SUCCEEDED(hr)) hr = ID3D11Device_CreateInputLayout(dx->device, sprite_elements, ARRAYSIZE(sprite_elements),
+            ID3D10Blob_GetBufferPointer(vertex), ID3D10Blob_GetBufferSize(vertex), &dx->sprite_layout);
+        if (vertex) ID3D10Blob_Release(vertex);
+    }
     const struct {
         const char *entry;
         ID3D11PixelShader **output;
@@ -150,11 +171,12 @@ HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format,
 
 static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light, ID3D11ShaderResourceView *blocks, BOOL depth, int blend, BOOL repeat, const GXDX11DrawConstants *constants, ID3D11BlendState *custom_blend, BOOL cull_back, BOOL point_mip, ID3D11PixelShader *pixel) {
     ID3D11DeviceContext *ctx = dx->context;
-    const UINT stride = sizeof(GXDX11Vertex), offset = 0;
+    const BOOL sprite = constants->screen_size[0] > 0;
+    const UINT stride = sprite ? sizeof(GXDX11ScreenVertex) : sizeof(GXDX11Vertex), offset = 0;
     const D3D11_VIEWPORT viewport = {0, 0, (float)dx->width, (float)dx->height, 0, 1};
     BOOL preview = dx->preview_viewport.Width > 0;
     ID3D11DepthStencilView *depth_view = preview ? dx->preview_depth : dx->depth;
-    ID3D11DeviceContext_IASetInputLayout(ctx, dx->layout);
+    ID3D11DeviceContext_IASetInputLayout(ctx, sprite ? dx->sprite_layout : dx->layout);
     ID3D11DeviceContext_IASetVertexBuffers(ctx, 0, 1, &vertices, &stride, &offset);
     ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)dx->transform, 0, NULL, constants, 0, 0);
@@ -162,7 +184,7 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_VSSetConstantBuffers(ctx, 1, 1, &dx->palette);
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->transform);
     BOOL terrain = pixel == dx->terrain_base || pixel == dx->terrain_overlay;
-    ID3D11DeviceContext_VSSetShader(ctx, terrain ? dx->terrain_vertex : dx->vertex_shader, NULL, 0);
+    ID3D11DeviceContext_VSSetShader(ctx, sprite ? dx->sprite_vertex : (terrain ? dx->terrain_vertex : dx->vertex_shader), NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, pixel, NULL, 0);
     ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks, NULL, NULL, NULL, NULL, NULL};
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, ARRAYSIZE(resources), resources);
@@ -397,14 +419,16 @@ void gx_dx11_release_buffer(ID3D11Buffer *buffer) {
     ID3D11Buffer_Release(buffer);
 }
 
-HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
+HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const void *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,
     ID3D11ShaderResourceView *const *slots, UINT count_slots,
     const GXDX11DrawConstants *constants, UINT blend, BOOL repeat) {
     if (blend >= ARRAYSIZE(dx->blend)) return E_INVALIDARG;
-    HRESULT hr = stream_vertices(dx, vertices, count);
+    const BOOL screen = constants->screen_size[0] > 0;
+    HRESULT hr = screen ? stream_buffer(dx, D3D11_BIND_VERTEX_BUFFER, vertices, count, sizeof(GXDX11ScreenVertex),
+        &dx->sprite_vertices, &dx->sprite_capacity) : stream_vertices(dx, vertices, count);
     if (FAILED(hr)) return hr;
-    bind_draw(dx, dx->vertices, texture, mask, NULL, NULL, FALSE, (int)blend, repeat, constants, NULL, FALSE, FALSE, dx->pixel_shader);
+    bind_draw(dx, screen ? dx->sprite_vertices : dx->vertices, texture, mask, NULL, NULL, FALSE, (int)blend, repeat, constants, NULL, FALSE, FALSE, dx->pixel_shader);
     if (count_slots) ID3D11DeviceContext_PSSetShaderResources(dx->context, 10, count_slots, slots);
     ID3D11DeviceContext_Draw(dx->context, count, 0);
     return S_OK;

@@ -189,6 +189,9 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->resolve_depth_shader) ID3D11PixelShader_Release(dx->resolve_depth_shader);
     if (dx->post_shader) ID3D11PixelShader_Release(dx->post_shader);
     if (dx->fullscreen_shader) ID3D11VertexShader_Release(dx->fullscreen_shader);
+    if (dx->sprite_vertices) ID3D11Buffer_Release(dx->sprite_vertices);
+    if (dx->sprite_layout) ID3D11InputLayout_Release(dx->sprite_layout);
+    if (dx->sprite_vertex) ID3D11VertexShader_Release(dx->sprite_vertex);
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);
     if (dx->terrain_overlay) ID3D11PixelShader_Release(dx->terrain_overlay);
     if (dx->terrain_base) ID3D11PixelShader_Release(dx->terrain_base);
