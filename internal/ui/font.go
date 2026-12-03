@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"math"
 
+	"github.com/golang/freetype/truetype"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
@@ -16,8 +18,8 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-// textBorderAlpha is the default opacity of the black border drawn around UI text.
-const textBorderAlpha = .3
+// textBorderAlpha is the default opacity of the black border drawn around UI text (0 matches original D3DXFont).
+const textBorderAlpha = 0
 
 // Font uses a fast Latin-1 atlas and shaped Unicode fallback. Height follows D3DXCreateFont with a
 // positive height: the cell (ascent + descent) is Height pixels.
@@ -54,61 +56,99 @@ func LoadFont(cellHeight int) (*Font, error) {
 	return source.Load(cellHeight)
 }
 
-func loadFontData(data []byte, cellHeight int, pixelSize bool, upload func(img.Texture) (*render.Texture, error)) (*Font, error) {
+func gdiCellPointSize(m font.Metrics, cellHeight int, pixelSize bool) float64 {
+	if pixelSize {
+		return float64(cellHeight)
+	}
+	cell := float64(m.Ascent+m.Descent) / 64
+	size := math.Floor(100 * float64(cellHeight) / cell)
+	if size > 1 && cell > 100 {
+		size--
+	}
+	return max(1.0, size)
+}
+
+// openFontFace rasterizes TrueType fonts with bytecode hinting and falls back
+// to opentype for CFF/OTF faces.
+func openFontFace(data []byte, cellHeight int, pixelSize bool) (font.Face, float64, int, error) {
+	if tt, err := truetype.Parse(data); err == nil {
+		probe := truetype.NewFace(tt, &truetype.Options{Size: 100, DPI: 72, Hinting: font.HintingNone})
+		size := gdiCellPointSize(probe.Metrics(), cellHeight, pixelSize)
+		probe.Close()
+		face := truetype.NewFace(tt, &truetype.Options{Size: size, DPI: 72, Hinting: font.HintingFull})
+		height := cellHeight
+		if pixelSize {
+			height = (face.Metrics().Ascent + face.Metrics().Descent).Round()
+		}
+		return face, size, height, nil
+	}
 	ft, err := opentype.Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("font: %w", err)
+		return nil, 0, 0, fmt.Errorf("font: %w", err)
 	}
-	// Scale so ascent+descent == cellHeight (GDI cell height).
 	probe, err := opentype.NewFace(ft, &opentype.FaceOptions{Size: 100, DPI: 72})
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
-	m := probe.Metrics()
+	size := gdiCellPointSize(probe.Metrics(), cellHeight, pixelSize)
 	probe.Close()
-	cell := float64(m.Ascent+m.Descent) / 64
-	size := 100 * float64(cellHeight) / cell
-	if pixelSize {
-		size = float64(cellHeight)
-	}
 	face, err := opentype.NewFace(ft, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
-	defer face.Close()
 	height := cellHeight
 	if pixelSize {
 		height = (face.Metrics().Ascent + face.Metrics().Descent).Round()
 	}
-	f := &Font{Height: height, Ascent: face.Metrics().Ascent.Round()}
-	f.unicode, err = newUnicodeFont(data, float32(size), height, f.Ascent)
-	if err != nil {
-		return nil, err
-	}
+	return face, size, height, nil
+}
+
+func loadFontData(data []byte, cellHeight int, pixelSize bool, upload func(img.Texture) (*render.Texture, error)) (*Font, error) {
 	const aw, ah = 512, 512
 	const glyphRows = ah / 2 // lower half: baked borders
-	atlas := image.NewAlpha(image.Rect(0, 0, aw, ah))
-	px, py, rowH := 1, 1, 0
-	for c := 32; c < 256; c++ {
-		r := rune(c) // Latin-1
-		dr, mask, mp, adv, ok := face.Glyph(fixed.P(0, f.Ascent), r)
-		if !ok {
-			continue
+
+	var f *Font
+	var emSize float32
+	if glyphs, alpha, height, ascent, gdiEm, ok := rasterizeGDIFont(data, cellHeight, pixelSize); ok {
+		f = &Font{Height: height, Ascent: ascent, glyphs: glyphs, alpha: alpha}
+		emSize = gdiEm
+	} else {
+		face, size, height, err := openFontFace(data, cellHeight, pixelSize)
+		if err != nil {
+			return nil, err
 		}
-		g := glyph{adv: adv.Round(), w: dr.Dx(), h: dr.Dy(), ox: dr.Min.X, oy: dr.Min.Y}
-		if g.w > 0 && g.h > 0 {
-			if px+g.w+1 > aw {
-				px, py, rowH = 1, py+rowH+1, 0
+		defer face.Close()
+		f = &Font{Height: height, Ascent: face.Metrics().Ascent.Round()}
+		emSize = float32(size)
+		atlas := image.NewAlpha(image.Rect(0, 0, aw, ah))
+		px, py, rowH := 1, 1, 0
+		for c := 32; c < 256; c++ {
+			r := rune(c) // Latin-1
+			dr, mask, mp, adv, ok := face.Glyph(fixed.P(0, f.Ascent), r)
+			if !ok {
+				continue
 			}
-			if py+g.h+1 > glyphRows {
-				return nil, fmt.Errorf("font atlas full")
+			g := glyph{adv: adv.Round(), w: dr.Dx(), h: dr.Dy(), ox: dr.Min.X, oy: dr.Min.Y}
+			if g.w > 0 && g.h > 0 {
+				if px+g.w+1 > aw {
+					px, py, rowH = 1, py+rowH+1, 0
+				}
+				if py+g.h+1 > glyphRows {
+					return nil, fmt.Errorf("font atlas full")
+				}
+				draw.Draw(atlas, image.Rect(px, py, px+g.w, py+g.h), mask, mp, draw.Src)
+				g.x, g.y = px, py
+				px += g.w + 1
+				rowH = max(rowH, g.h)
 			}
-			draw.Draw(atlas, image.Rect(px, py, px+g.w, py+g.h), mask, mp, draw.Src)
-			g.x, g.y = px, py
-			px += g.w + 1
-			rowH = max(rowH, g.h)
+			f.glyphs[c] = g
 		}
-		f.glyphs[c] = g
+		f.alpha = atlas.Pix
+	}
+	var err error
+	f.unicode, err = newUnicodeFont(data, emSize, f.Height, f.Ascent)
+	if err != nil {
+		return nil, err
 	}
 	// Border cells keep a one-pixel gap so bilinear neighbours stay empty.
 	bx, by, bRow, fits := 1, glyphRows+1, 0, true
@@ -129,7 +169,6 @@ func loadFontData(data []byte, cellHeight int, pixelSize bool, upload func(img.T
 		bx += g.w + 3
 		bRow = max(bRow, g.h+2)
 	}
-	f.alpha = atlas.Pix
 	f.borderReady = fits
 	f.atlasW, f.atlasH = aw, ah
 	f.uploadTexture = upload
@@ -249,6 +288,10 @@ func (f *Font) DrawScaled(s render.QuadDrawer, text string, x, y, scale float32,
 }
 
 func (f *Font) drawText(s render.QuadDrawer, text string, x, y, scale float32, rgba [4]float32, maxW int, monochromeOnly bool) {
+	if scale == 1 {
+		x = float32(math.Round(float64(x)))
+		y = float32(math.Round(float64(y)))
+	}
 	if f.unicode != nil && needsUnicode(text) {
 		f.unicode.draw(s, text, x, y, scale, rgba, maxW, monochromeOnly)
 		return

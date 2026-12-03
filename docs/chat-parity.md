@@ -142,11 +142,17 @@ not a replacement for a matched native/live screenshot comparison.
 Renderer initialization `0x544620` selects font creation by locale, through
 helper `0x54bdf0`. Locale 3 creates a **15 px regular Arial** default font.
 The audited executable initializes locale 6, whose default is
-**13 px regular Tahoma**. GX follows the EP4 US 13 px nominal chat cell.
-GX deliberately departs from the original here: all text uses the bundled Tahoma; chat and
-names use a 17px cell with a soft one-pixel black border (50% opacity), other UI text a 30%
-border, and item/skill tooltips a 14px cell. The renderer and text metrics can
-still differ from D3DX.
+**13 px regular Tahoma**. GX follows the original borderless D3DXFont
+rendering: UI and chat text draw in a single pass with no border (`textBorderAlpha = 0`),
+while `DrawOutlined` / `DrawName` keep the 4-pass cardinal opaque black outline.
+On Windows, GX selects `Arial` via GDI `CreateFontIndirectW` (`Weight=400/700`, `CharSet=1`,
+`Quality=4`, matching `Game.exe` `0x00576653` / `0x00673c56`) and reads its font bytes and
+Latin-1 glyphs via `GetFontData` and `GetGlyphOutlineW(GGO_GRAY8_BITMAP)` without hardcoded
+font file paths or redistributing Microsoft fonts; on Linux (and as fallback) it loads `fonts/LiberationSans-Regular.ttf` +
+`fonts/LiberationSans-Bold.ttf` (SIL OFL 1.1) from `data/fonts/` with GDI-matched integer ppem
+TrueType bytecode hinting (`font.HintingFull`) and 1:1 pixel snapping (falling back to the
+bundled Tahoma otherwise). All UI, tooltip, chat, and nameplate cells follow the US locale
+(`0x00576653`) **15 px** cell.
 The right-hand language icon has subsequently been removed by user request,
 while preserving the measured entry width and position.
 

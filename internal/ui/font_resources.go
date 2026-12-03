@@ -17,9 +17,10 @@ import (
 // FontSource indexes external coverage without parsing every fallback font at startup.
 // Parsed faces and rune resolutions are shared by the UI fonts on their owner thread.
 type FontSource struct {
-	primaryData []byte
-	localArial  bool
-	primary     *textFont.Face
+	primaryData  []byte
+	emphasisData []byte
+	emphasisPath string
+	primary      *textFont.Face
 	read        func(string) ([]byte, error)
 	entries     []fontResource
 	resolved    map[rune]*textFont.Face
@@ -46,10 +47,23 @@ func LoadFontSource(read func(string) ([]byte, error)) (*FontSource, error) {
 		}
 	}
 	primaryPath := manifest.Primary
-	var data []byte
+	emphasisPath := ""
+	switch primaryPath {
+	case "fonts/arial.ttf":
+		emphasisPath = "fonts/arialbd.ttf"
+	case "fonts/LiberationSans-Regular.ttf":
+		emphasisPath = "fonts/LiberationSans-Bold.ttf"
+	}
+	var data, emphasisData []byte
 	var err error
 	if override := os.Getenv("SHAIYA_FONT"); override != "" {
 		data, err = os.ReadFile(override)
+	} else if sysReg, sysBold, ok := loadSystemArialFont(); ok {
+		data = sysReg
+		emphasisData = sysBold
+	} else if libData, libErr := read("fonts/LiberationSans-Regular.ttf"); libErr == nil {
+		data = libData
+		emphasisPath = "fonts/LiberationSans-Bold.ttf"
 	} else {
 		data, err = read(primaryPath)
 	}
@@ -60,7 +74,7 @@ func LoadFontSource(read func(string) ([]byte, error)) (*FontSource, error) {
 	if err != nil {
 		return nil, fmt.Errorf("UI font: %w", err)
 	}
-	return &FontSource{primaryData: data, localArial: primaryPath == "fonts/arial.ttf", primary: face, read: read, entries: manifest.Fallbacks, resolved: map[rune]*textFont.Face{}, color: map[*textFont.Face]bool{}}, nil
+	return &FontSource{primaryData: data, emphasisData: emphasisData, emphasisPath: emphasisPath, primary: face, read: read, entries: manifest.Fallbacks, resolved: map[rune]*textFont.Face{}, color: map[*textFont.Face]bool{}}, nil
 }
 func (s *FontSource) load(entry *fontResource) *textFont.Face {
 	if !entry.attempted {
@@ -143,8 +157,10 @@ func (s *FontSource) LoadEmphasisWithUpload(height int, upload func(img.Texture)
 		if err != nil {
 			return nil, fmt.Errorf("UI emphasis font: %w", err)
 		}
-	} else if s.localArial {
-		data, _ = s.read("fonts/arialbd.ttf")
+	} else if len(s.emphasisData) > 0 {
+		data = s.emphasisData
+	} else if s.emphasisPath != "" {
+		data, _ = s.read(s.emphasisPath)
 	}
 	if len(data) == 0 {
 		return s.LoadWithUpload(height, upload)

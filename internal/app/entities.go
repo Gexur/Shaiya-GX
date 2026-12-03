@@ -620,7 +620,7 @@ func (a *App) drawPlayerNames(w, h int) {
 	}
 	vp := a.scene3d.View.Mul(a.scene3d.Proj)
 	captured := false
-	// Names share the chat font (size and soft border); colours stay per entity.
+	// Names share the 15px chat font with the original 4-pass cardinal outline; colours stay per entity.
 	nameFont := a.chatFont()
 	captionOffset := guildCaptionOffset * nameFont.Height / a.font.Height
 	// Plate icons were laid out against the 13px cell; keep them centred on the taller text.
@@ -682,9 +682,9 @@ func (a *App) drawPlayerNames(w, h int) {
 		if plate.gm {
 			tint = ui.RGBColor(0x3B6CFF)
 		}
-		nameFont.Draw(a.sprites, name, left, top, tint, 0)
+		nameFont.DrawName(a.sprites, name, left, top, tint)
 		if suffix != "" {
-			nameFont.Draw(a.sprites, suffix, left+nameWidth, top, white, 0)
+			nameFont.DrawName(a.sprites, suffix, left+nameWidth, top, white)
 		}
 		outerLeft, outerRight := left, left+width
 		rank, ranked := pvprank.Index(plate.kills)

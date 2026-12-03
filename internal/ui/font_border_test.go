@@ -2,7 +2,12 @@ package ui
 
 import (
 	"math"
+	"os"
+	"runtime"
 	"testing"
+
+	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
 // The baked border must equal eight black copies blended one after another.
@@ -35,5 +40,70 @@ func TestBakedBorderMatchesEightPasses(t *testing.T) {
 				t.Fatalf("pixel %d,%d: baked %.4f, passes %.4f", x, y, baked, dst)
 			}
 		}
+	}
+}
+
+func TestDefaultFontBorderAndHintedLoad(t *testing.T) {
+	if textBorderAlpha != 0 {
+		t.Fatalf("textBorderAlpha = %v, want 0", textBorderAlpha)
+	}
+	var data []byte
+	for _, candidate := range []string{"fonts/LiberationSans-Regular.ttf", "../../build/client/data/fonts/ui.ttf"} {
+		if b, err := os.ReadFile(candidate); err == nil {
+			data = b
+			break
+		}
+	}
+	if len(data) == 0 {
+		t.Skip("no local TTF fixture available")
+	}
+	f, err := loadFontData(data, 13, false, func(img.Texture) (*render.Texture, error) {
+		return &render.Texture{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.SetBorder(textBorderAlpha)
+	if f.borderAlpha != 0 {
+		t.Fatalf("borderAlpha = %v, want 0", f.borderAlpha)
+	}
+	if f.Height != 13 {
+		t.Fatalf("Height = %d, want 13", f.Height)
+	}
+	if g := f.glyphs['A']; g.w <= 0 || g.adv <= 0 {
+		t.Fatalf("invalid glyph metrics for 'A': %+v", g)
+	}
+}
+
+func TestWindowsGDIArialMetricParity(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows GDI only")
+	}
+	data, _, ok := loadSystemArialFont()
+	if !ok {
+		t.Skip("system Arial font not readable")
+	}
+	f, err := loadFontData(data, 15, false, func(img.Texture) (*render.Texture, error) {
+		return &render.Texture{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("GDI 15px: Height=%d Ascent=%d A=%d H=%d e=%d l=%d",
+		f.Height, f.Ascent, f.glyphs['A'].adv, f.glyphs['H'].adv, f.glyphs['e'].adv, f.glyphs['l'].adv)
+	if f.Height != 15 || f.Ascent != 12 {
+		t.Fatalf("metrics = (%d, %d), want (15, 12)", f.Height, f.Ascent)
+	}
+	if got := f.glyphs['A'].adv; got != 7 {
+		t.Fatalf("'A' adv = %d, want 7", got)
+	}
+	if got := f.glyphs['H'].adv; got != 9 {
+		t.Fatalf("'H' adv = %d, want 9", got)
+	}
+	if got := f.glyphs['e'].adv; got != 7 {
+		t.Fatalf("'e' adv = %d, want 7", got)
+	}
+	if got := f.glyphs['l'].adv; got != 3 {
+		t.Fatalf("'l' adv = %d, want 3", got)
 	}
 }

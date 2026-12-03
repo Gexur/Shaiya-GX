@@ -393,21 +393,20 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.font, err = fonts.LoadWithUpload(13, a.uploadInterfaceTexture); err != nil {
+	if a.font, err = fonts.LoadWithUpload(15, a.uploadInterfaceTexture); err != nil {
 		return nil, err
 	}
-	if a.tooltipFont, err = fonts.LoadWithUpload(14, a.uploadInterfaceTexture); err != nil {
+	if a.tooltipFont, err = fonts.LoadWithUpload(15, a.uploadInterfaceTexture); err != nil {
 		return nil, err
 	}
-	if a.tooltipHeadingFont, err = fonts.LoadEmphasisWithUpload(14, a.uploadInterfaceTexture); err != nil {
+	if a.tooltipHeadingFont, err = fonts.LoadEmphasisWithUpload(15, a.uploadInterfaceTexture); err != nil {
 		return nil, err
 	}
 
-	// Chat is larger than the 13px UI cell.
-	if a.chatTextFont, err = fonts.LoadWithUpload(17, a.uploadInterfaceTexture); err != nil {
+	// Chat and nameplates match the US 15px UI cell.
+	if a.chatTextFont, err = fonts.LoadWithUpload(15, a.uploadInterfaceTexture); err != nil {
 		return nil, err
 	}
-	a.chatTextFont.SetBorder(.5)
 
 	if b, err := arc.ReadFile("sysmsg-uni.txt"); err == nil {
 		a.msg = text.ParseSysMsg(b)
