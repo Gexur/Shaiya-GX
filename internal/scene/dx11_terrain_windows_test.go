@@ -96,14 +96,19 @@ func TestDX11FieldTerrain(t *testing.T) {
 	scene := render.NewDX11Scene3D(device)
 	scene.View, scene.Proj = view, projection
 	scene.Begin()
+	before := render.DrawCalls()
 	mask := assets.uploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{255, 255, 255, 255}}}, false)
 	if !mask.Valid() {
 		t.Fatalf("upload terrain mask: %v", assets.RenderError())
 	}
 	defer mask.Delete()
-	scene.SetTerrainRanges([]render.TerrainRange{{Count: uint32(len(indices))}})
-	scene.DrawTerrainSplats(mesh, []render.TerrainSplat{{Tile: texture, Mask: mask, TileSize: tileSize}}, nil, nil, 1)
+	split := uint32(len(indices) / 6 * 3)
+	scene.SetTerrainRanges([]render.TerrainRange{{Count: split}, {First: split, Count: uint32(len(indices)) - split}})
+	scene.DrawTerrainSplats(mesh, []render.TerrainSplat{{Tile: texture, Mask: mask, TileSize: tileSize}}, nil, nil, 2)
 	scene.End()
+	if calls := render.DrawCalls() - before; calls != 1 {
+		t.Fatalf("contiguous terrain ranges used %d draws, want one", calls)
+	}
 	if err := scene.DX11Error(); err != nil {
 		t.Fatal(err)
 	}

@@ -170,16 +170,20 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 			if !ok {
 				return fmt.Errorf("DX11 terrain requires a DX11 mesh")
 			}
-			terrainRanges = slices.Grow(terrainRanges[:0], len(ranges))[:len(ranges)]
-			for i, span := range ranges {
-				terrainRanges[i] = dx11.IndexRange{First: span.First, Count: span.Count}
+			terrainRanges = slices.Grow(terrainRanges[:0], len(ranges))
+			for _, span := range ranges {
+				if n := len(terrainRanges); n > 0 && terrainRanges[n-1].First+terrainRanges[n-1].Count == span.First {
+					terrainRanges[n-1].Count += span.Count
+				} else {
+					terrainRanges = append(terrainRanges, dx11.IndexRange{First: span.First, Count: span.Count})
+				}
 			}
 			if err := device.DrawTerrain(native, dx11Texture(layer.Tile), dx11Texture(layer.Mask),
 				dx11Texture(light), dx11Texture(blocks), transform,
 				dx11.TerrainStyle{Scene: nativeDX11Scene(state), TileSize: layer.TileSize, LayerBit: layer.LayerBit, Base: first}, terrainRanges); err != nil {
 				return err
 			}
-			drawCalls += max(1, len(ranges))
+			drawCalls += max(1, len(terrainRanges))
 			return nil
 		},
 		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
