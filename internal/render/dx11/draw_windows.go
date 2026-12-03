@@ -35,6 +35,19 @@ type Vertex struct {
 	Bones      [3]uint32
 }
 
+// Native uploads copy Vertex values directly, so enforce the shared layout.
+var (
+	_ [unsafe.Sizeof(Vertex{})]byte              = [unsafe.Sizeof(C.GXDX11Vertex{})]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Normal)]byte     = [unsafe.Offsetof(C.GXDX11Vertex{}.normal)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.UV)]byte         = [unsafe.Offsetof(C.GXDX11Vertex{}.uv)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.UV2)]byte        = [unsafe.Offsetof(C.GXDX11Vertex{}.uv2)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Color)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.color)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Flat)]byte       = [unsafe.Offsetof(C.GXDX11Vertex{}.flat)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.LabelDepth)]byte = [unsafe.Offsetof(C.GXDX11Vertex{}.label_depth)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Weights)]byte    = [unsafe.Offsetof(C.GXDX11Vertex{}.weights)]byte{}
+	_ [unsafe.Offsetof(Vertex{}.Bones)]byte      = [unsafe.Offsetof(C.GXDX11Vertex{}.bones)]byte{}
+)
+
 // Texture is an immutable shader resource owned by its caller.
 type Texture struct {
 	view *C.ID3D11ShaderResourceView
@@ -205,7 +218,15 @@ func (s SceneStyle) apply(c *C.GXDX11DrawConstants) {
 	}
 }
 
+type Instance struct {
+	Transform, World [16]float32
+	ViewDepth, Tint  [4]float32
+}
+
+const MaxInstances = C.GX_DX11_MAX_INSTANCES
+
 type MeshStyle struct {
+	Instances                       []Instance
 	Scene                           SceneStyle
 	TileSize                        float32
 	EffectBlend                     bool
@@ -272,7 +293,15 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 			}
 		}
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth, source, destination))
+	var instances *C.GXDX11Instance
+	if len(style.Instances) > MaxInstances {
+		return fmt.Errorf("DX11 mesh batch exceeds %d instances", MaxInstances)
+	}
+	if len(style.Instances) != 0 {
+		constants.use_instances = 1
+		instances = (*C.GXDX11Instance)(unsafe.Pointer(&style.Instances[0]))
+	}
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth, source, destination, instances, C.UINT(len(style.Instances))))
 }
 
 type SpriteStyle struct {

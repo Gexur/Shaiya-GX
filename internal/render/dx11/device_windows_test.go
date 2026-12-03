@@ -22,6 +22,7 @@ func TestPresentAndResize(t *testing.T) {
 	defer glfw.Terminate()
 
 	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
+	glfw.WindowHint(glfw.Visible, glfw.False)
 	window, err := glfw.CreateWindow(320, 240, "GX DX11 integration", nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -47,18 +48,6 @@ func TestPresentAndResize(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer texture.Close()
-	bc1, err := d.UploadTexture(img.Texture{DDS: &img.DDS{
-		W: 4, H: 4, Format: img.FormatDXT1,
-		Levels: [][]byte{
-			{0x00, 0xf8, 0, 0, 0, 0, 0, 0},
-			{0xe0, 0x07, 0, 0, 0, 0, 0, 0},
-			{0x1f, 0x00, 0, 0, 0, 0, 0, 0},
-		},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer bc1.Close()
 	triangle := []Vertex{
 		{Position: [4]float32{-1, -1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
 		{Position: [4]float32{1, -1, 0, 1}, Color: [4]float32{1, 1, 1, 1}},
@@ -182,6 +171,29 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 32, G: 255, B: 128, A: 255}) {
 		t.Fatalf("center pixel = %v after two additive draws", got)
 	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	left := [16]float32{.25, 0, 0, 0, 0, .25, 0, 0, 0, 0, 1, 0, -.5, 0, .25, 1}
+	right := left
+	right[12] = .5
+	instances := []Instance{
+		{Transform: left, Tint: [4]float32{1, 0, 0, 1}},
+		{Transform: right, Tint: [4]float32{0, 1, 0, 1}},
+	}
+	if err := d.DrawMesh(mesh, nil, clipFromObject, MeshStyle{Tint: [4]float32{1, 1, 1, 1}, Instances: instances}); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/4, height/2); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("left instance pixel = %v, want opaque red", got)
+	}
+	if got := frame.RGBAAt(width*3/4, height/2); got != (color.RGBA{G: 255, A: 255}) {
+		t.Fatalf("right instance pixel = %v, want opaque green", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +214,18 @@ func TestPresentAndResize(t *testing.T) {
 		triangle[i].Position[0] += 2
 		triangle[i].Color = [4]float32{1, 1, 1, 1}
 	}
+	bc1, err := d.UploadTexture(img.Texture{DDS: &img.DDS{
+		W: 4, H: 4, Format: img.FormatDXT1,
+		Levels: [][]byte{
+			{0x00, 0xf8, 0, 0, 0, 0, 0, 0},
+			{0xe0, 0x07, 0, 0, 0, 0, 0, 0},
+			{0x1f, 0x00, 0, 0, 0, 0, 0, 0},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bc1.Close()
 	if err := d.Draw(triangle, bc1, false); err != nil {
 		t.Fatal(err)
 	}

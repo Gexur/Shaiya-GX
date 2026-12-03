@@ -76,6 +76,11 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &constants, NULL, &dx->transform);
     const D3D11_BUFFER_DESC palette = {.ByteWidth = 256 * 16 * sizeof(float), .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &palette, NULL, &dx->palette);
+    const D3D11_BUFFER_DESC instance_buffer = {
+        .ByteWidth = GX_DX11_MAX_INSTANCES * sizeof(GXDX11Instance), .Usage = D3D11_USAGE_DYNAMIC,
+        .BindFlags = D3D11_BIND_CONSTANT_BUFFER, .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
+    };
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &instance_buffer, NULL, &dx->instances);
     const UINT white = 0xffffffff;
     const D3D11_SUBRESOURCE_DATA white_source = {.pSysMem = &white, .SysMemPitch = sizeof(white)};
     if (SUCCEEDED(hr)) hr = gx_dx11_texture(dx, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, 1, &white_source, &dx->white);
@@ -230,7 +235,7 @@ static HRESULT effect_blend(GXDX11 *dx, int source, int destination, ID3D11Blend
 
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
-    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination) {
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, const GXDX11Instance *instances, UINT instance_count) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
     ID3D11BlendState *custom_blend = NULL;
     if (source >= 0) {
@@ -239,7 +244,19 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     }
     bind_draw(dx, vertex, texture, NULL, light, NULL, !no_depth, blend, repeat, constants, custom_blend);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
-    ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
+    if (!instance_count) {
+        ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
+        return S_OK;
+    }
+    if (instance_count > GX_DX11_MAX_INSTANCES) return E_INVALIDARG;
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)dx->instances,
+        0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    if (FAILED(hr)) return hr;
+    memcpy(mapped.pData, instances, instance_count * sizeof(*instances));
+    ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->instances, 0);
+    ID3D11DeviceContext_VSSetConstantBuffers(dx->context, 2, 1, &dx->instances);
+    ID3D11DeviceContext_DrawIndexedInstanced(dx->context, count, instance_count, 0, 0, 0);
     return S_OK;
 }
 

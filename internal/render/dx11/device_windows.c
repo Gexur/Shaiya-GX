@@ -149,6 +149,7 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->sample_result) ID3D11Texture2D_Release(dx->sample_result);
     if (dx->sample_coordinate) ID3D11Buffer_Release(dx->sample_coordinate);
     if (dx->sample_depth) ID3D11ComputeShader_Release(dx->sample_depth);
+    if (dx->instances) ID3D11Buffer_Release(dx->instances);
     if (dx->palette) ID3D11Buffer_Release(dx->palette);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);

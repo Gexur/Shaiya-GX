@@ -27,6 +27,7 @@ typedef struct {
     ID3D11Buffer *vertices;
     ID3D11Buffer *transform;
     ID3D11Buffer *palette;
+    ID3D11Buffer *instances;
     ID3D11ShaderResourceView *white;
     ID3D11SamplerState *sampler;
     ID3D11SamplerState *wrap_sampler;
@@ -59,10 +60,10 @@ typedef struct {
     float position[4];
     float normal[3];
     float uv[2];
+    float uv2[2];
     float color[4];
     float flat;
     float label_depth;
-    float uv2[2];
     float weights[3];
     UINT bones[3];
 } GXDX11Vertex;
@@ -83,7 +84,8 @@ typedef struct {
     float lightmapped;
     float tiled_diffuse;
     UINT name_depth;
-    float name_depth_padding[3];
+    UINT use_instances;
+    float name_depth_padding[2];
     float world[16];
     float view_depth[4];
     float light_ambient[4];
@@ -108,9 +110,13 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
     const GXDX11Range *ranges, UINT range_count);
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
+#define GX_DX11_MAX_INSTANCES 256
+typedef struct {
+    float transform[16], world[16], view_depth[4], tint[4];
+} GXDX11Instance;
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
-    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination);
+    const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, const GXDX11Instance *instances, UINT instance_count);
 void gx_dx11_release_buffer(ID3D11Buffer *buffer);
 HRESULT gx_dx11_draw_sprites(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *mask,

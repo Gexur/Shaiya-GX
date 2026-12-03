@@ -16,7 +16,13 @@ type dx11SceneState struct {
 	lit, replaceAlpha                                 bool
 }
 
+type dx11Instance struct {
+	transform, world M4
+	viewDepth, tint  [4]float32
+}
+
 type dx11ModelStyle struct {
+	instances                       []dx11Instance
 	scene                           dx11SceneState
 	lit, replaceAlpha               bool
 	effect                          bool
@@ -31,15 +37,16 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
-	dx11Viewport  func(int, int, int, int, func()) error
-	dx11Clear     func([4]float32) error
-	dx11Mesh      func([]Vertex, []uint32) (*Mesh, error)
-	dx11Sky       bool
-	dx11Instances []M4
-	dx11Terrain   func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
-	dx11Ranges    []TerrainRange
-	dx11Model     func(*Mesh, *Texture, M4, dx11ModelStyle) error
-	dx11Error     error
+	dx11InstanceData []dx11Instance
+	dx11Viewport     func(int, int, int, int, func()) error
+	dx11Clear        func([4]float32) error
+	dx11Mesh         func([]Vertex, []uint32) (*Mesh, error)
+	dx11Sky          bool
+	dx11Instances    []M4
+	dx11Terrain      func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
+	dx11Ranges       []TerrainRange
+	dx11Model        func(*Mesh, *Texture, M4, dx11ModelStyle) error
+	dx11Error        error
 
 	LimitCrowdUploads     bool
 	coreEffectUploadBytes int
@@ -726,4 +733,31 @@ func (s *Scene3D) dx11State(world, view M4, ambient float32, lit, fog bool) dx11
 		}
 	}
 	return state
+}
+
+func (s *Scene3D) submitDX11Instances(mesh *Mesh, texture *Texture, worlds []M4, colors [][4]float32, style dx11ModelStyle) {
+	if len(worlds) == 0 || s.dx11Error != nil || mesh == nil || mesh.Count == 0 {
+		return
+	}
+	if len(worlds) == 1 {
+		if len(colors) != 0 {
+			style.tint = colors[0]
+		}
+		s.submitDX11Model(mesh, texture, worlds[0], style)
+		return
+	}
+	s.dx11InstanceData = s.dx11InstanceData[:0]
+	for i, world := range worlds {
+		view := s.modelView(world)
+		tint := [4]float32{1, 1, 1, 1}
+		if len(colors) != 0 {
+			tint = colors[i]
+		}
+		s.dx11InstanceData = append(s.dx11InstanceData, dx11Instance{
+			transform: view.Mul(s.projection), world: world,
+			viewDepth: [4]float32{view[2], view[6], view[10], view[14]}, tint: tint,
+		})
+	}
+	style.instances = s.dx11InstanceData
+	s.submitDX11Model(mesh, texture, Identity(), style)
 }

@@ -111,9 +111,10 @@ func (s *Scene3D) drawEffectBatch(m *Mesh, t *Texture, worlds []M4, colors [][4]
 		}
 	}
 	if s.UsesDX11() {
-		for i, world := range worlds {
-			s.drawEffect(m, t, world, colors[i], source, destination, clamp, true)
-		}
+		s.submitDX11Instances(m, t, worlds, colors, dx11ModelStyle{
+			tint: [4]float32{1, 1, 1, 1}, alphaRef: -1, effect: true,
+			effectSource: source, effectDestination: destination, effectRepeat: !clamp,
+		})
 		return
 	}
 	if s.UsesVulkan() {
@@ -159,9 +160,8 @@ func (s *Scene3D) DrawGroundItems(m *Mesh, t *Texture, worlds []M4, colors [][4]
 		return
 	}
 	if s.UsesDX11() {
-		for i, world := range worlds {
-			s.submitDX11Model(m, t, world, dx11ModelStyle{tint: colors[i], alphaRef: .5})
-		}
+		s.submitDX11Instances(m, t, worlds, colors,
+			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: .5})
 		return
 	}
 	if s.UsesVulkan() {

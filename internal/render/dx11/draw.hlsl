@@ -37,7 +37,8 @@ cbuffer DrawConstants : register(b0) {
     float lightmapped;
     float tiledDiffuse;
     uint nameDepth;
-    float3 nameDepthPadding;
+    uint useInstances;
+    float2 nameDepthPadding;
     column_major float4x4 world;
     float4 viewDepth;
     float4 lightAmbient;
@@ -53,6 +54,17 @@ cbuffer SkinPalette : register(b1) {
     column_major float4x4 bones[256];
 };
 
+struct Instance {
+    column_major float4x4 transform;
+    column_major float4x4 world;
+    float4 viewDepth;
+    float4 tint;
+};
+
+cbuffer InstanceData : register(b2) {
+    Instance instances[256];
+};
+
 Texture2D diffuse : register(t0);
 Texture2D portraitMask : register(t1);
 Texture2D terrainLight : register(t2);
@@ -61,7 +73,7 @@ Texture2D<float> worldDepth : register(t4);
 SamplerState diffuseSampler : register(s0);
 SamplerState clampSampler : register(s1);
 
-Fragment vertex_main(Vertex vertex) {
+Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
     Fragment output;
     float4 position = vertex.position;
     float3 normal = vertex.normal;
@@ -77,27 +89,37 @@ Fragment vertex_main(Vertex vertex) {
             normal += n * vertex.weights[i];
         }
     }
-    output.position = mul(clipFromObject, position);
+    float4x4 objectToClip = clipFromObject;
+    float4x4 objectToWorld = world;
+    float4 objectViewDepth = viewDepth;
+    float4 instanceTint = float4(1, 1, 1, 1);
+    if (useInstances != 0) {
+        objectToClip = instances[instanceID].transform;
+        objectToWorld = instances[instanceID].world;
+        objectViewDepth = instances[instanceID].viewDepth;
+        instanceTint = instances[instanceID].tint;
+    }
+    output.position = mul(objectToClip, position);
     output.uv = vertex.uv + uvOffset;
     output.uv2 = vertex.uv2;
     output.labelDepth = vertex.labelDepth;
-    output.color = vertex.color;
+    output.color = vertex.color * instanceTint;
     output.flatColor = vertex.flatColor;
     output.worldXZ = vertex.position.xz;
     float diffuseFactor = 1.0;
     if (lit != 0) {
-        float3 worldNormal = mul(world, float4(normal, 0)).xyz;
+        float3 worldNormal = mul(objectToWorld, float4(normal, 0)).xyz;
         float sizeSquared = dot(worldNormal, worldNormal);
         float directional = sizeSquared > 0.0 ? dot(worldNormal * rsqrt(sizeSquared), lightAmbient.xyz) : 0.0;
         diffuseFactor = saturate(lightAmbient.w + max(0.0, directional));
     }
-    output.scene = float3(diffuseFactor, dot(viewDepth, position), dot(clipPlane, mul(world, position)));
+    output.scene = float3(diffuseFactor, dot(objectViewDepth, position), dot(clipPlane, mul(objectToWorld, position)));
     return output;
 }
 
 float3 apply_fog(float3 color, float depth) {
     if (fogEnd <= fogStartColor.w) return color;
-    float factor = saturate((fogEnd - depth) / (fogEnd - fogStartColor.w));
+    float factor = saturate((fogEnd - depth) / (max(fogEnd - fogStartColor.w, 0.000001)));
     return lerp(fogStartColor.xyz, color, factor);
 }
 
@@ -127,7 +149,7 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
         return float4(apply_fog(tile, fragment.scene.y), alphaRef < 0.0 ? 1.0 : alpha);
     }
-    float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / tiledDiffuse : fragment.uv;
+    float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / max(tiledDiffuse, 0.000001) : fragment.uv;
     float4 sampleColor = diffuse.Sample(diffuseSampler, uv);
     if (portrait != 0) {
         float2 dx = ddx(fragment.uv);

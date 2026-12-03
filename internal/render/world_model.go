@@ -64,9 +64,8 @@ func (s *Scene3D) WorldMeshHidden(m *Mesh, world M4) bool { return s.meshOcclude
 
 func (s *Scene3D) DrawWorldInstanced(m *Mesh, t *Texture, alphaRef float32) {
 	if s.UsesDX11() {
-		for _, world := range s.dx11Instances {
-			s.DrawVisibleWorldModel(m, t, world, alphaRef)
-		}
+		s.submitDX11Instances(m, t, s.dx11Instances, nil,
+			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, lit: true})
 		return
 	}
 	if s.UsesVulkan() {
@@ -96,9 +95,8 @@ func (s *Scene3D) DrawTranslucentWorldModel(m *Mesh, t *Texture, worlds []M4, li
 		return
 	}
 	if s.UsesDX11() {
-		for _, world := range worlds {
-			s.drawVisibleModel(m, t, world, -1, true, lit)
-		}
+		s.submitDX11Instances(m, t, worlds, nil,
+			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: -1, blend: true, lit: lit})
 		return
 	}
 	if s.UsesVulkan() {

@@ -53,7 +53,7 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 	return m, nil
 }
 
-func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
+func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle, instances []dx11.Instance) error {
 	if mesh == nil || mesh.Count == 0 {
 		return nil
 	}
@@ -65,20 +65,40 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 	if texture != nil && diffuse == nil {
 		return fmt.Errorf("DX11 draw requires a DX11 texture")
 	}
-	if err := device.DrawMesh(native, diffuse, clipFromObject, dx11.MeshStyle{
+	options := dx11.MeshStyle{
 		Scene: nativeDX11Scene(style.scene), Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
-		Repeat:      style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
-		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination, NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
-	}); err != nil {
-		return err
+		TileSize:    style.tileSize,
+		Repeat:      style.tileSize > 0 || style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
+		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination,
+		NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
 	}
-	drawCalls++
+	if len(style.instances) == 0 {
+		if err := device.DrawMesh(native, diffuse, clipFromObject, options); err != nil {
+			return err
+		}
+		drawCalls++
+		return nil
+	}
+	for start := 0; start < len(style.instances); start += dx11.MaxInstances {
+		batch := style.instances[start:min(start+dx11.MaxInstances, len(style.instances))]
+		options.Instances = instances[:len(batch)]
+		for i, instance := range batch {
+			options.Instances[i] = dx11.Instance{
+				Transform: instance.transform, World: instance.world, ViewDepth: instance.viewDepth, Tint: instance.tint,
+			}
+		}
+		if err := device.DrawMesh(native, diffuse, clipFromObject, options); err != nil {
+			return err
+		}
+		drawCalls++
+	}
 	return nil
 }
 
 // NewDX11Scene3D uses the common camera and model submission path.
 func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var terrainRanges []dx11.IndexRange
+	var instances [dx11.MaxInstances]dx11.Instance
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
 		dx11Clear:    device.ClearColor,
@@ -104,7 +124,7 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 			return nil
 		},
 		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, style dx11ModelStyle) error {
-			return drawDX11Mesh(device, mesh, texture, clipFromObject, style)
+			return drawDX11Mesh(device, mesh, texture, clipFromObject, style, instances[:])
 		},
 	}
 }
