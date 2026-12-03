@@ -78,6 +78,7 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 		Repeat:      style.tileSize > 0 || style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
 		EffectBlend: style.effect, EffectSource: style.effectSource, EffectDestination: style.effectDestination,
 		NoDepth: style.noDepth, UVOffset: style.uvOffset, Lightmap: dx11Texture(style.lightmap),
+		Reflection: dx11Texture(style.reflection), ReflectionWeight: style.reflectionWeight,
 	}
 	if len(style.instances) == 0 {
 		if err := device.DrawMesh(native, diffuse, clipFromObject, options); err != nil {
@@ -109,6 +110,17 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 	var instances [dx11.MaxInstances]dx11.Instance
 	return &Scene3D{
 		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11NewWater: func(w, h int) (*WaterTarget, error) {
+			target, err := device.NewTarget(w, h)
+			if err != nil {
+				return nil, err
+			}
+			return &WaterTarget{
+				dx11Capture: target.CaptureScene, dx11Close: target.Close,
+				nativeTexture: &Texture{W: w, H: h, alternate: target.Texture()},
+				width:         int32(w), height: int32(h),
+			}, nil
+		},
 		dx11NewShadow: func() (*ShadowMap, error) {
 			target, err := device.NewTarget(256, 256)
 			if err != nil {

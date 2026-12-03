@@ -257,6 +257,8 @@ type Instance struct {
 const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
+	Reflection                      *Texture
+	ReflectionWeight                float32
 	ShadowMode                      uint32
 	CullBack, PointMip              bool
 	Instances                       []Instance
@@ -290,6 +292,13 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	style.Scene.apply(&constants)
 	constants.shadow_mode = C.UINT(style.ShadowMode)
 	constants.uv_offset = [2]C.float{C.float(style.UVOffset[0]), C.float(style.UVOffset[1])}
+	var reflection *C.ID3D11ShaderResourceView
+	if style.Reflection != nil && style.Reflection.view != nil {
+		reflection = style.Reflection.view
+		constants.water_reflect = C.float(style.ReflectionWeight)
+		constants.water_viewport[0] = 1 / C.float(d.native.width)
+		constants.water_viewport[1] = 1 / C.float(d.native.height)
+	}
 	var light *C.ID3D11ShaderResourceView
 	if style.Lightmap != nil && style.Lightmap.view != nil {
 		light = style.Lightmap.view
@@ -342,7 +351,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if style.PointMip {
 		pointMip = 1
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances))))
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, diffuse, light, reflection, &constants, blend, repeat, noDepth, source, destination, cullBack, pointMip, instances, C.UINT(len(style.Instances))))
 }
 
 type SpriteStyle struct {

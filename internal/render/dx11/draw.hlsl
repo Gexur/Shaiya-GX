@@ -50,6 +50,9 @@ cbuffer DrawConstants : register(b0) {
     float corpseFade;
     float replaceAlpha;
     uint shadowMode;
+    float3 shadowPadding;
+    float4 waterViewport;
+    float waterReflect;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -72,6 +75,7 @@ Texture2D portraitMask : register(t1);
 Texture2D terrainLight : register(t2);
 Texture2D terrainBlocks : register(t3);
 Texture2D<float> worldDepth : register(t4);
+Texture2D waterReflection : register(t5);
 SamplerState diffuseSampler : register(s0);
 SamplerState clampSampler : register(s1);
 
@@ -194,6 +198,10 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         color.a = tint.a;
     } else {
         if (color.a <= alphaRef) discard;
+    }
+    if (waterReflect > 0.0) {
+        float2 screenUV = fragment.position.xy * waterViewport.xy;
+        color.rgb = lerp(color.rgb, waterReflection.Sample(clampSampler, screenUV).rgb, waterReflect);
     }
     color.rgb = apply_fog(color.rgb * fragment.scene.x, fragment.scene.y);
     return color;

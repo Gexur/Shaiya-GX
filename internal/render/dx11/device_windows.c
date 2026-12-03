@@ -260,23 +260,23 @@ HRESULT gx_dx11_new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *ta
     return S_OK;
 }
 
-HRESULT gx_dx11_begin_capture(GXDX11 *dx, const GXDX11Target *target, GXDX11Capture *capture) {
+HRESULT gx_dx11_begin_capture(GXDX11 *dx, const GXDX11Target *target, GXDX11Capture *capture, BOOL reverse, const float *clear) {
     if (!target->color || target->color == dx->target) return E_INVALIDARG;
     capture->target = dx->target;
     capture->depth = dx->depth;
     capture->width = dx->width;
     capture->height = dx->height;
     capture->reverse_depth = dx->reverse_depth;
-    dx->reverse_depth = FALSE;
+    dx->reverse_depth = reverse;
     dx->target = target->color;
     dx->depth = target->depth;
     dx->width = target->width;
     dx->height = target->height;
 
     // The previous pass can still have this target bound for sampling.
-    ID3D11ShaderResourceView *empty[5] = {0};
+    ID3D11ShaderResourceView *empty[6] = {0};
     ID3D11DeviceContext_PSSetShaderResources(dx->context, 0, ARRAYSIZE(empty), empty);
-    return gx_dx11_clear(dx, 0, 0, 0, 1);
+    return gx_dx11_clear(dx, clear[0], clear[1], clear[2], clear[3]);
 }
 
 void gx_dx11_end_capture(GXDX11 *dx, const GXDX11Capture *capture) {

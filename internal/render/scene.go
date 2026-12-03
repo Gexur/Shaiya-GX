@@ -23,6 +23,8 @@ type dx11Instance struct {
 }
 
 type dx11ModelStyle struct {
+	reflection                      *Texture
+	reflectionWeight                float32
 	shadowMode                      uint32
 	cullBack                        bool
 	instances                       []dx11Instance
@@ -40,6 +42,7 @@ type dx11ModelStyle struct {
 }
 
 type Scene3D struct {
+	dx11NewWater     func(int, int) (*WaterTarget, error)
 	dx11NewShadow    func() (*ShadowMap, error)
 	dx11Capture      func(int, int, func()) (*Texture, error)
 	dx11InstanceData []dx11Instance
@@ -227,7 +230,14 @@ func (s *Scene3D) DrawSolid(m *Mesh, tint [4]float32) {
 func (s *Scene3D) DrawWater(m *Mesh, t *Texture, tileSize float32, tint [4]float32) {
 	id := Identity()
 	if s.UsesDX11() {
-		s.submitDX11Model(m, t, id, dx11ModelStyle{tint: tint, alphaRef: -1, blend: true, tileSize: max(tileSize, 1)})
+		style := dx11ModelStyle{tint: tint, alphaRef: -1, blend: true, tileSize: max(tileSize, 1)}
+		if target := s.WaterReflection; target != nil && target.Ready() {
+			style.reflection, style.reflectionWeight = target.nativeTexture, .1
+			if s.WaterBelow {
+				style.reflectionWeight = .5
+			}
+		}
+		s.submitDX11Model(m, t, id, style)
 		return
 	}
 	if s.UsesVulkan() {

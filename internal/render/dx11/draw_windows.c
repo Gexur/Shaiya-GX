@@ -141,7 +141,7 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->transform);
     ID3D11DeviceContext_VSSetShader(ctx, dx->vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, dx->pixel_shader, NULL, 0);
-    ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks, NULL};
+    ID3D11ShaderResourceView *resources[] = {texture ? texture : dx->white, mask, light, blocks, NULL, NULL};
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, ARRAYSIZE(resources), resources);
     ID3D11SamplerState *diffuse_sampler = repeat ? dx->wrap_sampler : dx->sampler;
     if (point_mip) diffuse_sampler = dx->point_mip[repeat ? 1 : 0];
@@ -276,7 +276,7 @@ static HRESULT effect_blend(GXDX11 *dx, int source, int destination, ID3D11Blend
 }
 
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
-    UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light,
+    UINT count, ID3D11ShaderResourceView *texture, ID3D11ShaderResourceView *light, ID3D11ShaderResourceView *reflection,
     const GXDX11DrawConstants *constants, int blend, BOOL repeat, BOOL no_depth, int source, int destination, BOOL cull_back, BOOL point_mip, const GXDX11Instance *instances, UINT instance_count) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
     ID3D11BlendState *custom_blend = NULL;
@@ -285,6 +285,7 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
         if (FAILED(hr)) return hr;
     }
     bind_draw(dx, vertex, texture, NULL, light, NULL, !no_depth, blend, repeat, constants, custom_blend, cull_back, point_mip);
+    if (reflection) ID3D11DeviceContext_PSSetShaderResources(dx->context, 5, 1, &reflection);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
     if (!instance_count) {
         ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);

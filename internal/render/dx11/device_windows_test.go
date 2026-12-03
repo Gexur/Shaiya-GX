@@ -298,6 +298,30 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width*3/4, height/2); got != (color.RGBA{G: 255, A: 255}) {
 		t.Fatalf("second streamed mesh pixel = %v, want opaque green", got)
 	}
+	reflection, err := d.NewTarget(width/2, height/2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reflection.Close()
+	if err := reflection.CaptureScene([4]float32{0, 0.75, 0, 1}, false, func() {}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	water := MeshStyle{
+		Tint: [4]float32{1, 1, 1, 1}, AlphaRef: -1, Reflection: reflection.Texture(), ReflectionWeight: 1,
+	}
+	if err := d.DrawMesh(mesh, nil, clipFromObject, water); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{G: 191, A: 255}) {
+		t.Fatalf("reflected pixel = %v, want the green reflection target", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

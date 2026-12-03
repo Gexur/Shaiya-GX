@@ -154,12 +154,21 @@ func (t *Target) Close() { C.gx_dx11_free_target(&t.native) }
 func (t *Target) Texture() *Texture { return &Texture{view: t.native.texture, borrowed: true} }
 
 func (t *Target) Capture(draw func()) error {
+	return t.CaptureScene([4]float32{0, 0, 0, 1}, false, draw)
+}
+
+func (t *Target) CaptureScene(clear [4]float32, reverse bool, draw func()) error {
 	d := t.device
 	if d.native.target == nil || d.native.preview_viewport.Width != 0 {
 		return fmt.Errorf("DX11 capture requires an open device outside a preview viewport")
 	}
 	var capture C.GXDX11Capture
-	if err := check("begin texture capture", C.gx_dx11_begin_capture(&d.native, &t.native, &capture)); err != nil {
+	var reversed C.BOOL
+	if reverse {
+		reversed = 1
+	}
+	color := [4]C.float{C.float(clear[0]), C.float(clear[1]), C.float(clear[2]), C.float(clear[3])}
+	if err := check("begin texture capture", C.gx_dx11_begin_capture(&d.native, &t.native, &capture, reversed, &color[0])); err != nil {
 		return err
 	}
 	defer C.gx_dx11_end_capture(&d.native, &capture)
