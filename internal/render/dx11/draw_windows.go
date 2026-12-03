@@ -9,7 +9,11 @@ import "C"
 import (
 	_ "embed"
 	"fmt"
+	"math/bits"
+	"runtime"
 	"unsafe"
+
+	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 )
 
 //go:embed draw.hlsl
@@ -40,12 +44,59 @@ func (d *Device) initDraw() error {
 	return err
 }
 
-func (d *Device) UploadRGBA(width, height int, pixels []byte) (*Texture, error) {
-	if d.native.swap == nil || !validSize(width, height) || len(pixels) != width*height*4 {
-		return nil, fmt.Errorf("DX11 upload requires an open device and tightly packed RGBA pixels")
+// UploadTexture preserves the authored mip chain and uploads supported BC formats directly.
+func (d *Device) UploadTexture(source img.Texture) (*Texture, error) {
+	chain := source.DDS
+	if chain == nil && source.RGBA != nil {
+		rgba := source.RGBA
+		chain = &img.DDS{W: rgba.W, H: rgba.H, Levels: [][]byte{rgba.Pix}}
+	}
+	if d.native.swap == nil || chain == nil || !validSize(chain.W, chain.H) ||
+		len(chain.Levels) == 0 || len(chain.Levels) > bits.Len(uint(max(chain.W, chain.H))) {
+		return nil, fmt.Errorf("DX11 upload requires an open device and a valid mip chain")
+	}
+	format := C.DXGI_FORMAT(C.DXGI_FORMAT_R8G8B8A8_UNORM)
+	blockBytes := 0
+	switch chain.Format {
+	case img.FormatRGBA:
+	case img.FormatDXT1:
+		format, blockBytes = C.DXGI_FORMAT_BC1_UNORM, 8
+	case img.FormatDXT3:
+		format, blockBytes = C.DXGI_FORMAT_BC2_UNORM, 16
+	case img.FormatDXT5:
+		format, blockBytes = C.DXGI_FORMAT_BC3_UNORM, 16
+	default:
+		return nil, fmt.Errorf("DX11 unsupported texture format %d", chain.Format)
+	}
+	decode := blockBytes != 0 && (chain.W%4 != 0 || chain.H%4 != 0)
+	if decode {
+		format = C.DXGI_FORMAT_R8G8B8A8_UNORM
+	}
+
+	var pinned runtime.Pinner
+	defer pinned.Unpin()
+	levels := make([]C.D3D11_SUBRESOURCE_DATA, len(chain.Levels))
+	for i, pixels := range chain.Levels {
+		width, height := max(1, chain.W>>i), max(1, chain.H>>i)
+		pitch, rows := width*4, height
+		if decode {
+			var err error
+			pixels, err = chain.LevelRGBA(i)
+			if err != nil {
+				return nil, fmt.Errorf("DX11 decode mip %d: %w", i, err)
+			}
+		} else if blockBytes != 0 {
+			pitch, rows = ((width+3)/4)*blockBytes, (height+3)/4
+		}
+		if len(pixels) != pitch*rows {
+			return nil, fmt.Errorf("DX11 invalid pixel data for mip %d", i)
+		}
+		pinned.Pin(&pixels[0])
+		levels[i].pSysMem = unsafe.Pointer(&pixels[0])
+		levels[i].SysMemPitch = C.UINT(pitch)
 	}
 	texture := new(Texture)
-	result := C.gx_dx11_texture(&d.native, C.UINT(width), C.UINT(height), unsafe.Pointer(&pixels[0]), &texture.view)
+	result := C.gx_dx11_texture(&d.native, C.UINT(chain.W), C.UINT(chain.H), format, C.UINT(len(levels)), &levels[0], &texture.view)
 	if err := check("upload texture", result); err != nil {
 		return nil, err
 	}

@@ -40,7 +40,8 @@ typedef struct {
 } GXDX11Vertex;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
-HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, const void *pixels, ID3D11ShaderResourceView **view);
+HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format, UINT levels,
+    const D3D11_SUBRESOURCE_DATA *source, ID3D11ShaderResourceView **view);
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
 HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count,
     const UINT *indices, UINT index_count, ID3D11Buffer **vertex, ID3D11Buffer **index);

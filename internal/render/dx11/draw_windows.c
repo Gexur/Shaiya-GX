@@ -61,15 +61,15 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     return hr;
 }
 
-HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, const void *pixels, ID3D11ShaderResourceView **view) {
+HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format, UINT levels,
+    const D3D11_SUBRESOURCE_DATA *source, ID3D11ShaderResourceView **view) {
     const D3D11_TEXTURE2D_DESC desc = {
-        .Width = width, .Height = height, .MipLevels = 1, .ArraySize = 1,
-        .Format = DXGI_FORMAT_R8G8B8A8_UNORM, .SampleDesc = {1, 0},
+        .Width = width, .Height = height, .MipLevels = levels, .ArraySize = 1,
+        .Format = format, .SampleDesc = {1, 0},
         .Usage = D3D11_USAGE_IMMUTABLE, .BindFlags = D3D11_BIND_SHADER_RESOURCE,
     };
-    const D3D11_SUBRESOURCE_DATA source = {.pSysMem = pixels, .SysMemPitch = width * 4};
     ID3D11Texture2D *texture = NULL;
-    HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, &source, &texture);
+    HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, source, &texture);
     if (FAILED(hr)) return hr;
     hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)texture, NULL, view);
     ID3D11Texture2D_Release(texture);
