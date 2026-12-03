@@ -248,6 +248,24 @@ func TestPresentAndResize(t *testing.T) {
 		t.Fatalf("conventional hit-test depth = %v, valid=%t, want .25", got, ok)
 	}
 	d.SetReverseDepth(false)
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	cutout, err := d.UploadTexture(img.Texture{RGBA: &img.RGBA{W: 1, H: 1, Pix: []byte{240, 64, 16, 96}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cutout.Close()
+	if err := d.DrawMesh(mesh, cutout, clipFromObject, MeshStyle{Tint: [4]float32{1, 1, 1, 1}, AlphaRef: .2}); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != (color.RGBA{R: 240, G: 64, B: 16, A: 255}) {
+		t.Fatalf("cutout pixel = %v, want source RGB with opaque frame alpha", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

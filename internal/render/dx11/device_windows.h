@@ -37,6 +37,7 @@ typedef struct {
     ID3D11DepthStencilState *no_depth;
     ID3D11DepthStencilState *read_depth[2];
     ID3D11DepthStencilState *write_depth[2];
+    ID3D11BlendState *opaque;
     ID3D11BlendState *blend[3];
     ID3D11BlendState *effect_blend[11][11];
     UINT vertex_capacity;

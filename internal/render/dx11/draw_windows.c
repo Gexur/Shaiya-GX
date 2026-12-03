@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#define GX_RGB_WRITE (D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE)
+
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors) {
     ID3DBlob *vertex = NULL;
     ID3DBlob *pixel = NULL;
@@ -56,7 +58,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         .BlendEnable = TRUE,
         .SrcBlend = D3D11_BLEND_SRC_ALPHA, .DestBlend = D3D11_BLEND_INV_SRC_ALPHA, .BlendOp = D3D11_BLEND_OP_ADD,
         .SrcBlendAlpha = D3D11_BLEND_ONE, .DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA, .BlendOpAlpha = D3D11_BLEND_OP_ADD,
-        .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
+        .RenderTargetWriteMask = GX_RGB_WRITE,
     }}};
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateSamplerState(dx->device, &sampler, &dx->sampler);
     sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
@@ -78,6 +80,10 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         depth_state.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
         if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->write_depth[i]);
     }
+    // Scene/UI targets are opaque; texture alpha drives blending but must not
+    // replace the target alpha used by screenshots and later blend passes.
+    const D3D11_BLEND_DESC opaque = {.RenderTarget = {{.RenderTargetWriteMask = GX_RGB_WRITE}}};
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBlendState(dx->device, &opaque, &dx->opaque);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBlendState(dx->device, &blend, &dx->blend[0]);
     blend.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
     blend.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
@@ -147,7 +153,7 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
         depth_state = (blend >= 0 || custom_blend) ? dx->read_depth[reversed] : dx->write_depth[reversed];
     }
     ID3D11DeviceContext_OMSetDepthStencilState(ctx, depth_state, 0);
-    ID3D11DeviceContext_OMSetBlendState(ctx, custom_blend ? custom_blend : (blend >= 0 ? dx->blend[blend] : NULL), NULL, UINT_MAX);
+    ID3D11DeviceContext_OMSetBlendState(ctx, custom_blend ? custom_blend : (blend >= 0 ? dx->blend[blend] : dx->opaque), NULL, UINT_MAX);
 }
 
 static HRESULT stream_vertices(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count) {
@@ -241,7 +247,7 @@ static HRESULT effect_blend(GXDX11 *dx, int source, int destination, ID3D11Blend
             .BlendEnable = TRUE,
             .SrcBlend = factors[source], .DestBlend = factors[destination], .BlendOp = D3D11_BLEND_OP_ADD,
             .SrcBlendAlpha = alpha_factor(factors[source]), .DestBlendAlpha = alpha_factor(factors[destination]),
-            .BlendOpAlpha = D3D11_BLEND_OP_ADD, .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
+            .BlendOpAlpha = D3D11_BLEND_OP_ADD, .RenderTargetWriteMask = GX_RGB_WRITE,
         }}};
         HRESULT hr = ID3D11Device_CreateBlendState(dx->device, &desc, cached);
         if (FAILED(hr)) return hr;

@@ -127,6 +127,7 @@ HRESULT gx_dx11_present(GXDX11 *dx, UINT interval) {
 void gx_dx11_close(GXDX11 *dx) {
     release_target(dx);
     if (dx->context) ID3D11DeviceContext_ClearState(dx->context);
+    if (dx->opaque) ID3D11BlendState_Release(dx->opaque);
     for (UINT i = 0; i < ARRAYSIZE(dx->blend); ++i) {
         if (dx->blend[i]) ID3D11BlendState_Release(dx->blend[i]);
     }
