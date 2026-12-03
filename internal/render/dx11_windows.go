@@ -72,7 +72,7 @@ func drawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 		return fmt.Errorf("DX11 draw requires a DX11 texture")
 	}
 	options := dx11.MeshStyle{
-		Scene: nativeDX11Scene(style.scene), Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
+		ShadowMode: style.shadowMode, Scene: nativeDX11Scene(style.scene), Tint: style.tint, AlphaRef: style.alphaRef, Blend: style.blend, Additive: style.additive,
 		TileSize: style.tileSize, CullBack: style.cullBack,
 		PointMip:    texture != nil && texture.dx11World && !texture.vulkanBlendMips,
 		Repeat:      style.tileSize > 0 || style.effectRepeat || (!style.effect && texture != nil && texture.repeat),
@@ -243,8 +243,13 @@ func NewDX11Skinner(device *dx11.Device) *Skinner {
 			if !ok {
 				return fmt.Errorf("DX11 skin draw requires a DX11 mesh")
 			}
+			var shadowMode uint32
+			if state.shadow {
+				shadowMode = 1
+			}
 			if err := device.DrawMesh(native, dx11Texture(texture), transform, dx11.MeshStyle{
-				Scene: nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount, CullBack: !twoSided,
+				ShadowMode: shadowMode,
+				Scene:      nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount, CullBack: !twoSided,
 			}); err != nil {
 				return err
 			}

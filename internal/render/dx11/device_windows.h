@@ -35,6 +35,7 @@ typedef struct {
     ID3D11SamplerState *wrap_sampler;
     ID3D11RasterizerState *raster;
     ID3D11RasterizerState *raster_cull;
+    ID3D11RasterizerState *raster_project[2];
     ID3D11SamplerState *point_mip[2];
     ID3D11DepthStencilState *no_depth;
     ID3D11DepthStencilState *read_depth[2];
@@ -113,6 +114,8 @@ typedef struct {
     float lit;
     float corpse_fade;
     float replace_alpha;
+    UINT shadow_mode;
+    float shadow_padding[3];
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);

@@ -71,6 +71,12 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     raster.CullMode = D3D11_CULL_BACK;
     raster.FrontCounterClockwise = FALSE;
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRasterizerState(dx->device, &raster, &dx->raster_cull);
+    raster.CullMode = D3D11_CULL_NONE;
+    for (UINT i = 0; i < 2 && SUCCEEDED(hr); ++i) {
+        raster.DepthBias = i ? 1 : -1;
+        raster.SlopeScaledDepthBias = i ? 1.0f : -1.0f;
+        hr = ID3D11Device_CreateRasterizerState(dx->device, &raster, &dx->raster_project[i]);
+    }
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->no_depth);
     depth_state.DepthEnable = TRUE;
     for (UINT i = 0; i < 2 && SUCCEEDED(hr); ++i) {
@@ -141,7 +147,9 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     if (point_mip) diffuse_sampler = dx->point_mip[repeat ? 1 : 0];
     ID3D11SamplerState *samplers[] = {diffuse_sampler, dx->sampler};
     ID3D11DeviceContext_PSSetSamplers(ctx, 0, ARRAYSIZE(samplers), samplers);
-    ID3D11DeviceContext_RSSetState(ctx, cull_back ? dx->raster_cull : dx->raster);
+    ID3D11RasterizerState *raster = cull_back ? dx->raster_cull : dx->raster;
+    if (constants->shadow_mode == 2) raster = dx->raster_project[constants->reverse_depth != 0];
+    ID3D11DeviceContext_RSSetState(ctx, raster);
     ID3D11DeviceContext_RSSetViewports(ctx, 1, preview ? &dx->preview_viewport : &viewport);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? depth_view : NULL);
     if (constants->name_depth && !depth) {

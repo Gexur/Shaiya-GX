@@ -143,6 +143,9 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->no_depth) ID3D11DepthStencilState_Release(dx->no_depth);
     if (dx->point_mip[0]) ID3D11SamplerState_Release(dx->point_mip[0]);
     if (dx->point_mip[1]) ID3D11SamplerState_Release(dx->point_mip[1]);
+    for (UINT i = 0; i < 2; ++i) {
+        if (dx->raster_project[i]) ID3D11RasterizerState_Release(dx->raster_project[i]);
+    }
     if (dx->raster_cull) ID3D11RasterizerState_Release(dx->raster_cull);
     if (dx->raster) ID3D11RasterizerState_Release(dx->raster);
     if (dx->wrap_sampler) ID3D11SamplerState_Release(dx->wrap_sampler);

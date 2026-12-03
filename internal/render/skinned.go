@@ -322,6 +322,7 @@ func (k *Skinner) draw(m *SkinMesh, t *Texture, alphaRef float32, twoSided bool)
 		if k.camera.dx11Error == nil {
 			state := k.camera.dx11State(k.uniformWorld, k.uniformView, k.nativeAmbient, true, true)
 			state.corpseFade, state.replaceAlpha = k.nativeFade, true
+			state.shadow = k.camera.Shadow
 			k.camera.dx11Error = k.dx11Draw(m, t, k.uniformVP, state, alphaRef, k.opacity, twoSided)
 		}
 		return

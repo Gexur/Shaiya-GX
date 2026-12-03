@@ -10,6 +10,7 @@ import (
 
 // Scene3D holds the shared 3D program and per-frame camera state.
 type dx11SceneState struct {
+	shadow                                            bool
 	world                                             M4
 	viewDepth, lightAmbient, fogStartColor, clipPlane [4]float32
 	fogEnd, corpseFade                                float32
@@ -22,6 +23,7 @@ type dx11Instance struct {
 }
 
 type dx11ModelStyle struct {
+	shadowMode                      uint32
 	cullBack                        bool
 	instances                       []dx11Instance
 	scene                           dx11SceneState
@@ -718,8 +720,11 @@ func (s *Scene3D) DX11Error() error { return s.dx11Error }
 func (s *Scene3D) submitDX11Model(mesh *Mesh, texture *Texture, world M4, style dx11ModelStyle) {
 	if s.dx11Error == nil {
 		style.noDepth = s.dx11Sky
+		if s.Shadow {
+			style.shadowMode, style.blend = 1, false
+		}
 		view := s.modelView(world)
-		style.scene = s.dx11State(world, view, s.Ambient, style.lit, !style.effect && (style.lit || style.alphaRef >= 0 || style.tileSize > 0 || texture == nil))
+		style.scene = s.dx11State(world, view, s.Ambient, style.lit, !style.effect && (style.lit || style.alphaRef >= 0 || style.shadowMode == 2 || style.tileSize > 0 || texture == nil))
 		style.scene.replaceAlpha = style.replaceAlpha
 		s.dx11Error = s.dx11Model(mesh, texture, view.Mul(s.projection), style)
 	}

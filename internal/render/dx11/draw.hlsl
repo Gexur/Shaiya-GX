@@ -49,6 +49,7 @@ cbuffer DrawConstants : register(b0) {
     float lit;
     float corpseFade;
     float replaceAlpha;
+    uint shadowMode;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -153,6 +154,17 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
     }
     float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / max(tiledDiffuse, 0.000001) : fragment.uv;
     float4 sampleColor = diffuse.Sample(diffuseSampler, uv);
+    if (shadowMode == 1) {
+        if (sampleColor.a <= alphaRef) discard;
+        return float4(1, 1, 1, 1);
+    }
+    if (shadowMode == 2) {
+        if (any(uv < 0) || any(uv > 1)) discard;
+        if (lightmapped != 0 && terrainLight.Sample(clampSampler, fragment.uv2).a <= alphaRef) discard;
+        float alpha = sampleColor.r * tint.a;
+        if (fogEnd > fogStartColor.w) alpha *= saturate((fogEnd - fragment.scene.y) / (fogEnd - fogStartColor.w));
+        return float4(0, 0, 0, alpha);
+    }
     if (portrait != 0) {
         float2 dx = ddx(fragment.uv);
         float2 dy = ddy(fragment.uv);

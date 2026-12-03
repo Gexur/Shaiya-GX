@@ -26,9 +26,6 @@ func (a *App) selfShadowActor() *scene.Character {
 }
 
 func (a *App) drawSelfShadow() {
-	if a.scene3d.UsesDX11() {
-		return
-	}
 	c := a.selfShadowActor()
 	if c == nil {
 		return

@@ -254,6 +254,7 @@ type Instance struct {
 const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
+	ShadowMode                      uint32
 	CullBack, PointMip              bool
 	Instances                       []Instance
 	Scene                           SceneStyle
@@ -284,6 +285,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 		constants.tint[i] = C.float(v)
 	}
 	style.Scene.apply(&constants)
+	constants.shadow_mode = C.UINT(style.ShadowMode)
 	constants.uv_offset = [2]C.float{C.float(style.UVOffset[0]), C.float(style.UVOffset[1])}
 	var light *C.ID3D11ShaderResourceView
 	if style.Lightmap != nil && style.Lightmap.view != nil {
