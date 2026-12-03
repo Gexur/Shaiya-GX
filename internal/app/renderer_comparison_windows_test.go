@@ -23,13 +23,14 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
-// TestWindowsRendererComparison measures completed offscreen frames at a
-// common queue depth of one. Use a fresh process for each API and scene.
+// TestWindowsRendererComparison measures completed offscreen frames or steady
+// frame presentation. Use a fresh process for each API and scene.
 func TestWindowsRendererComparison(t *testing.T) {
 	api, data := os.Getenv("GX_MEASURE_API"), os.Getenv("SHAIYA_DATA")
 	if api == "" || data == "" {
 		t.Skip("set GX_MEASURE_API and SHAIYA_DATA to run the renderer comparison")
 	}
+	present := clientMeasureInt(t, "GX_MEASURE_PRESENT", 0, 0, 1) != 0
 	n := clientMeasureInt(t, "GX_MEASURE_FRAMES", 180, 30, 30000)
 	width := clientMeasureInt(t, "GX_MEASURE_WIDTH", 1280, 320, 3840)
 	height := clientMeasureInt(t, "GX_MEASURE_HEIGHT", 720, 200, 2160)
@@ -49,7 +50,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	t.Setenv("GX_CONFIG_DIR", t.TempDir())
 	win, err := platform.Open(platform.Config{
-		Title: "GX renderer comparison", Width: width, Height: height, Hidden: true,
+		Title: "GX renderer comparison", Width: width, Height: height, Hidden: !present,
 		OpenGL33: api == "opengl", NoClientAPI: api != "opengl",
 	})
 	if err != nil {
@@ -60,7 +61,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 	cfg := Config{ParityCapture: true}
 	clear := [4]float32{0, 0, 0, 1}
 	var draw func(*App) error
-	var finish func() error
+	var finish, drain func() error
 	var adapter string
 	switch api {
 	case "dx11":
@@ -74,10 +75,58 @@ func TestWindowsRendererComparison(t *testing.T) {
 			if err := device.Clear(clear); err != nil {
 				return err
 			}
-			return a.DrawDX11(width, height)
+			if err := a.DrawDX11(width, height); err != nil {
+				return err
+			}
+			if present {
+				return device.Present(false)
+			}
+			return nil
 		}
 		finish = device.Finish
 	case "vulkan":
+		if present {
+			window, err := vulkan.OpenWindow(win.Window, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer window.Close()
+			window.SetVSync(false)
+			device := window.Device()
+			device.EnableTextureBatches()
+			adapter = device.Name()
+			var frames [vulkan.FramesInFlight]*vulkan.Frame
+			defer func() {
+				_ = window.Drain()
+				for _, frame := range frames {
+					if frame != nil {
+						frame.Close()
+					}
+				}
+			}()
+			for i := range frames {
+				frame, err := device.NewFrame(uint32(width), uint32(height), false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				frames[i] = frame
+			}
+			cfg.VulkanFrame = frames[0]
+			slot := 0
+			draw = func(a *App) error {
+				if err := window.WaitForSlot(slot); err != nil {
+					return err
+				}
+				frame := frames[slot]
+				a.SetVulkanFrame(frame, slot)
+				a.Draw(width, height)
+				_, err := window.PresentAsync(width, height, slot, frame, clear)
+				slot = (slot + 1) % len(frames)
+				return err
+			}
+			drain = window.Drain
+			break
+		}
 		device, err := vulkan.Open(false)
 		if err != nil {
 			t.Fatal(err)
@@ -107,6 +156,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 			gl.ClearDepth(1)
 			gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 			a.Draw(width, height)
+			if present {
+				win.SwapBuffers()
+			}
 			return nil
 		}
 		finish = func() error {
@@ -119,6 +171,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 	default:
 		t.Fatalf("unknown GX_MEASURE_API %q", api)
 	}
+	if present && finish != nil {
+		drain, finish = finish, nil
+	}
 	arc, err := archive.OpenDirectory(data)
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +184,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
+	if drain != nil {
+		defer func() { _ = drain() }()
+	}
 	a.gameMenu.Settings = ui.DefaultClientSettings()
 	a.gameMenu.Settings.Glow = glow
 	a.gameMenu.Settings.Details = details
@@ -150,6 +208,9 @@ func TestWindowsRendererComparison(t *testing.T) {
 	cameraFrame := 0
 	step := func() {
 		t.Helper()
+		if present && !win.Poll() {
+			t.Fatal("comparison window closed")
+		}
 		a.Update(&platform.Input{}, width, height, 1.0/60)
 		if actors > 0 || camera == "sweep" {
 			var side float32
@@ -214,6 +275,7 @@ func TestWindowsRendererComparison(t *testing.T) {
 		submission, completionWait = make([]float64, n), make([]float64, n)
 	}
 	msPerTick := 1000 / float64(ticksPerSecond)
+	started := ticks()
 	for i := range values {
 		start := ticks()
 		step()
@@ -228,9 +290,15 @@ func TestWindowsRendererComparison(t *testing.T) {
 			values[i] = float64(ticks()-start) * msPerTick
 		}
 	}
+	if drain != nil {
+		if err := drain(); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("present_calls_per_sec=%.1f (including final GPU drain)", float64(n)*float64(ticksPerSecond)/float64(ticks()-started))
+	}
 	r := clientMeasureSummary(values)
-	t.Logf("api=%s adapter=%q target=%dx%d actors=%d camera=%s glow=%d details=%d aa=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
-		api, adapter, width, height, actors, camera, glow, details, aa, r.Samples, r.P50, r.P95, r.P99, r.Mean)
+	t.Logf("api=%s adapter=%q target=%dx%d actors=%d camera=%s glow=%d details=%d aa=%t present=%t frames=%d p50_ms=%.3f p95_ms=%.3f p99_ms=%.3f mean_ms=%.3f",
+		api, adapter, width, height, actors, camera, glow, details, aa, present, r.Samples, r.P50, r.P95, r.P99, r.Mean)
 	t.Logf("world_draws=%+v", a.wv.draws)
 	if finish != nil {
 		cpu, wait := clientMeasureSummary(submission), clientMeasureSummary(completionWait)
