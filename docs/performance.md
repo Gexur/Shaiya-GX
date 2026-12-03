@@ -1502,7 +1502,9 @@ Linux, RTX 3050, offscreen 1920x1080, medians of six alternating rounds:
 | Field with 200 actors | 2.12 → 1.73 ms | 2.66 → 2.23 ms | 63 MiB |
 | Dungeon, map 15 | 2.37 → 1.60 ms | 3.32 → 2.52 ms | 9 MiB |
 
-Paced walks with streaming on maps 1, 2, 18 and 19 showed no additional frames
-above 16.7 ms and similar p99 and worst frames. Process memory was equal or
-lower. Offscreen captures matched byte for byte. Windows was not measured.
+Paced walks on maps 1, 2, 18 and 19 with background asset loading, as in a
+connected client, had no frame above 16.7 ms in two rounds with either memory
+placement; worst frames were 7 to 16 ms. Walks without background loading, used
+only by offline tools, stall for 40 to 50 ms while terrain mipmaps are built.
+Offscreen captures matched byte for byte. Windows was not measured.
 
