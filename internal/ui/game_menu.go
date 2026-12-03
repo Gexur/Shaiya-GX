@@ -26,7 +26,8 @@ const MenuNone, MenuClose, MenuCharacters, MenuExit, MenuChanged, MenuSave = 0, 
 // controls. These coordinates take precedence over Phoenix's compact menu.
 type GameMenu struct {
 	displayButton              Button
-	api, fps                   listSelector
+	api, fps, screen           listSelector
+	FixedFullscreen            bool // fullscreen keeps the desktop resolution
 	displayScroll              panelScroll
 	displayHover               int
 	displayOpen                bool
@@ -57,6 +58,7 @@ type GameMenu struct {
 // remain visible in their original art until their subsystems are implemented.
 type ClientSettings struct {
 	DisplayMode                               platform.DisplayMode
+	ScreenMode                                platform.ScreenMode
 	Renderer                                  platform.RendererPreference
 	ChatRows                                  [2]int
 	ChatFilters                               uint8 `json:",omitempty"`
@@ -106,7 +108,7 @@ func (c ClientSettings) Valid() bool {
 			return false
 		}
 	}
-	return validFPSLimit(c.FPSLimit) && c.Bindings.Valid() && c.DisplayMode.Valid() && c.Glow >= 0 && c.Glow <= 2 && c.Brightness >= 0 && c.Brightness <= 4 && c.Details >= 0 && c.Details <= 2 && c.VisualDistance >= 0 && c.VisualDistance <= 2 && !math.IsNaN(c.Music) && !math.IsNaN(c.Effects) && c.Music >= 0 && c.Music <= 1 && c.Effects >= 0 && c.Effects <= 1 && !math.IsNaN(c.Ambient) && c.Ambient >= 0 && c.Ambient <= 1 && c.MouseSensitivity >= 0 && c.MouseSensitivity <= 6
+	return validFPSLimit(c.FPSLimit) && c.Bindings.Valid() && c.DisplayMode.Valid() && c.ScreenMode.Valid() && c.Glow >= 0 && c.Glow <= 2 && c.Brightness >= 0 && c.Brightness <= 4 && c.Details >= 0 && c.Details <= 2 && c.VisualDistance >= 0 && c.VisualDistance <= 2 && !math.IsNaN(c.Music) && !math.IsNaN(c.Effects) && c.Music >= 0 && c.Music <= 1 && c.Effects >= 0 && c.Effects <= 1 && !math.IsNaN(c.Ambient) && c.Ambient >= 0 && c.Ambient <= 1 && c.MouseSensitivity >= 0 && c.MouseSensitivity <= 6
 }
 
 func NewGameMenu(t Textures) (*GameMenu, error) {
@@ -139,6 +141,8 @@ func NewGameMenu(t Textures) (*GameMenu, error) {
 	}
 	m.api = newListSelector(m.displayButton, apiRowY)
 	m.fps = newListSelector(m.displayButton, fpsRowY)
+	m.screen = newListSelector(m.displayButton, screenRowY)
+	m.screen.button.OffX, m.screen.popupX = displayButtonX, displayPopupX
 	m.slider, m.check = ld.get("option_graphic_slider.png"), ld.get("chat_check.png")
 	return m, ld.err
 }
@@ -182,6 +186,7 @@ func (m *GameMenu) Open(page MenuPage) {
 	m.displayButton.held = false
 	m.api.reset()
 	m.fps.reset()
+	m.screen.reset()
 	m.displayHover = -1
 	m.displayScroll.dragging = false
 	for i := range m.displayScroll.arrows {
@@ -236,9 +241,10 @@ func (m *GameMenu) controls(w, h int) (int, int, int, int) {
 		b.OffX, b.OffY = positions[i][0], positions[i][1]
 	}
 	m.displayButton.OriginX, m.displayButton.OriginY = x, y
-	m.displayButton.Disabled = len(m.DisplayModes) < 2
+	m.displayButton.Disabled = len(m.DisplayModes) < 2 || m.desktopResolution()
 	m.api.button.OriginX, m.api.button.OriginY = x, y
 	m.fps.button.OriginX, m.fps.button.OriginY = x, y
+	m.screen.button.OriginX, m.screen.button.OriginY = x, y
 	for i := range m.buttons {
 		m.buttons[i].OriginX, m.buttons[i].OriginY = x, y
 		m.buttons[i].OffX, m.buttons[i].OffY = 64, 77+32*i
@@ -346,7 +352,7 @@ func (m *GameMenu) Update(in *platform.Input, w, h int) int {
 			m.Settings.AntiAliasing, m.Settings.MobEffects = defaults.AntiAliasing, defaults.MobEffects
 			m.Settings.Spare = defaults.Spare
 			m.Settings.VSync, m.Settings.FPSLimit = defaults.VSync, defaults.FPSLimit
-			m.Settings.Renderer = defaults.Renderer
+			m.Settings.Renderer, m.Settings.ScreenMode = defaults.Renderer, defaults.ScreenMode
 		}
 		return MenuChanged
 	}
@@ -512,11 +518,13 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 			knob(35, 184+graphicsShift+i*50, float64(v)/float64(limit), 240)
 		}
 		modeLabel := m.Settings.DisplayMode.Label()
-		if modeLabel == "" {
+		if modeLabel == "" || m.desktopResolution() {
 			modeLabel = fmt.Sprintf("%dx%d", w, h)
 		}
 		f.Draw(s, modeLabel, x+displayBoxX+4, y+resolutionY, white, 61)
 		m.displayButton.Draw(s)
+		f.Draw(s, screenModeLabel(m.Settings.ScreenMode), x+displayBoxX+4, y+screenRowY, white, 61)
+		m.screen.button.Draw(s)
 		if platform.RendererConfigurable {
 			m.api.button.Draw(s)
 			f.Draw(s, rendererName(m.Settings.Renderer), x+listBoxX+2, y+apiRowY, white, listBoxWidth-2)
@@ -524,7 +532,7 @@ func (m *GameMenu) Draw(s render.QuadDrawer, f *Font, w, h int, solid ...*render
 		f.Draw(s, fpsLimitLabel(m.Settings.FPSLimit), x+listBoxX+2, y+fpsRowY, white, listBoxWidth-2)
 		m.fps.button.Draw(s)
 		if m.DisplayError != "" {
-			f.Draw(s, m.DisplayError, x+16, y+110, RGBColor(0xffa080), 138)
+			f.Draw(s, m.DisplayError, x+16, y+apiRowY, RGBColor(0xffa080), 130)
 		}
 	case MenuKeys, MenuExtraKeys:
 		first, end := m.bindingRange()

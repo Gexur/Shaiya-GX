@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-// Rendering is always windowed. Kind is retained only to migrate older settings.
+// Kind is retained only to migrate older settings; see ScreenMode.
 type DisplayKind uint8
 
 const (
@@ -123,7 +123,12 @@ func (w *Window) windowWorkarea() (x, y, width, height int) {
 	return
 }
 
+// CurrentDisplayMode is the window's size; zero outside windowed mode, so the
+// saved window resolution is kept.
 func (w *Window) CurrentDisplayMode() DisplayMode {
+	if w.screen != ScreenWindowed {
+		return DisplayMode{}
+	}
 	width, height := w.GetSize()
 	return DisplayMode{Width: width, Height: height}
 }

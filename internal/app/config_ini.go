@@ -167,6 +167,7 @@ var configFields = func() []iniField {
 				s.DisplayMode.Kind = platform.DisplayKind(n)
 				return err
 			}},
+		intField("VIDEO", "SCREEN_MODE", func(s *ui.ClientSettings) *int { return (*int)(&s.ScreenMode) }),
 		levelField("VIDEO", "TEXTURE", func(s *ui.ClientSettings) *int { return &s.Details }),
 		levelField("VIDEO", "RANGE", func(s *ui.ClientSettings) *int { return &s.VisualDistance }),
 		intField("VIDEO", "GLOW_LEVEL", func(s *ui.ClientSettings) *int { return &s.Glow }),

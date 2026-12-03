@@ -14,7 +14,7 @@ The interface is being reconstructed incrementally from original EP5 artwork and
 | Chat | Phoenix geometry, external Tahoma with Unicode fallbacks, channel colours, persistent grey histories, single input row, six-channel picker and original SysMsg messages | Remaining special notices and complete state comparison |
 | Effects | Independently draggable positive/negative strips; 32px icons, 6px gaps, native yellow duration bars and the original white debuff pulse | Full effect categories and all special states |
 | Maps | Native World Map with region previews, ring buttons, expanded-map name, original clock frame with date/seconds and portrait resource text styling and native zone/hover labels, draggable minimap/full map, pan and zoom | Remaining map services and indicator variants |
-| Options | Menu and six subpages; classic glow/brightness/detail/distance sliders, cloak/helmet visibility, audio, mouse, chat, editable hotkeys and monitor resolution selection | Other service controls |
+| Options | Menu and six subpages; classic glow/brightness/detail/distance sliders, cloak/helmet visibility, audio, mouse, chat, editable hotkeys and resolution and screen mode selection | Other service controls |
 | Party/raid | Member frames, invitations, leader and selection flows, member effect icons (`0x50abd0`, packets 0x0C04/0x0C05/0x0C0E/0x0C10), union (raid) portrait/slot menus, create/config window and event notices (`0x47ebe0`, `0x48e050`) | Complete badges and visual variants |
 | Player context | Original classic TipBox frame, SysMsg rows, hover, character/target/party picking, whisper focus and supported inspect/party/trade/duel/guild actions | Follow, personal shops and remaining social windows/services |
 | Quests | Original U button, journal artwork, state icons, seven 31px rows, three scrollbars, selection and confirmed abandonment; NPC dialogs/rewards/progress and the native Quest Goal window | Remaining markers |
@@ -298,19 +298,25 @@ Friendly skill results are sent after the recipient applies the heal. Green numb
 
 ## Display selection
 
-Graphics options list numeric resolutions only. The client always uses a
-resizable window; there are no Window/Fullscreen entries or mode suffixes.
-Common sizes, monitor-advertised sizes and the current custom size remain
-available. Common presets fit the logical work area; a native monitor-size
-choice preserves its requested client size and keeps the title bar reachable.
-Old saved fullscreen resolutions migrate to ordinary window sizes. Resolution
-changes apply on OK, Cancel discards them, and explicit `-w`/`-h` arguments retain
-their startup override. The graphics device remains active while the framebuffer is resized.
+**Resolution** lists numeric sizes only. **Screen**, below it, selects how the
+window occupies its monitor:
 
-VSync retains the fixed startup behavior (enabled); there is no VSync setting.
+| Screen | Behaviour |
+|---|---|
+| Windowed (default) | Resizable decorated window at the selected resolution |
+| Borderless | Covers the desktop without minimizing on focus loss; the resolution selector is disabled |
+| Fullscreen | Uses the selected monitor video mode, or the desktop's when the size is not one. Wayland has no video mode changes, so it always uses the desktop resolution and the selector is disabled |
+
+On Wayland, Borderless and Fullscreen differ only in focus-loss handling, which
+the compositor decides. Returning to Windowed restores the previous window size
+and maximized state. Both settings apply on OK, Cancel discards them, and
+explicit `-w`/`-h` arguments force a window. The choice is saved as
+`SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. The frame limit and VSync
+are in the same panel.
+
 Help remains visible but disabled in the options menu.
-Validation covers window-only transitions, real GL resize/resource preservation
-and graphics settings save/restart with real AA rendering.
+Validation covers the mode transitions on GLFW's headless platform and settings
+save/restart.
 
 ## Antialiasing
 

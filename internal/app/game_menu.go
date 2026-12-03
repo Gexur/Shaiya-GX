@@ -234,7 +234,7 @@ func (a *App) loadClientSettings() {
 	}
 	value.DisplayMode = platform.WindowMode(value.DisplayMode)
 	if a.cfg.OverrideDisplay {
-		value.DisplayMode = platform.DisplayMode{}
+		value.DisplayMode, value.ScreenMode = platform.DisplayMode{}, platform.ScreenWindowed
 	}
 	a.gameMenu.Settings = value
 	a.applyClientSettings()

@@ -48,6 +48,17 @@ func TestDisplayModeRoundTripHeadless(t *testing.T) {
 			t.Fatal("resolution entered fullscreen or resized incorrectly", mode, x, y)
 		}
 	}
+	for _, screen := range []ScreenMode{ScreenBorderless, ScreenFullscreen, ScreenBorderless, ScreenWindowed} {
+		if err = w.ApplyDisplay(DisplayMode{Width: 800, Height: 600}, screen); err != nil {
+			t.Fatal(screen, err)
+		}
+		if (w.GetMonitor() != nil) != (screen != ScreenWindowed) {
+			t.Fatal("screen mode monitor", screen)
+		}
+	}
+	if x, y := w.GetSize(); x != 800 || y != 600 {
+		t.Fatal("window not restored", x, y)
+	}
 	if err = w.ApplyDisplayMode(DisplayMode{Width: 7680, Height: 4320}); err == nil {
 		t.Fatal("unavailable resolution accepted")
 	}

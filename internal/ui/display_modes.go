@@ -13,8 +13,25 @@ func (m *GameMenu) SetDisplayModes(modes []platform.DisplayMode) {
 	m.displayHeld = -1
 }
 func (m *GameMenu) DisplayPopupOpen() bool {
-	return m != nil && m.Page == MenuGraphics && (m.displayOpen || m.api.open || m.fps.open)
+	return m != nil && m.Page == MenuGraphics && (m.displayOpen || m.api.open || m.fps.open || m.screen.open)
 }
+
+// desktopResolution reports that the screen mode leaves no resolution choice.
+func (m *GameMenu) desktopResolution() bool {
+	s := m.Settings.ScreenMode
+	return s == platform.ScreenBorderless || s == platform.ScreenFullscreen && m.FixedFullscreen
+}
+
+func screenModeLabel(s platform.ScreenMode) string {
+	switch s {
+	case platform.ScreenBorderless:
+		return Tr(12401)
+	case platform.ScreenFullscreen:
+		return Tr(12402)
+	}
+	return Tr(12400)
+}
+
 func (m *GameMenu) displaySelected() int {
 	for i, mode := range m.DisplayModes {
 		if mode == m.Settings.DisplayMode {

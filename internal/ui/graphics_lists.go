@@ -9,8 +9,8 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-// Layout of the Display panel: VSync, the frame limit and the graphics API
-// stacked to the right of Resolution. Keep in sync with
+// Layout of the Display panel: the screen mode below Resolution; VSync, the
+// frame limit and the graphics API stacked to their right. Keep in sync with
 // .local/tools/project/patch_option_graphic.py.
 const (
 	graphicsShift                  = 24 // everything below the Display panel
@@ -20,6 +20,7 @@ const (
 	displayPopupY                  = resolutionY + 16
 	vsyncX, vsyncY                 = 233, 77
 	fpsRowY, apiRowY               = 100, 121
+	screenRowY                     = 100
 	listBoxX, listBoxWidth         = 234, 40
 	listButtonX, listPopupX        = 273, 182
 )
@@ -27,11 +28,14 @@ const (
 var (
 	fpsLimits = []int{0, 30, 60, 75, 90, 120, 144, 165, 240}
 	renderers = platform.RendererChoices()
+
+	screenModes = []platform.ScreenMode{platform.ScreenWindowed, platform.ScreenBorderless, platform.ScreenFullscreen}
 )
 
 // listSelector is a drop-down of one right-column row.
 type listSelector struct {
 	button      Button
+	popupX      int
 	popupY      int
 	open        bool
 	hover, held int
@@ -39,7 +43,7 @@ type listSelector struct {
 
 func newListSelector(arrow Button, rowY int) listSelector {
 	arrow.OffX, arrow.OffY = listButtonX, rowY-6
-	return listSelector{button: arrow, popupY: rowY + 16, hover: -1, held: -1}
+	return listSelector{button: arrow, popupX: listPopupX, popupY: rowY + 16, hover: -1, held: -1}
 }
 
 func (l *listSelector) reset() { l.open, l.button.held, l.hover, l.held = false, false, -1, -1 }
@@ -52,7 +56,7 @@ func (l *listSelector) update(in *platform.Input, x, y, rows int) int {
 	if in.HasKey(platform.KeyDown) {
 		l.hover = min(rows-1, l.hover+1)
 	}
-	row := PlayerMenuRowAt(in.MouseX, in.MouseY, x+listPopupX, y+l.popupY, 110, rows)
+	row := PlayerMenuRowAt(in.MouseX, in.MouseY, x+l.popupX, y+l.popupY, 110, rows)
 	if row >= 0 {
 		l.hover = row
 	}
@@ -87,6 +91,7 @@ const (
 	dropResolution = iota
 	dropFPS
 	dropAPI
+	dropScreen
 	dropCount
 )
 
@@ -98,9 +103,11 @@ func (m *GameMenu) dropRects(i, x, y int) (menuRect, menuRect) {
 		box, top, popupX, popupY, rows = listBoxX, m.fps.button.OffY, listPopupX, m.fps.popupY, len(fpsLimits)
 	case dropAPI:
 		box, top, popupX, popupY, rows = listBoxX, m.api.button.OffY, listPopupX, m.api.popupY, len(renderers)
+	case dropScreen:
+		top, popupY, rows = m.screen.button.OffY, m.screen.popupY, len(screenModes)
 	}
 	end := displayButtonX
-	if i != dropResolution {
+	if i != dropResolution && i != dropScreen {
 		end = listButtonX
 	}
 	return menuRect{x + box, y + top, x + end + 20, y + top + 20},
@@ -115,12 +122,14 @@ func (m *GameMenu) openDropdown() int {
 		return dropFPS
 	case m.api.open:
 		return dropAPI
+	case m.screen.open:
+		return dropScreen
 	}
 	return -1
 }
 
 func (m *GameMenu) closeDropdowns() {
-	m.displayOpen, m.fps.open, m.api.open = false, false, false
+	m.displayOpen, m.fps.open, m.api.open, m.screen.open = false, false, false, false
 	m.displayHeld = -1
 	m.displayScroll.dragging = false
 }
@@ -135,13 +144,15 @@ func (m *GameMenu) showDropdown(i int) {
 		m.fps.open, m.fps.hover = true, slices.Index(fpsLimits, m.Settings.FPSLimit)
 	case dropAPI:
 		m.api.open, m.api.hover = true, slices.Index(renderers, m.Settings.Renderer)
+	case dropScreen:
+		m.screen.open, m.screen.hover = true, slices.Index(screenModes, m.Settings.ScreenMode)
 	}
 }
 
 // updateDropdowns opens on press, selects on release and closes as soon as the
 // pointer leaves. It reports whether the lists own this frame's input.
 func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
-	for _, b := range []*Button{&m.displayButton, &m.api.button, &m.fps.button} {
+	for _, b := range []*Button{&m.displayButton, &m.api.button, &m.fps.button, &m.screen.button} {
 		b.Update(in) // hover and pressed art
 	}
 	open := m.openDropdown()
@@ -190,6 +201,11 @@ func (m *GameMenu) updateDropdowns(in *platform.Input, x, y int) (bool, int) {
 			s.Renderer = renderers[row]
 			return true, MenuChanged
 		}
+	case dropScreen:
+		if row := m.screen.update(in, x, y, len(screenModes)); row >= 0 && s.ScreenMode != screenModes[row] {
+			s.ScreenMode, m.DisplayError = screenModes[row], ""
+			return true, MenuChanged
+		}
 	}
 	return true, MenuNone // the open list owns pointer and navigation
 }
@@ -219,7 +235,7 @@ func (m *GameMenu) drawGraphicsLists(s render.QuadDrawer, f *Font, solid *render
 	}
 	draw := func(l *listSelector, labels []string) {
 		if l.open {
-			m.displayPopup.draw(s, f, solid, x+listPopupX, y+l.popupY, 110, labels, l.hover, dropdownHighlight)
+			m.displayPopup.draw(s, f, solid, x+l.popupX, y+l.popupY, 110, labels, l.hover, dropdownHighlight)
 		}
 	}
 	apis := make([]string, len(renderers))
@@ -233,6 +249,11 @@ func (m *GameMenu) drawGraphicsLists(s render.QuadDrawer, f *Font, solid *render
 	for i, v := range fpsLimits {
 		limits[i] = fpsLimitLabel(v)
 	}
+	screens := make([]string, len(screenModes))
+	for i, v := range screenModes {
+		screens[i] = screenModeLabel(v)
+	}
+	draw(&m.screen, screens)
 	draw(&m.api, apis)
 	draw(&m.fps, limits)
 }

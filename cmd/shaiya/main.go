@@ -191,7 +191,8 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		cfg.Volume = 0
 	}
 	cfg.RememberLayout = !windowConfig.Hidden
-	cfg.DisplayModes, cfg.ApplyDisplayMode = win.DisplayModes, win.ApplyDisplayMode
+	cfg.DisplayModes, cfg.ApplyDisplayMode = win.DisplayModes, win.ApplyDisplay
+	cfg.FixedFullscreen = win.FixedFullscreen()
 	cfg.CurrentDisplayMode = win.CurrentDisplayMode
 	cfg.OverrideDisplay = !restoreSize
 	a, err := app.New(cfg, arc)

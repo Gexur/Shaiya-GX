@@ -33,7 +33,8 @@ import (
 type Config struct {
 	DisplayModes       func() []platform.DisplayMode
 	CurrentDisplayMode func() platform.DisplayMode
-	ApplyDisplayMode   func(platform.DisplayMode) error
+	ApplyDisplayMode   func(platform.DisplayMode, platform.ScreenMode) error
+	FixedFullscreen    bool // fullscreen cannot change the resolution
 	SetVSync           func(bool)
 	OverrideDisplay    bool
 	RememberLayout     bool
@@ -102,6 +103,7 @@ type App struct {
 	mapScreens                          map[uint16]string
 	randomLoading                       []string
 	appliedDisplay                      platform.DisplayMode
+	appliedScreen                       platform.ScreenMode
 	displayConfigured                   bool
 	social                              socialView
 	socialUI                            *ui.SocialPanel
@@ -657,6 +659,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if !cfg.ParityCapture {
 		a.loadSavedID()
 	}
+	a.gameMenu.FixedFullscreen = cfg.FixedFullscreen
 	a.loadUILayout()
 	a.loadClientSettings()
 	if a.gameMenu.Settings.DisplayMode == (platform.DisplayMode{}) && cfg.CurrentDisplayMode != nil {

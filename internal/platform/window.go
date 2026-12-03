@@ -20,6 +20,10 @@ type Window struct {
 	rememberSize bool
 	normalSize   windowState
 	maximized    bool
+
+	screen               ScreenMode
+	screenMode           DisplayMode // requested exclusive resolution
+	windowedX, windowedY int
 }
 
 type Config struct {
@@ -111,11 +115,15 @@ func Open(c Config) (*Window, error) {
 		normalSize: windowState{Width: c.Width, Height: c.Height}}
 	if win.rememberSize {
 		w.SetSizeCallback(func(_ *glfw.Window, width, height int) {
-			if w.GetMonitor() == nil && width >= 320 && height >= 240 && w.GetAttrib(glfw.Maximized) == glfw.False && w.GetAttrib(glfw.Iconified) == glfw.False {
+			if win.screen == ScreenWindowed && w.GetMonitor() == nil && width >= 320 && height >= 240 && w.GetAttrib(glfw.Maximized) == glfw.False && w.GetAttrib(glfw.Iconified) == glfw.False {
 				win.normalSize.Width, win.normalSize.Height = width, height
 			}
 		})
-		w.SetMaximizeCallback(func(_ *glfw.Window, maximized bool) { win.maximized = maximized })
+		w.SetMaximizeCallback(func(_ *glfw.Window, maximized bool) {
+			if win.screen == ScreenWindowed {
+				win.maximized = maximized
+			}
+		})
 		if saved.Maximized {
 			w.Maximize()
 			win.maximized = true
