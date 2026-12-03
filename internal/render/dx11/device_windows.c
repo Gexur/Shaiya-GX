@@ -2,6 +2,10 @@
 #include <string.h>
 
 static void release_target(GXDX11 *dx) {
+    if (dx->depth) {
+        ID3D11DepthStencilView_Release(dx->depth);
+        dx->depth = NULL;
+    }
     if (dx->target) {
         ID3D11DeviceContext_OMSetRenderTargets(dx->context, 0, NULL, NULL);
         ID3D11RenderTargetView_Release(dx->target);
@@ -15,6 +19,19 @@ static HRESULT create_target(GXDX11 *dx) {
     if (FAILED(hr)) return hr;
     hr = ID3D11Device_CreateRenderTargetView(dx->device, (ID3D11Resource *)buffer, NULL, &dx->target);
     ID3D11Texture2D_Release(buffer);
+    if (FAILED(hr)) return hr;
+    D3D11_TEXTURE2D_DESC depth_desc = {
+        .Width = dx->width, .Height = dx->height, .MipLevels = 1, .ArraySize = 1,
+        .Format = DXGI_FORMAT_D32_FLOAT, .SampleDesc = {1, 0},
+        .BindFlags = D3D11_BIND_DEPTH_STENCIL,
+    };
+    ID3D11Texture2D *depth = NULL;
+    hr = ID3D11Device_CreateTexture2D(dx->device, &depth_desc, NULL, &depth);
+    if (SUCCEEDED(hr)) {
+        hr = ID3D11Device_CreateDepthStencilView(dx->device, (ID3D11Resource *)depth, NULL, &dx->depth);
+        ID3D11Texture2D_Release(depth);
+    }
+    if (FAILED(hr)) release_target(dx);
     return hr;
 }
 
@@ -45,13 +62,13 @@ HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height) {
     if (factory) IDXGIFactory2_Release(factory);
     if (adapter) IDXGIAdapter_Release(adapter);
     if (dxgi) IDXGIDevice_Release(dxgi);
+    dx->width = width;
+    dx->height = height;
     if (SUCCEEDED(hr)) hr = create_target(dx);
     if (FAILED(hr)) {
         gx_dx11_close(dx);
         return hr;
     }
-    dx->width = width;
-    dx->height = height;
     return S_OK;
 }
 
@@ -69,6 +86,7 @@ HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a) {
     if (!dx->target) return E_FAIL;
     const float color[] = {r, g, b, a};
     ID3D11DeviceContext_ClearRenderTargetView(dx->context, dx->target, color);
+    ID3D11DeviceContext_ClearDepthStencilView(dx->context, dx->depth, D3D11_CLEAR_DEPTH, 1.0f, 0);
     return S_OK;
 }
 
@@ -79,8 +97,48 @@ HRESULT gx_dx11_present(GXDX11 *dx, UINT interval) {
 
 void gx_dx11_close(GXDX11 *dx) {
     release_target(dx);
+    if (dx->context) ID3D11DeviceContext_ClearState(dx->context);
+    if (dx->blend) ID3D11BlendState_Release(dx->blend);
+    if (dx->no_depth) ID3D11DepthStencilState_Release(dx->no_depth);
+    if (dx->raster) ID3D11RasterizerState_Release(dx->raster);
+    if (dx->sampler) ID3D11SamplerState_Release(dx->sampler);
+    if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
+    if (dx->layout) ID3D11InputLayout_Release(dx->layout);
+    if (dx->pixel_shader) ID3D11PixelShader_Release(dx->pixel_shader);
+    if (dx->vertex_shader) ID3D11VertexShader_Release(dx->vertex_shader);
     if (dx->swap) IDXGISwapChain1_Release(dx->swap);
     if (dx->context) ID3D11DeviceContext_Release(dx->context);
     if (dx->device) ID3D11Device_Release(dx->device);
     memset(dx, 0, sizeof(*dx));
+}
+
+HRESULT gx_dx11_read(GXDX11 *dx, void *pixels) {
+    if (!dx->target) return E_FAIL;
+    ID3D11Texture2D *buffer = NULL;
+    HRESULT hr = IDXGISwapChain1_GetBuffer(dx->swap, 0, &IID_ID3D11Texture2D, (void **)&buffer);
+    if (FAILED(hr)) return hr;
+    D3D11_TEXTURE2D_DESC desc;
+    ID3D11Texture2D_GetDesc(buffer, &desc);
+    desc.Usage = D3D11_USAGE_STAGING;
+    desc.BindFlags = 0;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.MiscFlags = 0;
+
+    ID3D11Texture2D *staging = NULL;
+    hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &staging);
+    if (SUCCEEDED(hr)) {
+        ID3D11DeviceContext_CopyResource(dx->context, (ID3D11Resource *)staging, (ID3D11Resource *)buffer);
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)staging, 0, D3D11_MAP_READ, 0, &mapped);
+        if (SUCCEEDED(hr)) {
+            size_t stride = (size_t)dx->width * 4;
+            for (UINT y = 0; y < dx->height; ++y) {
+                memcpy((char *)pixels + y * stride, (const char *)mapped.pData + (size_t)y * mapped.RowPitch, stride);
+            }
+            ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)staging, 0);
+        }
+        ID3D11Texture2D_Release(staging);
+    }
+    ID3D11Texture2D_Release(buffer);
+    return hr;
 }

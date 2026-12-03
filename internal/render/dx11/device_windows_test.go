@@ -3,6 +3,7 @@
 package dx11
 
 import (
+	"image/color"
 	"runtime"
 	"testing"
 	"unsafe"
@@ -39,6 +40,34 @@ func TestPresentAndResize(t *testing.T) {
 
 	if err := d.Clear([4]float32{0.1, 0.2, 0.4, 1}); err != nil {
 		t.Fatal(err)
+	}
+	texture, err := d.UploadRGBA(1, 1, []byte{16, 192, 64, 255})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer texture.Close()
+	triangle := []Vertex{
+		{Position: [4]float32{-1, -1, 0.25, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{1, -1, 0.25, 1}, Color: [4]float32{1, 1, 1, 1}},
+		{Position: [4]float32{0, 1, 0.25, 1}, Color: [4]float32{1, 1, 1, 1}},
+	}
+	if err := d.Draw(triangle, texture, true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range triangle {
+		triangle[i].Position[2] = 0.75
+		triangle[i].Color[1] = 0
+	}
+	if err := d.Draw(triangle, texture, true); err != nil {
+		t.Fatal(err)
+	}
+	frame, err := d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := color.RGBA{R: 16, G: 192, B: 64, A: 255}
+	if got := frame.RGBAAt(width/2, height/2); got != want {
+		t.Fatalf("center pixel = %v, want %v after depth testing", got, want)
 	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)

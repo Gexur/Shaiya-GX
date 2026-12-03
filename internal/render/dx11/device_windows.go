@@ -9,6 +9,7 @@ import "C"
 
 import (
 	"fmt"
+	"image"
 	"syscall"
 	"unsafe"
 )
@@ -25,6 +26,10 @@ func Open(window unsafe.Pointer, width, height int) (*Device, error) {
 	}
 	d := new(Device)
 	if err := check("initialize device and swap chain", C.gx_dx11_open(&d.native, C.HWND(window), C.UINT(width), C.UINT(height))); err != nil {
+		return nil, err
+	}
+	if err := d.initDraw(); err != nil {
+		d.Close()
 		return nil, err
 	}
 	return d, nil
@@ -57,6 +62,18 @@ func (d *Device) Present(vsync bool) error {
 		interval = 1
 	}
 	return check("present", C.gx_dx11_present(&d.native, interval))
+}
+
+// Capture reads the back buffer before presentation. It synchronizes with the GPU.
+func (d *Device) Capture() (*image.RGBA, error) {
+	if d.native.target == nil {
+		return nil, fmt.Errorf("DX11 capture requires an open back buffer")
+	}
+	pixels := image.NewRGBA(image.Rect(0, 0, int(d.native.width), int(d.native.height)))
+	if err := check("capture back buffer", C.gx_dx11_read(&d.native, unsafe.Pointer(&pixels.Pix[0]))); err != nil {
+		return nil, err
+	}
+	return pixels, nil
 }
 
 func (d *Device) Close() {

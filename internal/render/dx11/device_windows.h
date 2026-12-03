@@ -10,6 +10,16 @@ typedef struct {
     ID3D11DeviceContext *context;
     IDXGISwapChain1 *swap;
     ID3D11RenderTargetView *target;
+    ID3D11DepthStencilView *depth;
+    ID3D11VertexShader *vertex_shader;
+    ID3D11PixelShader *pixel_shader;
+    ID3D11InputLayout *layout;
+    ID3D11Buffer *vertices;
+    ID3D11SamplerState *sampler;
+    ID3D11RasterizerState *raster;
+    ID3D11DepthStencilState *no_depth;
+    ID3D11BlendState *blend;
+    UINT vertex_capacity;
     DXGI_ADAPTER_DESC adapter;
     UINT width;
     UINT height;
@@ -19,6 +29,20 @@ HRESULT gx_dx11_open(GXDX11 *dx, HWND window, UINT width, UINT height);
 HRESULT gx_dx11_resize(GXDX11 *dx, UINT width, UINT height);
 HRESULT gx_dx11_clear(GXDX11 *dx, float r, float g, float b, float a);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
+HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);
 void gx_dx11_close(GXDX11 *dx);
+
+typedef struct {
+    float position[4];
+    float uv[2];
+    float color[4];
+} GXDX11Vertex;
+
+HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
+HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, const void *pixels, ID3D11ShaderResourceView **view);
+HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count, ID3D11ShaderResourceView *texture, BOOL depth);
+void gx_dx11_release_texture(ID3D11ShaderResourceView *view);
+const char *gx_dx11_blob_text(ID3DBlob *blob);
+void gx_dx11_release_blob(ID3DBlob *blob);
 
 #endif
