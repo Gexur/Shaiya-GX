@@ -67,6 +67,20 @@ func PatchDungeonSky(raw []byte, sky, cloudA, cloudB string) ([]byte, error) {
 	return out, nil
 }
 
+// HasSkyFog reports a dungeon with a sky and no authored fog. Game.exe gives
+// maps 39, 40 and 60 the WLD fog colour and the view preset's range.
+func (w *WLD) HasSkyFog() bool {
+	if !w.Dungeon || w.Sky == "" && w.CloudA == "" && w.CloudB == "" || w.HasDungeonFog() {
+		return false
+	}
+	for _, c := range w.FogColor {
+		if !(c >= 0 && c <= 255) {
+			return false
+		}
+	}
+	return true
+}
+
 // HasDungeonFog distinguishes authored fog from the stock DUN placeholder.
 func (w *WLD) HasDungeonFog() bool {
 	if !w.Dungeon || !(w.FogStart >= 0 && w.FogEnd > w.FogStart) || math.IsInf(float64(w.FogEnd), 0) {

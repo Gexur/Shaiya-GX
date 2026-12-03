@@ -194,11 +194,7 @@ func (w *World) UpdateLayoutEnvironment(assets *Assets, raw []byte, masks map[st
 			w.Sky = LoadSky(assets, layout)
 		}
 	}
-	w.FogColor, w.FogStart, w.FogEnd = render.V3{}, 0, 0
-	if !layout.Dungeon || layout.HasDungeonFog() {
-		w.FogColor = render.V3{layout.FogColor[0] / 255, layout.FogColor[1] / 255, layout.FogColor[2] / 255}
-		w.FogStart, w.FogEnd = layout.FogStart, layout.FogEnd
-	}
+	w.setFog(layout)
 	w.WLD = layout
 	if updateObjects {
 		w.stream.updateLayoutObjects()

@@ -86,10 +86,7 @@ func buildDungeon(a *Assets, w *world.WLD) (*World, error) {
 	if w.Sky != "" || w.CloudA != "" || w.CloudB != "" {
 		out.Sky = LoadSky(a, w)
 	}
-	if w.HasDungeonFog() {
-		out.FogColor = render.V3{w.FogColor[0] / 255, w.FogColor[1] / 255, w.FogColor[2] / 255}
-		out.FogStart, out.FogEnd = w.FogStart, w.FogEnd
-	}
+	out.setFog(w)
 	return out, nil
 }
 

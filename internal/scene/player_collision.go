@@ -24,10 +24,7 @@ func renderVec(v collision.Vec) render.V3 {
 // LoadWorldPhysics prepares the CPU map without creating graphics resources.
 func LoadWorldPhysics(assets *Assets, layout *world.WLD) (*World, error) {
 	w := &World{WLD: layout, cameraFromPhysics: true}
-	if !layout.Dungeon || layout.HasDungeonFog() {
-		w.FogColor = render.V3(layout.FogColor).Scale(1.0 / 255)
-		w.FogStart, w.FogEnd = layout.FogStart, layout.FogEnd
-	}
+	w.setFog(layout)
 	if !layout.Dungeon {
 		if !w.heightsOnly() {
 			return nil, fmt.Errorf("field %s: invalid height grid", layout.Layout)

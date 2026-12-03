@@ -158,7 +158,9 @@ that shaders or asset geometry are the bottleneck.
 ## Dungeon visibility and fog
 
 DUN worlds use authored WLD fog when available. The stock placeholder keeps fog
-disabled while retaining the WLD distance for the projection far plane. Field
+disabled while retaining the WLD distance for the projection far plane. A dungeon
+with a sky and no authored fog uses its WLD colour with the original view ranges:
+150–200, 200–300 or 200–400. Field
 and underwater rendering retain their existing settings.
 
 The old eager dungeon path submitted every DG fragment and every MAni/SMOD/VAni

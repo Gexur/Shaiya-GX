@@ -872,7 +872,8 @@ func (a *App) drawWorldView(w, h int) {
 		forward = forward.Scale(20 / forward.Len())
 	}
 	v.weather.update(a.weatherForView(), float32(a.frameDT), eye.Add(forward).Add(render.V3{0, 15, 0}))
-	weatherColor, weatherNear, weatherFar := v.weather.fog(v.world.FogColor, v.world.FogStart*distanceScale, v.world.FogEnd*distanceScale)
+	fogStart, fogEnd := v.world.FogRange(settings.VisualDistance, distanceScale)
+	weatherColor, weatherNear, weatherFar := v.weather.fog(v.world.FogColor, fogStart, fogEnd)
 	s.FogColor, s.FogStart, s.FogEnd = weatherColor, weatherNear, weatherFar
 	if v.weather.blend > 0 {
 		s.ClearBackground(weatherColor)
