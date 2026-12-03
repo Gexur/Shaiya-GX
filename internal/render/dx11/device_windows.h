@@ -62,7 +62,7 @@ typedef struct {
     UINT bone_count;
     float uv_offset[2];
     float lightmapped;
-    float reserved;
+    float tiled_diffuse;
 } GXDX11DrawConstants;
 
 HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);

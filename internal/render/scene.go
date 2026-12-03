@@ -18,6 +18,7 @@ type dx11ModelStyle struct {
 	blend, additive, noDepth        bool
 	uvOffset                        [2]float32
 	lightmap                        *Texture
+	tileSize                        float32
 }
 
 type Scene3D struct {
@@ -181,6 +182,10 @@ func (s *Scene3D) End() {
 // DrawSolid draws a static coloured surface with the world's depth and fog.
 func (s *Scene3D) DrawSolid(m *Mesh, tint [4]float32) {
 	id := Identity()
+	if s.UsesDX11() {
+		s.submitDX11Model(m, nil, id, dx11ModelStyle{tint: tint, alphaRef: -1})
+		return
+	}
 	if s.vulkanFrame != nil {
 		s.queueVulkan(m, id, vulkanSceneStyle{mode: 5, alphaRef: -1, tint: tint})
 		return
@@ -198,6 +203,10 @@ func (s *Scene3D) DrawSolid(m *Mesh, tint [4]float32) {
 // alpha blending, fog and read-only scene depth.
 func (s *Scene3D) DrawWater(m *Mesh, t *Texture, tileSize float32, tint [4]float32) {
 	id := Identity()
+	if s.UsesDX11() {
+		s.submitDX11Model(m, t, id, dx11ModelStyle{tint: tint, alphaRef: -1, blend: true, tileSize: max(tileSize, 1)})
+		return
+	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{mode: 6, tile: tileSize, tint: tint, blend: vulkan.MeshAlpha, noDepthWrite: true}
 		style.textures[0] = t
@@ -613,6 +622,10 @@ func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 	if s.Shadow || s.meshOccluded(m, world) {
 		return
 	}
+	if s.UsesDX11() {
+		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true})
+		return
+	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{
 			mode: 9, lit: lit, alphaRef: alphaRef, tint: [4]float32{1, 1, 1, opacity},
@@ -647,6 +660,10 @@ func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 // RGBA tint, alpha blended over the cloth, without writing depth.
 func (s *Scene3D) DrawClothOverlay(m *Mesh, t *Texture, world M4, tint [4]float32) {
 	if s.Shadow || s.meshOccluded(m, world) {
+		return
+	}
+	if s.UsesDX11() {
+		s.DrawUnlitTint(m, t, world, tint, [2]float32{})
 		return
 	}
 	if s.UsesVulkan() {

@@ -164,6 +164,7 @@ func (m *Mesh) Close() {
 }
 
 type MeshStyle struct {
+	TileSize                        float32
 	EffectBlend                     bool
 	EffectSource, EffectDestination int32
 	UVOffset                        [2]float32
@@ -182,7 +183,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if mesh == nil || mesh.vertex == nil || (texture != nil && texture.view == nil) {
 		return fmt.Errorf("DX11 indexed draw requires an open mesh and any supplied texture")
 	}
-	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef), bone_count: C.UINT(style.BoneCount)}
+	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef), bone_count: C.UINT(style.BoneCount), tiled_diffuse: C.float(style.TileSize)}
 	for i, v := range clipFromObject {
 		constants.transform[i] = C.float(v)
 	}

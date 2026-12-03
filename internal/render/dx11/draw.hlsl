@@ -31,7 +31,7 @@ cbuffer DrawConstants : register(b0) {
     uint boneCount;
     float2 uvOffset;
     float lightmapped;
-    float reserved;
+    float tiledDiffuse;
 };
 
 cbuffer SkinPalette : register(b1) {
@@ -81,7 +81,8 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         if (hasLight != 0) tile *= terrainLight.Sample(clampSampler, fragment.uv).rgb;
         return float4(tile, alphaRef < 0.0 ? 1.0 : alpha);
     }
-    float4 sampleColor = diffuse.Sample(diffuseSampler, fragment.uv);
+    float2 uv = tiledDiffuse > 0.0 ? fragment.worldXZ / tiledDiffuse : fragment.uv;
+    float4 sampleColor = diffuse.Sample(diffuseSampler, uv);
     if (portrait != 0) {
         float2 dx = ddx(fragment.uv);
         float2 dy = ddy(fragment.uv);

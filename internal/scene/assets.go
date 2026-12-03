@@ -162,7 +162,7 @@ func (s *Assets) newMesh(vertices []render.Vertex, indices []uint32) *render.Mes
 }
 
 func (s *Assets) newPosedMesh(vertices []render.Vertex, indices []uint32) *render.Mesh {
-	if s.vulkan != nil {
+	if s.alternate != nil || s.vulkan != nil {
 		return s.newMesh(vertices, indices)
 	}
 	mesh := render.NewAnimatedMesh(len(vertices), indices)
@@ -171,6 +171,19 @@ func (s *Assets) newPosedMesh(vertices []render.Vertex, indices []uint32) *rende
 }
 
 func (s *Assets) updatePoseMesh(mesh *render.Mesh, vertices []render.Vertex, indices []uint32) {
+	if s.alternate != nil {
+		replacement, err := s.alternate.mesh(vertices, indices)
+		if err != nil {
+			if s.alternate.err == nil {
+				s.alternate.err = err
+			}
+			return
+		}
+		replacement.CullBack = mesh.CullBack
+		mesh.Delete()
+		*mesh = *replacement
+		return
+	}
 	if s.vulkan == nil {
 		mesh.UpdateVertices(vertices)
 		return

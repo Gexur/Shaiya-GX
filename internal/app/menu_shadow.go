@@ -11,7 +11,7 @@ import (
 // regardless of the Shadow option, so this ignores the settings too. The
 // creation floor has no receivers; it uses the original flat square.
 func (a *App) drawMenuShadow(c *scene.Character, w *scene.World) {
-	if c == nil || w == nil {
+	if c == nil || w == nil || a.scene3d.UsesDX11() {
 		return
 	}
 	if !a.menuShadowAttempted {
