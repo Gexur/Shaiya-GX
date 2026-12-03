@@ -100,8 +100,8 @@ and coexists with enchantment particles. Native `0x42947b` distinguishes fire
 from the other three glows, simulated locally by `0x55d270`. Those local
 particles follow the current item matrix at draw time; transforming their
 births into world space incorrectly leaves them behind during movement. It uses the existing EFT runtime and
-shared resources, advances once across camera passes, and respects concealment,
-weapon-effects visibility and shadow exclusion. Item.SData model selection is
+shared resources, advances once across camera passes, stays on invisible characters (not on spirits
+of the dead), and respects weapon-effects visibility and shadow exclusion. Item.SData model selection is
 sufficient for local, remote and preview characters; no new packet is needed.
 
 The selector formerly named Alpha was incorrectly used for mesh blending.

@@ -59,8 +59,9 @@ Several otherwise opaque clothing textures contain zero alpha, making the body
 nearly disappear. The original pass selects texture-factor alpha instead.
 GX likewise replaces unused material alpha after any authored cutout test. Following visual review, GX uses
 65% opacity, preserving original RGB colors without grayscale or tint. Body,
-equipment, cape and mount share that presentation; weapon glow and shadows are
-suppressed. Source-texture cutouts are tested before ghost opacity. The ghost
+equipment, cape and mount share that presentation; capes fade with the
+body and weapon effects stay visible, while shadows are suppressed. An invisible GM
+sees their own run trail and hears their own footsteps. Source-texture cutouts are tested before ghost opacity. The ghost
 pass retains clockwise front faces and depth writes, so the rear of a head does
 not expose the face through it. Culling/blending state is restored afterward.
 

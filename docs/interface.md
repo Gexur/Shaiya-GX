@@ -212,7 +212,13 @@ ranged release. Wind Spin and Enhance Wind Spin use their dedicated spin sound.
 A direct melee skill's confirmed weapon hit, damage number, and eligible
 target reaction follow the ALT contact markers. One result with two contacts divides
 its damage presentation between them. A lethal hit starts the monster's death
-at first contact.
+at first contact. Health bars wait for the visible contact. A dying monster stays
+targeted, with its name and effects, until its death starts. Flying spells apply
+their damage, number and death on arrival.
+
+Spell effects on a caster or target move with their owner and keep the heading
+they were cast with. Skills with target type 1 or 7 leave their effect in place;
+each recipient's own effect still follows that recipient.
 
 Spell impact audio uses separate target and area selectors. The primary area
 announcement places the cue at the caster or target center. Secondary player
@@ -322,23 +328,10 @@ save/restart.
 
 ## Antialiasing
 
-The former `Color Bit` slot offers **Off** (default), FXAA, TAA and supported
-MSAA levels. Existing settings remain Off; unsupported saved MSAA counts fall
-back to the nearest lower supported count. Colour/depth format support is queried
-separately. Selection previews immediately; OK saves and Cancel restores it.
-
-MSAA resolves scene colour and float depth before glow/UI, including water
-refraction captures. FXAA filters the scene in one pass. TAA uses subpixel Halton
-sampling, camera/depth reprojection, depth rejection and neighbourhood/variance
-clamping, with resets for scene/camera cuts, resize and mode changes. It restores
-stable colour/depth before annotations; HUD/text are not filtered. Visibility
-culling uses the jittered projection, while UI anchors and input rays stay stable.
-FXAA, TAA and supported MSAA have been verified to reload after saving with OK
-and activate their actual rendering resources on a fresh application instance.
-TAA currently has no per-object/skinned motion-vector buffer, so fast animation
-and translucent effects still need broader ghosting evaluation. At 1080p its
-three colour/depth surfaces use about 47.5 MiB; Off allocates no AA surfaces and
-switching Off releases them. Shadows and clipped reflections remain unjittered.
+The **Anti Aliasing** checkbox selects MSAA 4x and is on by default. Off disables
+antialiasing. Changes preview live, OK saves them and Cancel restores them. MSAA
+resolves scene colour and depth before glow and interface drawing; HUD and text
+are not filtered.
 
 ## Water and scene transparency
 
@@ -614,8 +607,10 @@ Blacksmith selectors and action buttons use original EP5 sprites at the existing
 positions: `repair_button3`, `repair_button4`, `rapis_button2` and
 `Btn_Remodeling`. There are no blank button faces with replacement labels.
 Equipment, socketed/new lapis, hammers, lapisias, materials and recreation runes
-share inventory tooltips. Only the required enchantment material uses a muted icon/tooltip hint; lapisias
-are chosen by the player.
+share inventory tooltips. The required enchantment material is suggested with a muted icon and
+a normal item tooltip; lapisias are chosen by the player. The window shows the native
+instructions (SysMsg 5506, 5178 and 5420). Enchant results use 67 and 68 with the level.
+The service menu has a Recreation button.
 
 A read-only server quote provides the current success rate and gold cost.
 Linking and extraction confirmations format original SysMsgTxt 10011/840;
@@ -715,11 +710,12 @@ Floating combat numbers now use the native anchor policy from `0x450a10`:
 players add 1.2 to their logical origin (2.1 above GX feet), while creatures use
 the authored MON height plus native 0.2 headroom (`0x431770`) instead of a fixed
 1.2 offset. Their sampled position
-still detaches from the actor when the number is emitted.
+still detaches from the actor when the number is emitted. Terrain, walls and
+static objects hide numbers and overhead text; characters do not.
 
 Physical bows, crossbows and javelins now use the original arrow/thrown weapon
 models for basic attacks and offensive physical skills. Recipient effects and
-numbers wait for arrival; health still follows the server. See the
+numbers wait for arrival, and health bars follow the visible contact. See the
 [ranged-projectile guide](ranged-projectiles.md).
 
 See [skill targeting and effects](skill-targeting-and-effects.md) for friendly

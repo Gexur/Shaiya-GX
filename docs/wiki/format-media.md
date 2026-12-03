@@ -32,7 +32,7 @@ The outer PNG chunk keeps standard big-endian framing and CRC. [Chunk parser and
 
 *Watermill wood material.*
 
-DDS stores texture properties, pixels and authored mipmaps. GX reads DXT1, DXT2/3, DXT4/5 and supported uncompressed 24/32-bit channel masks. GX uses DDS for 3D materials and effect textures. The importer converts interface DDS to PNG. [DDS reader](../../internal/data/image/dds.go)
+DDS stores texture properties, pixels and authored mipmaps. Model textures without authored mip levels get the missing ones when loaded, as in the original client. GX reads DXT1, DXT2/3, DXT4/5 and supported uncompressed 24/32-bit channel masks. GX uses DDS for 3D materials and effect textures. The importer converts interface DDS to PNG. [DDS reader](../../internal/data/image/dds.go)
 
 `DDS ` at 0, header size at 4, height at 12, width at 16, mip count at 28, pixel-format flags at 80, FourCC at 84, bit count at 88, masks at 92/96/100/104. The supported level payload starts at 128. Block levels use 8 bytes per 4×4 DXT1 block and 16 bytes for DXT2/3/4/5.
 

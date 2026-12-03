@@ -14,7 +14,7 @@ their current count. Successful and failed attempts retain equipment and every
 remaining stack; only an exhausted/missing item clears its own selection.
 Changing service view clears the view's selections.
 
-The only gray hint is the required enhancement material. Lapisias are chosen by
+The only gray hint is the required enhancement material, with a normal tooltip. Lapisias are chosen by
 the player; the window does not suggest one. Success/gold text is not drawn
 permanently in the panel. Link and extract show a fresh server quote in their confirmation. Enhancement
 executes directly and shows its server-quoted success percentage above the

@@ -16,12 +16,13 @@ Shaiya GX contains the Go client and its integrated GX Server (formerly Rapture)
 | `internal/data` | Archive, image, model, animation, world and SData readers |
 | `internal/scene` | Asset caches, actors, map streaming and scene presentation |
 | `internal/render/vulkan` | Vulkan 1.3 device, GPU resources, pass recording and presentation |
+| `internal/render/dx11` | Direct3D 11 device and presentation for Windows |
 | `internal/render` | Scene and UI rendering, shaders and OpenGL reference tests |
 | `internal/ui` | Original interface geometry, widgets and interaction |
 | `internal/app` | Input routing and integration between state and presentation |
 | `internal/audio` | Ogg Vorbis decoding, playback and channel mixing |
 
-One thread owns application state and Vulkan. Network goroutines deliver decoded packets to that thread. The server decides game rules, inventory changes, combat results and persistence. The client predicts movement and presents animations; it does not invent successful outcomes.
+One thread owns application state and the graphics device. Network goroutines deliver decoded packets to that thread. The server decides game rules, inventory changes, combat results and persistence. The client predicts movement and presents animations; it does not invent successful outcomes.
 
 World rendering uses reverse depth. Character previews use conventional depth and restore the surrounding render state. UI capture, portrait composition, world effects and map overlays have separate rendering responsibilities.
 

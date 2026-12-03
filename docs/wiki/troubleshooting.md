@@ -26,8 +26,8 @@ blocking desktop dialog.
 
 ### Graphics startup
 
-The current Linux and Windows clients require a Vulkan 1.3 driver.
-Run `-vk-check` to check device startup and sprite rendering without game
+Linux requires a Vulkan 1.3 driver. Windows tries Vulkan 1.3 first and falls back
+to Direct3D 11. Run `-vk-check` to check device startup and sprite rendering without game
 artwork. In PowerShell, run `& '.\Shaiya GX.exe' -vk-check`.
 
 ## Linking example

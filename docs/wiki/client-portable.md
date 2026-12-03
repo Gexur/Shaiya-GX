@@ -45,8 +45,7 @@ resources are not included in the source repository or GitHub binary archives.
 Both executables can share the same folder and `data/` directory. Keep the included licenses and notices when redistributing. Start GX Server separately, then open the executable for your OS. The client defaults to login address 127.0.0.1:31000; use `-login IP:PORT` and `-world-port PORT` for another server. Fonts are external resources in `data/fonts/`, including lazy Unicode and colour-emoji fallbacks. Preserve that directory and its license files with the data pack. Vorbis decoding is built in. No launcher, Go installation or media tools are needed.
 
 The current Windows source builds default to Vulkan 1.3 and switch to Direct3D 11
-if Vulkan cannot start. The graphics settings offer **Auto**, **Vulkan 1.3** and
-**Direct3D 11**. Save and restart to apply a change. You can also set
+if Vulkan cannot start. There is no in-game selector. To choose one, set
 `RENDERER=AUTO`, `RENDERER=VULKAN` or `RENDERER=DX11` under `[GX]` in
 `CONFIG.INI`, or use the `-renderer` flag for one launch. Explicit modes
 require the chosen API. An existing `RENDERER=OPENGL` entry is treated as
