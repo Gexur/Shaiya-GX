@@ -1,9 +1,7 @@
 -- AI 36: Freezing.
 -- Selection: Mobs.AI = 36; never select this by MobID.
--- No current seed assignment; keep the original case available explicitly.
--- Client reference only: mob 1716, Cryptic the Immortal.
--- Client reference only: mob 1816, Cryptic the Immortal.
--- Client reference only: mob 1977, Freezing Mirage.
+-- Mobs 1716 and 1816: Cryptic the Immortal.
+-- Mob 1977: Freezing Mirage.
 -- First Battle transition is **unconditional** to skill174; later >105 s skill172 transition can
 -- be shadowed
 -- Original behavior is deliberate, including documented anomalies. See README.md.

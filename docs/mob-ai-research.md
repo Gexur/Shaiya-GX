@@ -150,7 +150,7 @@ an apparently declared later phase from executing (see anomalies).
 | 31 | `ZinAlcaria` | 2 | Initial mask5 for>5 s, restore, then engage. Skill58 after>45 s;95 after>105 s; strength2.5 after>90 s for>30 s, then strength1. In GX the increase also ends when the encounter resets. |
 | 32 | `Belizabeth` | 2 | Skill18 after>60 s. After>300 s: enable recovery, interval1000 ms; after>1 s set recovery multiplier .35 and physical-defense .55; after>35 s restore both multipliers to1, disable recovery and reset both clocks. GX also clears the special recovery and defense modifier when the encounter resets. |
 | 33 | `Kirhiross` | 4 | Five successive Battle phases, each>120 s, call `SerChangeRegist(1..5)` with >1 s transition states. These change defensive element codes, not five generic spell immunities; includes speeches24/27/28/29/30. GX restores the template element on reset and reports the selected mob’s AI-controlled element to the client independently of debuffs. |
-| 34 | `CrypticOne` | 2 | After>35 s choose eligible attacking user with highest current HP and skill251. After>240 s open a >45 s hit-count phase; each positive count heals `count*50000` via AddEnergy, then resets that count |
+| 34 | `CrypticOne` | 2 | After>35 s choose eligible attacking user with highest current HP and skill251. After>240 s open a >45 s hit-count phase; each positive count heals `count*50000` via AddEnergy, then resets that count. GX also clears the count on phase exit and encounter reset. |
 | 35 | `Haruhion` | 0 | Skill174 after>30 s and182 after>105 s on independent clocks |
 | 36 | `Freezing` | 0 | First Battle transition is **unconditional** to skill174; later >105 s skill172 transition can be shadowed |
 

@@ -10,6 +10,11 @@
 local machine = require("core.machine")
 local num = require("core.numbers")
 
+local function end_hit_window(ctx)
+    ctx:end_hit_count()
+    ctx:reset_hit_count()
+end
+
 return machine.define({
     id = 34,
     name = "CrypticOne",
@@ -21,6 +26,7 @@ return machine.define({
     states = {
         -- Init: original named phase, preserving transition priority.
         ["Init"] = {
+            enter = end_hit_window,
             transitions = {
                 { to = "Idle" },
             },
@@ -128,9 +134,7 @@ return machine.define({
         },
         -- ResetCheckHitPoint: original named phase, preserving transition priority.
         ["ResetCheckHitPoint"] = {
-            enter = function(ctx, v)
-                ctx:end_hit_count()
-            end,
+            enter = end_hit_window,
             transitions = {
                 { to = "Say1", check = function(ctx, v)
                     v.secondary_clock_ms = num.u32(ctx:time_ms())

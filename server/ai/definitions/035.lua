@@ -1,7 +1,6 @@
 -- AI 35: Haruhion.
 -- Selection: Mobs.AI = 35; never select this by MobID.
--- No current seed assignment; keep the original case available explicitly.
--- Client reference only: mob 1978, Haruhion.
+-- Mob 1978: Haruhion.
 -- Skill174 after>30 s and182 after>105 s on independent clocks
 -- Original behavior is deliberate, including documented anomalies. See README.md.
 

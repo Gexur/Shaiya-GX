@@ -521,6 +521,33 @@ func TestLuaWorldAI32ClearsRecoveryOnEncounterReset(t *testing.T) {
 	}
 }
 
+func TestLuaWorldAI34ClearsHitCountAfterDisengage(t *testing.T) {
+	_, h := luaWorldFixture(t, 34)
+	h.mob.AggroTarget = 99
+	h.mob.aggro = map[uint32]int64{99: 100}
+	eventOK(t, h, "attacked", 99)
+	h.mob.lua.attacked = true
+	for range 255 {
+		h.now = h.now.Add(time.Second)
+		tickMobCombat(h.now, h.players, 64)
+		if h.mob.lua.counting {
+			break
+		}
+	}
+	if !h.mob.lua.counting {
+		t.Fatal("Cryptic One did not start counting hits")
+	}
+	if _, ok := DamageMobFrom(h.mapID, h.mob.ID, 1, 99); !ok || h.mob.lua.hits != 1 {
+		t.Fatal("Cryptic One did not record the incoming hit")
+	}
+	h.players[0].Invisible = true
+	h.now = h.now.Add(time.Second)
+	tickMobCombat(h.now, h.players, 64)
+	if h.mob.lua.counting || h.mob.lua.hits != 0 {
+		t.Fatal("Cryptic One kept the previous encounter's hit count")
+	}
+}
+
 func TestLuaWorldCatalogRunsWithRealPrimitives(t *testing.T) {
 	codes := []uint8{104, 111, 112, 113, 114, 115, 116, 117, 118}
 	for code := uint8(0); code <= 36; code++ {
