@@ -88,6 +88,35 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != want {
 		t.Fatalf("center pixel = %v, want %v after depth testing", got, want)
 	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range triangle {
+		triangle[i].Position[0] -= 2
+		triangle[i].Position[2] = 0.25
+		triangle[i].Color[1] = 1
+		triangle[i].Weights[0] = 1
+	}
+	skin, err := d.UploadMesh(triangle, []uint32{0, 1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer skin.Close()
+	var palette [256][16]float32
+	palette[0] = [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1}
+	if err := d.SetSkinPalette(&palette); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.DrawMesh(skin, texture, clipFromObject, MeshStyle{Tint: [4]float32{1, 1, 1, 1}, BoneCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != want {
+		t.Fatalf("center pixel = %v, want %v after bone translation", got, want)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}
@@ -105,6 +134,7 @@ func TestPresentAndResize(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range triangle {
+		triangle[i].Position[0] += 2
 		triangle[i].Color = [4]float32{1, 1, 1, 1}
 	}
 	if err := d.Draw(triangle, bc1, false); err != nil {

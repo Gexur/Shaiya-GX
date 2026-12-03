@@ -3,6 +3,8 @@ struct Vertex {
     float2 uv : TEXCOORD0;
     float4 color : COLOR0;
     float flatColor : TEXCOORD1;
+    float3 weights : BLENDWEIGHT;
+    uint3 bones : BLENDINDICES;
 };
 
 struct Fragment {
@@ -24,7 +26,11 @@ cbuffer DrawConstants : register(b0) {
     float tileSize;
     float hasLight;
     uint layerBit;
-    float reserved;
+    uint boneCount;
+};
+
+cbuffer SkinPalette : register(b1) {
+    column_major float4x4 bones[256];
 };
 
 Texture2D diffuse : register(t0);
@@ -36,7 +42,17 @@ SamplerState clampSampler : register(s1);
 
 Fragment vertex_main(Vertex vertex) {
     Fragment output;
-    output.position = mul(clipFromObject, vertex.position);
+    float4 position = vertex.position;
+    if (boneCount != 0) {
+        position = 0;
+        [unroll]
+        for (uint i = 0; i < 3; ++i) {
+            uint bone = vertex.bones[i];
+            float4 influence = bone < boneCount ? mul(bones[bone], vertex.position) : vertex.position;
+            position += influence * vertex.weights[i];
+        }
+    }
+    output.position = mul(clipFromObject, position);
     output.uv = vertex.uv;
     output.color = vertex.color;
     output.flatColor = vertex.flatColor;

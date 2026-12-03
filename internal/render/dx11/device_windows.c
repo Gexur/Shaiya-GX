@@ -106,6 +106,7 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->raster) ID3D11RasterizerState_Release(dx->raster);
     if (dx->wrap_sampler) ID3D11SamplerState_Release(dx->wrap_sampler);
     if (dx->sampler) ID3D11SamplerState_Release(dx->sampler);
+    if (dx->palette) ID3D11Buffer_Release(dx->palette);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
     if (dx->layout) ID3D11InputLayout_Release(dx->layout);

@@ -450,7 +450,12 @@ func (s *Assets) skinFile(file string) (*skinPart, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.vulkan != nil {
+	if s.alternate != nil {
+		p.mesh, err = s.alternate.skin(p.vertices, idx)
+		if err != nil {
+			return nil, fmt.Errorf("upload %s: %w", file, err)
+		}
+	} else if s.vulkan != nil {
 		p.mesh, err = render.NewVulkanSkinMesh(s.vulkan.device, p.vertices, idx)
 		if err != nil {
 			return nil, fmt.Errorf("upload %s: %w", file, err)

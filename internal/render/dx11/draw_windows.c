@@ -11,6 +11,8 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(GXDX11Vertex, uv), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(GXDX11Vertex, color), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TEXCOORD", 1, DXGI_FORMAT_R32_FLOAT, 0, offsetof(GXDX11Vertex, flat), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"BLENDWEIGHT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(GXDX11Vertex, weights), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"BLENDINDICES", 0, DXGI_FORMAT_R32G32B32_UINT, 0, offsetof(GXDX11Vertex, bones), D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     HRESULT hr = D3DCompile(shader, length, "gx_draw.hlsl", NULL, NULL, "vertex_main",
         "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vertex, errors);
@@ -69,6 +71,8 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBlendState(dx->device, &blend, &dx->blend[2]);
     const D3D11_BUFFER_DESC constants = {.ByteWidth = sizeof(GXDX11DrawConstants), .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &constants, NULL, &dx->transform);
+    const D3D11_BUFFER_DESC palette = {.ByteWidth = 256 * 16 * sizeof(float), .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &palette, NULL, &dx->palette);
     return hr;
 }
 
@@ -96,6 +100,7 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)dx->transform, 0, NULL, constants, 0, 0);
     ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, &dx->transform);
+    ID3D11DeviceContext_VSSetConstantBuffers(ctx, 1, 1, &dx->palette);
     ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->transform);
     ID3D11DeviceContext_VSSetShader(ctx, dx->vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, dx->pixel_shader, NULL, 0);
@@ -170,6 +175,12 @@ HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count
         *vertex = NULL;
     }
     return hr;
+}
+
+HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices) {
+    if (!dx->palette) return E_FAIL;
+    ID3D11DeviceContext_UpdateSubresource(dx->context, (ID3D11Resource *)dx->palette, 0, NULL, matrices, 0, 0);
+    return S_OK;
 }
 
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,

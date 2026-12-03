@@ -90,6 +90,7 @@ func NewAssets(a *archive.Archive) *Assets {
 }
 
 type alternateAssetDevice struct {
+	skin    func([]render.SkinVertex, []uint32) (*render.SkinMesh, error)
 	mesh    func([]render.Vertex, []uint32) (*render.Mesh, error)
 	texture func(img.Texture, bool) (*render.Texture, error)
 	err     error

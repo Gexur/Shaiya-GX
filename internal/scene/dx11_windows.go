@@ -12,6 +12,9 @@ func NewDX11Assets(arc *archive.Archive, device *dx11.Device, mips img.MipRefere
 	assets := NewAssets(arc)
 	policy := assetDevice{mips: mips}
 	assets.alternate = &alternateAssetDevice{
+		skin: func(vertices []render.SkinVertex, indices []uint32) (*render.SkinMesh, error) {
+			return render.NewDX11SkinMesh(device, vertices, indices)
+		},
 		mesh: func(vertices []render.Vertex, indices []uint32) (*render.Mesh, error) {
 			return render.NewDX11Mesh(device, vertices, indices)
 		},

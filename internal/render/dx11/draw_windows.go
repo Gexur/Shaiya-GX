@@ -25,6 +25,8 @@ type Vertex struct {
 	UV       [2]float32
 	Color    [4]float32
 	Flat     float32
+	Weights  [3]float32
+	Bones    [3]uint32
 }
 
 // Texture is an immutable shader resource owned by its caller.
@@ -161,10 +163,11 @@ func (m *Mesh) Close() {
 }
 
 type MeshStyle struct {
-	Tint     [4]float32
-	AlphaRef float32
-	Blend    bool
-	Repeat   bool
+	Tint      [4]float32
+	AlphaRef  float32
+	Blend     bool
+	Repeat    bool
+	BoneCount uint32
 }
 
 // DrawMesh transforms object positions with a column-major matrix and depth-tests the result.
@@ -172,7 +175,7 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	if mesh == nil || mesh.vertex == nil || texture == nil || texture.view == nil {
 		return fmt.Errorf("DX11 indexed draw requires an open mesh and texture")
 	}
-	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef)}
+	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef), bone_count: C.UINT(style.BoneCount)}
 	for i, v := range clipFromObject {
 		constants.transform[i] = C.float(v)
 	}
@@ -275,4 +278,9 @@ func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 	}
 	return check("draw terrain", C.gx_dx11_draw_terrain(&d.native, mesh.vertex, mesh.index, mesh.count,
 		tile.view, mask.view, lightView, blocksView, &constants, blend, nativeRanges, C.UINT(len(ranges))))
+}
+
+// SetSkinPalette uploads the matrices for subsequent skinned draws.
+func (d *Device) SetSkinPalette(palette *[256][16]float32) error {
+	return check("upload skin palette", C.gx_dx11_palette(&d.native, unsafe.Pointer(palette)))
 }

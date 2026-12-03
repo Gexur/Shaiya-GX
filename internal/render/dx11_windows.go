@@ -146,3 +146,58 @@ func dx11Texture(texture *Texture) *dx11.Texture {
 	native, _ := texture.alternate.(*dx11.Texture)
 	return native
 }
+
+func NewDX11SkinMesh(device *dx11.Device, vertices []SkinVertex, indices []uint32) (*SkinMesh, error) {
+	mesh := &SkinMesh{vertexCount: len(vertices)}
+	if len(vertices) == 0 || len(indices) == 0 {
+		return mesh, nil
+	}
+	payload := make([]dx11.Vertex, len(vertices))
+	for i, vertex := range vertices {
+		bones, weights := vertex.Influences()
+		payload[i] = dx11.Vertex{
+			Position: [4]float32{vertex.Pos[0], vertex.Pos[1], vertex.Pos[2], 1},
+			UV:       vertex.UV,
+			Color:    [4]float32{1, 1, 1, 1},
+			Weights:  weights,
+			Bones:    [3]uint32{uint32(bones[0]), uint32(bones[1]), uint32(bones[2])},
+		}
+	}
+	native, err := device.UploadMesh(payload, indices)
+	if err != nil {
+		return nil, err
+	}
+	mesh.alternate, mesh.Count = native, int32(len(indices))
+	return mesh, nil
+}
+
+func NewDX11Skinner(device *dx11.Device) *Skinner {
+	var palette [MaxBones][16]float32
+	var boneCount uint32
+	return &Skinner{
+		uCrowdBase: -1,
+		dx11Palette: func(matrices []M4) error {
+			boneCount = uint32(len(matrices))
+			for i, matrix := range matrices {
+				palette[i] = matrix
+			}
+			if boneCount == 0 {
+				return nil
+			}
+			return device.SetSkinPalette(&palette)
+		},
+		dx11Draw: func(mesh *SkinMesh, texture *Texture, transform M4, alphaRef, opacity float32, _ bool) error {
+			native, ok := mesh.alternate.(*dx11.Mesh)
+			if !ok {
+				return fmt.Errorf("DX11 skin draw requires a DX11 mesh")
+			}
+			if err := device.DrawMesh(native, dx11Texture(texture), transform, dx11.MeshStyle{
+				Tint: [4]float32{1, 1, 1, opacity}, AlphaRef: alphaRef, Blend: opacity < 1, BoneCount: boneCount,
+			}); err != nil {
+				return err
+			}
+			drawCalls++
+			return nil
+		},
+	}
+}
