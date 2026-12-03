@@ -77,7 +77,6 @@
 5377		"Whisper"
 5381		"Bracelets"
 5383		"Class"
-5384		"Mode"
 5385		"Level"
 5388		"Area"
 5422		"Gender-restricted"

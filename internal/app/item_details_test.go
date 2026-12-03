@@ -542,15 +542,14 @@ func TestWeaponEnchantTooltipUsesDefaultAndServerRulesWithLapis(t *testing.T) {
 func TestItemRestrictionNamesTheFirstFailedRequirement(t *testing.T) {
 	a := inputApp()
 	a.state.SelfID = 1
-	a.msg = text.SysMsg{5383: "Class", 5384: "Mode", 5385: "Level", 5422: "Gender-restricted"}
-	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Level: 10, Mode: 1, Gender: 1}
+	a.msg = text.SysMsg{5383: "Class", 5385: "Level", 5422: "Gender-restricted"}
+	a.state.Slots[0] = proto.CharacterSlot{ID: 1, Level: 10, Gender: 1}
 	for _, tc := range []struct {
 		def  sdata.Item
 		want string
 	}{
-		{sdata.Item{Grow: 3, MinLevel: 20, Special: 64}, "Class"},
-		{sdata.Item{Classes: [6]uint8{1}, Grow: 2, MinLevel: 20, Special: 64}, "Mode"},
-		{sdata.Item{Classes: [6]uint8{1}, Grow: 1, MinLevel: 11, Special: 64}, "Level"},
+		{sdata.Item{MinLevel: 20, Special: 64}, "Class"},
+		{sdata.Item{Classes: [6]uint8{1}, MinLevel: 11, Special: 64}, "Level"},
 		{sdata.Item{Classes: [6]uint8{1}, MinLevel: 10, Special: 64}, "Gender-restricted"},
 		{sdata.Item{Classes: [6]uint8{1}, MinLevel: 10, Special: 65}, ""},
 	} {

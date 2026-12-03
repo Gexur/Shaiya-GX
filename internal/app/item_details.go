@@ -116,19 +116,6 @@ func itemCountryAllows(country, race uint8) bool {
 	}
 }
 
-// itemModeAllows is the native check of Item.Grow against the character mode.
-func itemModeAllows(grow, mode uint8) bool {
-	switch mode {
-	case 0:
-		return grow == 0
-	case 1:
-		return grow <= 1
-	case 2:
-		return grow != 3
-	}
-	return true
-}
-
 // itemClassWarning is the red restriction row of native 0x4a3950: one short
 // SysMsg naming the first requirement the character fails.
 func (a *App) itemClassWarning(def *sdata.Item) (itemDetailLine, bool) {
@@ -143,8 +130,6 @@ func (a *App) itemClassWarning(def *sdata.Item) (itemDetailLine, bool) {
 	switch {
 	case !itemCountryAllows(def.Country, own.Race) || def.Classes[own.Class] == 0:
 		id = 5383 // "Class" also covers the faction and race
-	case !itemModeAllows(def.Grow, own.Mode):
-		id = 5384
 	case own.Level < def.MinLevel:
 		id = 5385
 	case def.Special == 64 && own.Gender == 1 || def.Special == 65 && own.Gender == 0:
