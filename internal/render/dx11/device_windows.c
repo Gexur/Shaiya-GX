@@ -99,8 +99,10 @@ void gx_dx11_close(GXDX11 *dx) {
     release_target(dx);
     if (dx->context) ID3D11DeviceContext_ClearState(dx->context);
     if (dx->blend) ID3D11BlendState_Release(dx->blend);
+    if (dx->read_depth) ID3D11DepthStencilState_Release(dx->read_depth);
     if (dx->no_depth) ID3D11DepthStencilState_Release(dx->no_depth);
     if (dx->raster) ID3D11RasterizerState_Release(dx->raster);
+    if (dx->wrap_sampler) ID3D11SamplerState_Release(dx->wrap_sampler);
     if (dx->sampler) ID3D11SamplerState_Release(dx->sampler);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);

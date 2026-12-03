@@ -10,6 +10,9 @@ import (
 
 // Scene3D holds the shared 3D program and per-frame camera state.
 type Scene3D struct {
+	dx11Model func(*Mesh, *Texture, M4, float32, bool) error
+	dx11Error error
+
 	LimitCrowdUploads     bool
 	coreEffectUploadBytes int
 
@@ -109,7 +112,7 @@ func NewScene3D() (*Scene3D, error) {
 }
 
 // UsesOpenGL33 reports whether this scene uses the compatibility renderer.
-func (s *Scene3D) UsesOpenGL33() bool { return !s.UsesVulkan() && gl.Core33 }
+func (s *Scene3D) UsesOpenGL33() bool { return s.dx11Model == nil && !s.UsesVulkan() && gl.Core33 }
 
 // ResetCrowdUploads starts a new world frame's allowance for effect uploads.
 func (s *Scene3D) ResetCrowdUploads() { s.coreEffectUploadBytes = 0 }
@@ -119,6 +122,9 @@ func (s *Scene3D) ResetCrowdUploads() { s.coreEffectUploadBytes = 0 }
 func (s *Scene3D) Begin() {
 	s.worldUniformsValid = false
 	s.projection = s.depthProjection(s.Proj)
+	if s.dx11Model != nil {
+		return
+	}
 	if s.vulkanFrame != nil {
 		s.vulkanRaster = vulkan.MeshRaster{DepthTest: true, DepthWrite: true, ReverseZ: s.ReverseDepth && !s.Shadow}
 		return
@@ -145,7 +151,7 @@ func (s *Scene3D) Begin() {
 
 // End restores the 2D state.
 func (s *Scene3D) End() {
-	if s.vulkanFrame != nil {
+	if s.dx11Model != nil || s.vulkanFrame != nil {
 		return
 	}
 	gl.Disable(gl.CLIP_DISTANCE0)
@@ -256,6 +262,12 @@ func (s *Scene3D) drawModel(m *Mesh, t *Texture, world M4, alphaRef float32, ble
 }
 
 func (s *Scene3D) drawVisibleModel(m *Mesh, t *Texture, world M4, alphaRef float32, blend, lit bool) {
+	if s.dx11Model != nil {
+		if s.dx11Error == nil {
+			s.dx11Error = s.dx11Model(m, t, s.modelView(world).Mul(s.projection), alphaRef, blend)
+		}
+		return
+	}
 	if s.vulkanFrame != nil {
 		s.drawVulkanModel(m, t, world, alphaRef, blend, lit, false)
 		return

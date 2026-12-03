@@ -12,6 +12,8 @@ struct Fragment {
 
 cbuffer DrawConstants : register(b0) {
     column_major float4x4 clipFromObject;
+    float4 tint;
+    float alphaRef;
 };
 
 Texture2D diffuse : register(t0);
@@ -26,5 +28,7 @@ Fragment vertex_main(Vertex vertex) {
 }
 
 float4 pixel_main(Fragment fragment) : SV_TARGET {
-    return diffuse.Sample(diffuseSampler, fragment.uv) * fragment.color;
+    float4 color = diffuse.Sample(diffuseSampler, fragment.uv) * fragment.color * tint;
+    clip(color.a - alphaRef);
+    return color;
 }

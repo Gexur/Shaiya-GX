@@ -70,7 +70,7 @@ func TestPresentAndResize(t *testing.T) {
 	}
 	defer mesh.Close()
 	clipFromObject := [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.25, 1}
-	if err := d.DrawMesh(mesh, texture, clipFromObject); err != nil {
+	if err := d.DrawMesh(mesh, texture, clipFromObject, MeshStyle{Tint: [4]float32{1, 1, 1, 1}}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range triangle {

@@ -30,7 +30,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     if (vertex) ID3D10Blob_Release(vertex);
     if (pixel) ID3D10Blob_Release(pixel);
 
-    const D3D11_SAMPLER_DESC sampler = {
+    D3D11_SAMPLER_DESC sampler = {
         .Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR,
         .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
         .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
@@ -42,7 +42,7 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
     const D3D11_RASTERIZER_DESC raster = {
         .FillMode = D3D11_FILL_SOLID, .CullMode = D3D11_CULL_NONE, .DepthClipEnable = TRUE,
     };
-    const D3D11_DEPTH_STENCIL_DESC no_depth = {
+    D3D11_DEPTH_STENCIL_DESC depth_state = {
         .DepthEnable = FALSE, .DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO,
         .DepthFunc = D3D11_COMPARISON_ALWAYS,
     };
@@ -53,10 +53,15 @@ HRESULT gx_dx11_init_draw(GXDX11 *dx, const char *shader, size_t length, ID3DBlo
         .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
     }}};
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateSamplerState(dx->device, &sampler, &dx->sampler);
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateSamplerState(dx->device, &sampler, &dx->wrap_sampler);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateRasterizerState(dx->device, &raster, &dx->raster);
-    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &no_depth, &dx->no_depth);
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->no_depth);
+    depth_state.DepthEnable = TRUE;
+    depth_state.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateDepthStencilState(dx->device, &depth_state, &dx->read_depth);
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBlendState(dx->device, &blend, &dx->blend);
-    const D3D11_BUFFER_DESC constants = {.ByteWidth = 16 * sizeof(float), .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
+    const D3D11_BUFFER_DESC constants = {.ByteWidth = sizeof(GXDX11DrawConstants), .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateBuffer(dx->device, &constants, NULL, &dx->transform);
     return hr;
 }
@@ -76,24 +81,28 @@ HRESULT gx_dx11_texture(GXDX11 *dx, UINT width, UINT height, DXGI_FORMAT format,
     return hr;
 }
 
-static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceView *texture, BOOL depth, const float *transform) {
+static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceView *texture, BOOL depth, BOOL blend, BOOL repeat, const GXDX11DrawConstants *constants) {
     ID3D11DeviceContext *ctx = dx->context;
     const UINT stride = sizeof(GXDX11Vertex), offset = 0;
     const D3D11_VIEWPORT viewport = {0, 0, (float)dx->width, (float)dx->height, 0, 1};
     ID3D11DeviceContext_IASetInputLayout(ctx, dx->layout);
     ID3D11DeviceContext_IASetVertexBuffers(ctx, 0, 1, &vertices, &stride, &offset);
     ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)dx->transform, 0, NULL, transform, 0, 0);
+    ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)dx->transform, 0, NULL, constants, 0, 0);
     ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, &dx->transform);
+    ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &dx->transform);
     ID3D11DeviceContext_VSSetShader(ctx, dx->vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(ctx, dx->pixel_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 1, &texture);
-    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 1, &dx->sampler);
+    ID3D11SamplerState *sampler = repeat ? dx->wrap_sampler : dx->sampler;
+    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 1, &sampler);
     ID3D11DeviceContext_RSSetState(ctx, dx->raster);
     ID3D11DeviceContext_RSSetViewports(ctx, 1, &viewport);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? dx->depth : NULL);
-    ID3D11DeviceContext_OMSetDepthStencilState(ctx, depth ? NULL : dx->no_depth, 0);
-    ID3D11DeviceContext_OMSetBlendState(ctx, depth ? NULL : dx->blend, NULL, UINT_MAX);
+    ID3D11DepthStencilState *depth_state = dx->no_depth;
+    if (depth) depth_state = blend ? dx->read_depth : NULL;
+    ID3D11DeviceContext_OMSetDepthStencilState(ctx, depth_state, 0);
+    ID3D11DeviceContext_OMSetBlendState(ctx, blend ? dx->blend : NULL, NULL, UINT_MAX);
 }
 
 HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
@@ -121,8 +130,11 @@ HRESULT gx_dx11_draw(GXDX11 *dx, const GXDX11Vertex *vertices, UINT count,
     memcpy(mapped.pData, vertices, count * sizeof(*vertices));
     ID3D11DeviceContext_Unmap(ctx, (ID3D11Resource *)dx->vertices, 0);
 
-    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    bind_draw(dx, dx->vertices, texture, depth, identity);
+    const GXDX11DrawConstants constants = {
+        .transform = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+        .tint = {1, 1, 1, 1},
+    };
+    bind_draw(dx, dx->vertices, texture, depth, !depth, FALSE, &constants);
     ID3D11DeviceContext_Draw(ctx, count, 0);
     return S_OK;
 }
@@ -148,9 +160,9 @@ HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count
 }
 
 HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
-    UINT count, ID3D11ShaderResourceView *texture, const float *transform) {
+    UINT count, ID3D11ShaderResourceView *texture, const GXDX11DrawConstants *constants, BOOL blend, BOOL repeat) {
     if (!dx->target || !dx->vertex_shader) return E_FAIL;
-    bind_draw(dx, vertex, texture, TRUE, transform);
+    bind_draw(dx, vertex, texture, TRUE, blend, repeat, constants);
     ID3D11DeviceContext_IASetIndexBuffer(dx->context, index, DXGI_FORMAT_R32_UINT, 0);
     ID3D11DeviceContext_DrawIndexed(dx->context, count, 0, 0);
     return S_OK;

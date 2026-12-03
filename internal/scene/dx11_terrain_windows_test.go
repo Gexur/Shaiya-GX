@@ -89,7 +89,12 @@ func TestDX11FieldTerrain(t *testing.T) {
 	if err := device.Clear([4]float32{1, 0, 1, 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := render.DrawDX11Mesh(device, mesh, texture, view.Mul(projection)); err != nil {
+	scene := render.NewDX11Scene3D(device)
+	scene.View, scene.Proj = view, projection
+	scene.Begin()
+	scene.DrawModel(mesh, texture, render.Identity(), 0, false)
+	scene.End()
+	if err := scene.DX11Error(); err != nil {
 		t.Fatal(err)
 	}
 	frame, err := device.Capture()

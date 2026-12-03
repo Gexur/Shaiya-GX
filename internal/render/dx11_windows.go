@@ -50,7 +50,7 @@ func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mes
 }
 
 // DrawDX11Mesh submits an uploaded GX mesh with the scene's transform.
-func DrawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4) error {
+func DrawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4, tint [4]float32, alphaRef float32, blend bool) error {
 	if mesh == nil || mesh.Count == 0 {
 		return nil
 	}
@@ -62,9 +62,21 @@ func DrawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObj
 	if !ok {
 		return fmt.Errorf("DX11 draw requires a DX11 texture")
 	}
-	if err := device.DrawMesh(native, diffuse, clipFromObject); err != nil {
+	if err := device.DrawMesh(native, diffuse, clipFromObject, dx11.MeshStyle{Tint: tint, AlphaRef: alphaRef, Blend: blend, Repeat: texture.repeat}); err != nil {
 		return err
 	}
 	drawCalls++
 	return nil
 }
+
+// NewDX11Scene3D uses the common camera and model submission path.
+func NewDX11Scene3D(device *dx11.Device) *Scene3D {
+	return &Scene3D{
+		LightDir: V3{-1, -1, -1}, Ambient: 128.0 / 255,
+		dx11Model: func(mesh *Mesh, texture *Texture, clipFromObject M4, alphaRef float32, blend bool) error {
+			return DrawDX11Mesh(device, mesh, texture, clipFromObject, [4]float32{1, 1, 1, 1}, alphaRef, blend)
+		},
+	}
+}
+
+func (s *Scene3D) DX11Error() error { return s.dx11Error }

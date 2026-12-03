@@ -159,10 +159,31 @@ func (m *Mesh) Close() {
 	}
 }
 
+type MeshStyle struct {
+	Tint     [4]float32
+	AlphaRef float32
+	Blend    bool
+	Repeat   bool
+}
+
 // DrawMesh transforms object positions with a column-major matrix and depth-tests the result.
-func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float32) error {
+func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float32, style MeshStyle) error {
 	if mesh == nil || mesh.vertex == nil || texture == nil || texture.view == nil {
 		return fmt.Errorf("DX11 indexed draw requires an open mesh and texture")
 	}
-	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, texture.view, (*C.float)(unsafe.Pointer(&clipFromObject[0]))))
+	constants := C.GXDX11DrawConstants{alpha_ref: C.float(style.AlphaRef)}
+	for i, v := range clipFromObject {
+		constants.transform[i] = C.float(v)
+	}
+	for i, v := range style.Tint {
+		constants.tint[i] = C.float(v)
+	}
+	var blend, repeat C.BOOL
+	if style.Blend {
+		blend = 1
+	}
+	if style.Repeat {
+		repeat = 1
+	}
+	return check("draw indexed mesh", C.gx_dx11_draw_mesh(&d.native, mesh.vertex, mesh.index, mesh.count, texture.view, &constants, blend, repeat))
 }
