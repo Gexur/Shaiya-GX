@@ -226,7 +226,7 @@ func (w *World) loadDGAt(a *Assets, layout string, matrix render.M4) error {
 		if b.tex == nil || b.tex.Opaque {
 			for i := 0; i < len(b.indices); i += 3 {
 				tri := [3]render.V3{b.vertices[b.indices[i]].Pos, b.vertices[b.indices[i+1]].Pos, b.vertices[b.indices[i+2]].Pos}
-				if tri[1].Sub(tri[0]).Cross(tri[2].Sub(tri[0])).Len() >= 2 {
+				if tri[1].Sub(tri[0]).Cross(tri[2].Sub(tri[0])).Len() >= minOccluderArea {
 					p.occluders = append(p.occluders, tri)
 				}
 			}

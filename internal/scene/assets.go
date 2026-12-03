@@ -451,7 +451,7 @@ func (u *smodUpload) advance(s *Assets, deadline time.Time) bool {
 		if p.Tex == nil || p.Tex.Opaque {
 			for i := 0; i < len(idx); i += 3 {
 				tri := [3]render.V3{v[idx[i]].Pos, v[idx[i+1]].Pos, v[idx[i+2]].Pos}
-				if triangleArea2(tri) >= 2 {
+				if triangleArea2(tri) >= minOccluderArea {
 					m.occluders = append(m.occluders, tri)
 				}
 			}
@@ -459,8 +459,8 @@ func (u *smodUpload) advance(s *Assets, deadline time.Time) bool {
 		m.Parts = append(m.Parts, p)
 	}
 	sort.Slice(m.occluders, func(i, j int) bool { return triangleArea2(m.occluders[i]) > triangleArea2(m.occluders[j]) })
-	if len(m.occluders) > 32 {
-		m.occluders = append([][3]render.V3(nil), m.occluders[:32]...)
+	if len(m.occluders) > maxModelOccluders {
+		m.occluders = append([][3]render.V3(nil), m.occluders[:maxModelOccluders]...)
 	}
 	m.BoundMin, m.BoundMax = u.lo, u.hi
 	m.center = u.lo.Add(u.hi).Scale(.5)

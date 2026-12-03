@@ -34,6 +34,7 @@ type World struct {
 	dungeonPlan         dungeonDrawPlan
 	occlusion           *render.TerrainOcclusion
 	occlusionRevision   uint64
+	coarse              []coarseTerrain
 	occlusionEye        render.V3
 	water               *waterSurface
 	elapsed             float64
