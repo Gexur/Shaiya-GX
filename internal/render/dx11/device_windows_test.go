@@ -129,6 +129,70 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != want {
 		t.Fatalf("center pixel = %v, want %v after depth testing", got, want)
 	}
+	label := append([]Vertex(nil), triangle...)
+	for i := range label {
+		label[i].Color = [4]float32{1, 0, 0, 1}
+		label[i].Flat, label[i].LabelDepth = 1, .75
+	}
+	checkOccludedLabel := func() {
+		t.Helper()
+		if err := d.DrawSprites(label, texture, nil, SpriteStyle{NameDepth: true}); err != nil {
+			t.Fatal(err)
+		}
+		frame, err := d.Capture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := frame.RGBAAt(width/2, height/2); got != want {
+			t.Fatalf("occluded label changed center pixel to %v from %v", got, want)
+		}
+	}
+	// The source is a different size and uses inverted scene depth.
+	d.SetReverseDepth(true)
+	if err := d.BeginSceneScale(width/2, height/2); err != nil {
+		t.Fatal(err)
+	}
+	if gotW, gotH := d.Size(); gotW != width/2 || gotH != height/2 {
+		t.Fatalf("scaled scene dimensions = %dx%d", gotW, gotH)
+	}
+	clipFromObject[14] = .75
+	if err := d.DrawMesh(mesh, texture, clipFromObject, MeshStyle{Scene: SceneStyle{ReverseDepth: true}, Tint: [4]float32{1, 1, 1, 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.EndSceneScale(); err != nil {
+		t.Fatal(err)
+	}
+	if gotW, gotH := d.Size(); gotW != width || gotH != height {
+		t.Fatalf("restored window dimensions = %dx%d", gotW, gotH)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/2, height/2); got != want {
+		t.Fatalf("scaled scene center pixel = %v, want %v", got, want)
+	}
+	centerDepth, centerValid := d.DepthAt(width/2, height/2, width, height)
+	backgroundDepth, backgroundValid := d.DepthAt(1, 1, width, height)
+	if !centerValid || centerDepth != .25 || !backgroundValid || backgroundDepth != 1 {
+		t.Fatalf("scaled scene depth center=%v/%t background=%v/%t, want .25 and 1", centerDepth, centerValid, backgroundDepth, backgroundValid)
+	}
+	if err := d.RequestHover(0, width/2, height/2); err != nil {
+		t.Fatal(err)
+	}
+	checkOccludedLabel()
+	if got, ready, err := d.PollHover(0); err != nil || !ready || got != .25 {
+		t.Fatalf("scaled hover depth = %v, ready=%t, error=%v, want .25", got, ready, err)
+	}
+	d.SetReverseDepth(false)
+	clipFromObject[14] = .25
+	if err := d.Clear([4]float32{0.1, 0.2, 0.4, 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.DrawMesh(mesh, texture, clipFromObject, MeshStyle{Tint: [4]float32{1, 1, 1, 1}}); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := d.RequestHover(0, width/2, height/2); err != nil {
 		t.Fatal(err)
 	}
@@ -138,21 +202,7 @@ func TestPresentAndResize(t *testing.T) {
 	if got, ready, err := d.PollHover(0); err != nil || !ready || got != .25 {
 		t.Fatalf("hover depth = %v, ready=%t, error=%v, want .25", got, ready, err)
 	}
-	label := append([]Vertex(nil), triangle...)
-	for i := range label {
-		label[i].Color = [4]float32{1, 0, 0, 1}
-		label[i].Flat, label[i].LabelDepth = 1, .75
-	}
-	if err := d.DrawSprites(label, texture, nil, SpriteStyle{NameDepth: true}); err != nil {
-		t.Fatal(err)
-	}
-	frame, err = d.Capture()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := frame.RGBAAt(width/2, height/2); got != want {
-		t.Fatalf("occluded label changed center pixel to %v from %v", got, want)
-	}
+	checkOccludedLabel()
 	previewProjection := clipFromObject
 	previewProjection[14] = .75
 	var drawErr error

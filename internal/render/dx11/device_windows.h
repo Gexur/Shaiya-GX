@@ -15,6 +15,8 @@ typedef struct {
     ID3D11DepthStencilView *preview_depth;
     D3D11_VIEWPORT preview_viewport;
     ID3D11ShaderResourceView *depth_sample;
+    ID3D11ShaderResourceView *scaled_depth_sample;
+    UINT scaled_depth_width, scaled_depth_height;
     ID3D11Texture2D *depth_texture;
     ID3D11Texture2D *depth_pixel;
     ID3D11ComputeShader *sample_depth;
@@ -72,9 +74,12 @@ typedef struct {
     ID3D11RenderTargetView *color;
     ID3D11DepthStencilView *depth;
     ID3D11ShaderResourceView *texture;
+    ID3D11ShaderResourceView *depth_sample;
     UINT width, height;
 } GXDX11Target;
 
+HRESULT gx_dx11_new_scene_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target);
+HRESULT gx_dx11_resolve_scene(GXDX11 *dx, const GXDX11Target *source);
 HRESULT gx_dx11_new_target(GXDX11 *dx, UINT width, UINT height, GXDX11Target *target);
 void gx_dx11_free_target(GXDX11Target *target);
 HRESULT gx_dx11_copy_color(GXDX11 *dx, UINT x, UINT y, UINT width, UINT height, ID3D11ShaderResourceView **copy);
@@ -141,7 +146,8 @@ typedef struct {
     float corpse_fade;
     float replace_alpha;
     UINT shadow_mode;
-    float shadow_padding[3];
+    float name_depth_scale[2];
+    float shadow_padding;
     float water_viewport[4];
     float water_reflect;
     float water_time;

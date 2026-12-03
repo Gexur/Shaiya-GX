@@ -154,7 +154,8 @@ static void bind_draw(GXDX11 *dx, ID3D11Buffer *vertices, ID3D11ShaderResourceVi
     ID3D11DeviceContext_RSSetViewports(ctx, 1, preview ? &dx->preview_viewport : &viewport);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &dx->target, depth ? depth_view : NULL);
     if (constants->name_depth && !depth) {
-        ID3D11DeviceContext_PSSetShaderResources(ctx, 4, 1, &dx->depth_sample);
+        ID3D11ShaderResourceView *world_depth = dx->scaled_depth_sample ? dx->scaled_depth_sample : dx->depth_sample;
+        ID3D11DeviceContext_PSSetShaderResources(ctx, 4, 1, &world_depth);
     }
     ID3D11DepthStencilState *depth_state = dx->no_depth;
     if (depth) {

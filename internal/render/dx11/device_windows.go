@@ -18,6 +18,8 @@ import (
 type Device struct {
 	native         C.GXDX11
 	terrainIndices []uint32
+	sceneTarget    C.GXDX11Target
+	sceneCapture   C.GXDX11Capture
 }
 
 // Open creates a hardware device and a flip-model swap chain for a Win32 HWND.
@@ -55,13 +57,14 @@ func (d *Device) AdapterName() string {
 
 // Resize recreates the back buffer. Skip drawing and resizing while minimized.
 func (d *Device) Resize(width, height int) error {
-	if d.native.swap == nil || !validSize(width, height) {
-		return fmt.Errorf("DX11 resize requires an open device and a valid framebuffer size")
+	if d.native.swap == nil || !validSize(width, height) || d.sceneCapture.target != nil {
+		return fmt.Errorf("DX11 resize requires an open device, no active scene pass and a valid framebuffer size")
 	}
 	return check("resize buffers", C.gx_dx11_resize(&d.native, C.UINT(width), C.UINT(height)))
 }
 
 func (d *Device) Clear(color [4]float32) error {
+	d.native.scaled_depth_sample = nil
 	return check("clear back buffer", C.gx_dx11_clear(&d.native, C.float(color[0]), C.float(color[1]), C.float(color[2]), C.float(color[3])))
 }
 
@@ -91,6 +94,11 @@ func (d *Device) Capture() (*image.RGBA, error) {
 }
 
 func (d *Device) Close() {
+	if d.sceneCapture.target != nil {
+		C.gx_dx11_end_capture(&d.native, &d.sceneCapture)
+		d.sceneCapture = C.GXDX11Capture{}
+	}
+	C.gx_dx11_free_target(&d.sceneTarget)
 	C.gx_dx11_close(&d.native)
 }
 

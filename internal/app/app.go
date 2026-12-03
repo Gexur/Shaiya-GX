@@ -871,7 +871,7 @@ func (a *App) applySceneGlow() {
 	}
 }
 
-func (a *App) drawFrame(w, h int) {
+func (a *App) drawFrame(w, h int) error {
 	a.sprites.InvalidateNameDepth()
 	native := a.scene3d.UsesVulkan()
 	openGL := !native && !a.scene3d.UsesDX11()
@@ -894,11 +894,12 @@ func (a *App) drawFrame(w, h int) {
 	}()
 	if a.loading.active && !a.loading.started {
 		a.drawMapLoading(w, h)
-		return
+		return nil
 	}
 	var msaa *render.MSAATarget
 	var scaled *render.ScaledTarget
 	sw, sh := w, h
+	dx11Scaled := false
 	if native {
 		sw, sh = a.cfg.VulkanFrame.SceneSize()
 	} else if openGL {
@@ -907,6 +908,14 @@ func (a *App) drawFrame(w, h int) {
 			sw, sh = scaledSize(w, h, a.clientSettings().Details)
 		}
 		msaa = a.beginSceneAntialias(sw, sh)
+	} else {
+		sw, sh = scaledSize(w, h, a.clientSettings().Details)
+		dx11Scaled = sw != w || sh != h
+		if dx11Scaled {
+			if err := a.cfg.DX11.BeginSceneScale(sw, sh); err != nil {
+				return err
+			}
+		}
 	}
 	if a.screen == screenLogin || a.screen == screenServers {
 		if ls := a.loginBackdrop(); ls != nil {
@@ -932,9 +941,14 @@ func (a *App) drawFrame(w, h int) {
 			scaled.Resolve()
 		}
 	}
+	if dx11Scaled {
+		if err := a.cfg.DX11.EndSceneScale(); err != nil {
+			return err
+		}
+	}
 	if a.loading.active {
 		a.drawMapLoading(w, h)
-		return
+		return nil
 	}
 	if openGL {
 		a.applySceneGlow()
@@ -948,13 +962,14 @@ func (a *App) drawFrame(w, h int) {
 		a.drawLayoutRegionNames(w, h)
 		a.drawLayoutFPS(w)
 		a.sprites.End()
-		return
+		return nil
 	}
 	uiBefore := render.DrawCalls()
 	a.drawInterface(w, h)
 	if a.screen == screenWorld && a.wv != nil {
 		a.wv.draws.UI = render.DrawCalls() - uiBefore
 	}
+	return nil
 }
 
 func (a *App) drawInterface(w, h int) {

@@ -40,12 +40,18 @@ static HRESULT request(GXDX11 *dx, ID3D11Texture2D **pixel, UINT x, UINT y) {
     }
 
     ID3D11DeviceContext *ctx = dx->context;
+    ID3D11ShaderResourceView *world_depth = dx->depth_sample;
+    if (dx->scaled_depth_sample) {
+        world_depth = dx->scaled_depth_sample;
+        x = ((2 * x + 1) * dx->scaled_depth_width) / (2 * dx->width);
+        y = ((2 * y + 1) * dx->scaled_depth_height) / (2 * dx->height);
+    }
     const UINT coord[4] = {x, y, 0, 0};
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 0, NULL, NULL);
     ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)dx->sample_coordinate, 0, NULL, coord, 0, 0);
     ID3D11DeviceContext_CSSetShader(ctx, dx->sample_depth, NULL, 0);
     ID3D11DeviceContext_CSSetConstantBuffers(ctx, 0, 1, &dx->sample_coordinate);
-    ID3D11DeviceContext_CSSetShaderResources(ctx, 0, 1, &dx->depth_sample);
+    ID3D11DeviceContext_CSSetShaderResources(ctx, 0, 1, &world_depth);
     ID3D11DeviceContext_CSSetUnorderedAccessViews(ctx, 0, 1, &dx->sample_output, NULL);
     ID3D11DeviceContext_Dispatch(ctx, 1, 1, 1);
     ID3D11UnorderedAccessView *no_output = NULL;

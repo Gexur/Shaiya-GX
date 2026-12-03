@@ -422,6 +422,13 @@ func (d *Device) DrawSprites(vertices []Vertex, texture, mask *Texture, style Sp
 	}
 	if style.NameDepth {
 		constants.name_depth = 1
+		constants.name_depth_scale = [2]C.float{1, 1}
+		if d.native.scaled_depth_sample != nil {
+			constants.name_depth_scale = [2]C.float{
+				C.float(d.native.scaled_depth_width) / C.float(d.native.width),
+				C.float(d.native.scaled_depth_height) / C.float(d.native.height),
+			}
+		}
 		if d.native.reverse_depth != 0 {
 			constants.reverse_depth = 1
 		}

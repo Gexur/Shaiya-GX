@@ -125,3 +125,14 @@ HRESULT gx_dx11_glow(GXDX11 *dx, UINT level) {
     fullscreen(dx, dx->glow_inputs[1], dx->target, dx->glow_blend, &constants);
     return S_OK;
 }
+
+
+HRESULT gx_dx11_resolve_scene(GXDX11 *dx, const GXDX11Target *source) {
+    if (!dx->target || !source->depth_sample) return E_INVALIDARG;
+    const PostConstants constants = {0, (float)dx->width, (float)dx->height, 1};
+    fullscreen(dx, source->texture, dx->target, dx->opaque, &constants);
+    dx->scaled_depth_sample = source->depth_sample;
+    dx->scaled_depth_width = source->width;
+    dx->scaled_depth_height = source->height;
+    return S_OK;
+}

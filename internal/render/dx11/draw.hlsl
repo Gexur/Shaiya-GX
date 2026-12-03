@@ -52,7 +52,8 @@ cbuffer DrawConstants : register(b0) {
     float corpseFade;
     float replaceAlpha;
     uint shadowMode;
-    float3 shadowPadding;
+    float2 nameDepthScale;
+    float shadowPadding;
     float4 waterViewport;
     float waterReflect;
     float waterTime;
@@ -188,7 +189,7 @@ float4 pixel_main(Fragment fragment) : SV_TARGET {
         if (1.0 - fragment.scene.w <= threshold) discard;
     }
     if (nameDepth != 0 && fragment.labelDepth >= 0.0) {
-        float sceneDepth = worldDepth.Load(int3((int2)fragment.position.xy, 0));
+        float sceneDepth = worldDepth.Load(int3(int2(fragment.position.xy * nameDepthScale), 0));
         if (reverseDepth != 0) sceneDepth = 1.0 - sceneDepth;
         clip(sceneDepth + 0.000001 - fragment.labelDepth);
     }
