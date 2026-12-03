@@ -43,7 +43,7 @@ EXP-loss protection and mob-gold skills use their own abilities.
 
 ## Battlefield Rune
 
-Ability 48 grants a flat bonus to each PvP kill credited to the buff's owner,
+Ability 47 grants a flat bonus to each PvP kill credited to the buff's owner,
 including shared party credit. A value of 4 adds four to the usual one. If
 several rune buffs are active, the highest bonus applies. The bonus affects the
 PvP kill counter and rank progress. Quest objectives and faction blessing

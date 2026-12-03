@@ -31,6 +31,10 @@ func TestBattlefieldRuneMallUseAndPvPCredit(t *testing.T) {
 	if err != nil || purchase.Result != pointBuyOK || purchase.Cost != 0 || len(s.items) != 1 {
 		t.Fatalf("rune purchase: %+v, items=%v, error=%v", purchase, s.items, err)
 	}
+	def := db.MustDefs().EffectSkill(327, 1)
+	if def == nil || def.AbilityType[0] != 47 || def.AbilityValue[0] != 1 || !def.KeepOnDeath {
+		t.Fatalf("rune definition: %+v", def)
+	}
 	runeItem := s.items[0]
 	if runeItem.Type != 100 || runeItem.TypeID != 255 || runeItem.Count != 1 {
 		t.Fatalf("unexpected rune item: %+v", runeItem)
@@ -56,7 +60,7 @@ func TestBattlefieldRuneMallUseAndPvPCredit(t *testing.T) {
 		t.Fatalf("kill count with +1 rune: %d, want %d", s.char.Kills, initialKills+3)
 	}
 
-	stronger := *db.MustDefs().EffectSkill(327, 1)
+	stronger := *def
 	stronger.AbilityValue[0] = 4
 	buff, ok := s.addEffect(&stronger, 0, id)
 	if !ok || len(s.buffs) != 1 {

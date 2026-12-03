@@ -3,7 +3,7 @@ package world
 import "time"
 
 // Native SkillAbilityType::BattlefieldRune.
-const abilityBattlefieldRune = 48
+const abilityBattlefieldRune = 47
 
 type battlefieldRune struct {
 	bonus uint32

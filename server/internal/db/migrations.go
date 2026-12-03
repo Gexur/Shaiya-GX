@@ -243,6 +243,10 @@ var migrations = []migration{
 	{41, "rename_class_stats", `ALTER TABLE PS_GameDefs_ClassProgression RENAME TO PS_GameDefs_ClassStats`},
 	{42, "retire_cosmetic_items", retireCosmeticItemsMigration},
 	{43, "battlefield_rune", battlefieldRuneMigration},
+	{44, "native_battlefield_rune_ability", `UPDATE PS_GameDefs_Skills
+		SET AbilityType1=47
+		WHERE SkillID=327 AND SkillLevel=1 AND SkillName='Battlefield Rune (1 Hour)'
+		  AND TypeEffect=4 AND TypeDetail=82 AND AbilityType1=48`},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.
