@@ -101,7 +101,7 @@ func (g *MapGeometry) IncludeEffect(mesh *Mesh, vertexLimit, indexLimit int) (Ma
 		}}, nil)
 		packed.effectKeyBound = packed.effectKeys.buffer
 	}
-	if !d.copyMapped(mesh.effectKeys, packed.effectKeys, mesh.effectKeyBytes, used, mesh.effectKeyBytes, false) {
+	if !d.copyMapped(mesh.effectKeys, packed.effectKeys, mesh.effectKeyBytes, used) {
 		return MapMeshRange{}, false
 	}
 	r.effectKeyBase, r.effectKeyCount = used/stride, mesh.effectKeyBytes/stride

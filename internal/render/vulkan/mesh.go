@@ -3,6 +3,7 @@ package vulkan
 import (
 	"fmt"
 	"math"
+	"slices"
 	"unsafe"
 
 	vk "github.com/bbredesen/go-vk"
@@ -13,20 +14,24 @@ const skinStride = 48 // position, normal, UV, three weights and three byte bone
 
 // Mesh owns GPU buffers for the shared GX triangle-list vertex layout.
 type Mesh struct {
-	skinned        bool
-	device         *Device
-	pool           *MeshBufferPool
-	vertex         allocation
-	index          allocation
-	indexType      vk.IndexType
-	indexCount     uint32
-	vertexSize     int
-	references     int
-	closed         bool
-	effectKeys     allocation
-	effectKeyBytes int
-	effectKeyBound vk.Buffer
-	effectSet      vk.DescriptorSet
+	skinned    bool
+	device     *Device
+	pool       *MeshBufferPool
+	vertex     allocation
+	index      allocation
+	indexType  vk.IndexType
+	indexCount uint32
+	vertexSize int
+	references int
+	closed     bool
+	// CPU copies of device-local meshes, for map packing; dynamic meshes are
+	// rewritten often and stay in host memory.
+	vertexData, indexData []byte
+	dynamic               bool
+	effectKeys            allocation
+	effectKeyBytes        int
+	effectKeyBound        vk.Buffer
+	effectSet             vk.DescriptorSet
 }
 
 func (d *Device) NewMesh(vertices []byte, indices []uint32) (*Mesh, error) {
@@ -69,6 +74,9 @@ func (d *Device) newMesh(vertices []byte, indices []uint32, stride int, skinned 
 		mesh.Close()
 		return nil, err
 	}
+	if mesh.vertex.staged || mesh.index.staged {
+		mesh.vertexData, mesh.indexData = slices.Clone(vertices), slices.Clone(indexBytes)
+	}
 	return mesh, nil
 }
 
@@ -76,8 +84,9 @@ func (m *Mesh) WithVertices(vertices []byte, indices []uint32) (*Mesh, error) {
 	if m.closed || len(vertices) != m.vertexSize {
 		return nil, fmt.Errorf("cannot update Vulkan mesh vertex storage")
 	}
-	if m.references != 0 {
-		next, err := m.device.newMesh(vertices, indices, meshStride, false, m.pool)
+	// A rewritten mesh moves to host memory once and is then updated in place.
+	if m.references != 0 || m.vertex.staged {
+		next, err := m.device.newDynamicMesh(vertices, indices, m.pool)
 		if err == nil {
 			m.Close()
 		}
@@ -88,11 +97,25 @@ func (m *Mesh) WithVertices(vertices []byte, indices []uint32) (*Mesh, error) {
 		return nil, fmt.Errorf("map Vulkan pose buffer: %w", err)
 	}
 	copy(mapped, vertices)
+	if m.vertexData != nil {
+		copy(m.vertexData, vertices)
+	}
 	return m, nil
 }
 
+func (d *Device) newDynamicMesh(vertices []byte, indices []uint32, pool *MeshBufferPool) (*Mesh, error) {
+	enabled := d.deviceGeometry
+	d.deviceGeometry = false
+	defer func() { d.deviceGeometry = enabled }()
+	return d.newMesh(vertices, indices, meshStride, false, pool)
+}
+
 func (d *Device) initHostBuffer(data []byte, usage vk.BufferUsageFlags) (allocation, error) {
-	return d.initMeshBuffer(data, usage, nil)
+	a, err := d.newBuffer(vk.DeviceSize(len(data)), usage, vk.MEMORY_PROPERTY_HOST_VISIBLE_BIT|vk.MEMORY_PROPERTY_HOST_COHERENT_BIT)
+	if err == nil {
+		err = d.writeBuffer(a, 0, data)
+	}
+	return a, err
 }
 
 func (d *Device) initMeshBuffer(data []byte, usage vk.BufferUsageFlags, pool *MeshBufferPool) (allocation, error) {
@@ -101,17 +124,15 @@ func (d *Device) initMeshBuffer(data []byte, usage vk.BufferUsageFlags, pool *Me
 	if pool != nil {
 		a, err = pool.take(len(data))
 	} else {
-		a, err = d.newBuffer(vk.DeviceSize(len(data)), usage, vk.MEMORY_PROPERTY_HOST_VISIBLE_BIT|vk.MEMORY_PROPERTY_HOST_COHERENT_BIT)
+		a, err = d.newGeometryBuffer(vk.DeviceSize(len(data)), usage)
 	}
 	if err != nil {
 		return allocation{}, err
 	}
-	mapped, err := a.memory.bytes()
-	if err != nil {
+	if err := d.writeBuffer(a, 0, data); err != nil {
 		a.close(d)
-		return allocation{}, fmt.Errorf("map Vulkan mesh buffer: %w", err)
+		return allocation{}, fmt.Errorf("write Vulkan mesh buffer: %w", err)
 	}
-	copy(mapped, data)
 	return a, nil
 }
 

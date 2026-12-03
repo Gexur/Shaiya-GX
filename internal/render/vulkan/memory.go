@@ -10,6 +10,7 @@ type allocation struct {
 	size   vk.DeviceSize
 	buffer vk.Buffer
 	memory memoryRef
+	staged bool // device memory written through staging
 }
 
 func (d *Device) newBuffer(size vk.DeviceSize, usage vk.BufferUsageFlags, flags vk.MemoryPropertyFlags) (allocation, error) {
@@ -33,6 +34,16 @@ func (d *Device) newBuffer(size vk.DeviceSize, usage vk.BufferUsageFlags, flags 
 }
 
 func (a *allocation) close(d *Device) {
+	if a.staged {
+		// Unsubmitted copies are dropped; submitted ones finish before the
+		// latest presentation fence.
+		d.geometry.drop(a.buffer)
+		buffer := *a
+		buffer.staged = false
+		d.retireBuffer(buffer)
+		*a = allocation{}
+		return
+	}
 	if a.buffer != 0 {
 		vk.DestroyBuffer(d.logical, a.buffer, nil)
 	}

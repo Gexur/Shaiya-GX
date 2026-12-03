@@ -37,7 +37,7 @@ func (p *MeshBufferPool) take(size int) (allocation, error) {
 	// more gradually than powers of two to limit live mesh storage.
 	step := max(4096, 1<<max(0, bits.Len(uint(size-1))-3))
 	capacity := vk.DeviceSize((size + step - 1) &^ (step - 1))
-	if idle := p.buffers[capacity]; len(idle) != 0 {
+	if idle := p.buffers[capacity]; len(idle) != 0 && (p.device.deviceGeometry || !idle[len(idle)-1].staged) {
 		last := len(idle) - 1
 		buffer := idle[last]
 		idle[last] = allocation{}
@@ -50,8 +50,7 @@ func (p *MeshBufferPool) take(size int) (allocation, error) {
 		p.bytes -= int(capacity)
 		return buffer, nil
 	}
-	return p.device.newBuffer(capacity, vk.BUFFER_USAGE_VERTEX_BUFFER_BIT|vk.BUFFER_USAGE_INDEX_BUFFER_BIT,
-		vk.MEMORY_PROPERTY_HOST_VISIBLE_BIT|vk.MEMORY_PROPERTY_HOST_COHERENT_BIT)
+	return p.device.newGeometryBuffer(capacity, vk.BUFFER_USAGE_VERTEX_BUFFER_BIT|vk.BUFFER_USAGE_INDEX_BUFFER_BIT)
 }
 
 func (p *MeshBufferPool) put(buffer *allocation) {

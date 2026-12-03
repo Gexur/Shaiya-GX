@@ -171,11 +171,10 @@ func (g *StreamedMapGeometry) include(mesh *Mesh, vertices, indices, vertexLimit
 	}
 	d := mesh.device
 	packed := &Mesh{device: d, skinned: mesh.skinned, indexType: vk.INDEX_TYPE_UINT32}
-	flags := vk.MEMORY_PROPERTY_HOST_VISIBLE_BIT | vk.MEMORY_PROPERTY_HOST_COHERENT_BIT
 	var err error
-	packed.vertex, err = d.newBuffer(vk.DeviceSize(vertexBytes), vk.BUFFER_USAGE_VERTEX_BUFFER_BIT, flags)
+	packed.vertex, err = d.newGeometryBuffer(vk.DeviceSize(vertexBytes), vk.BUFFER_USAGE_VERTEX_BUFFER_BIT)
 	if err == nil {
-		packed.index, err = d.newBuffer(vk.DeviceSize(indexBytes), vk.BUFFER_USAGE_INDEX_BUFFER_BIT, flags)
+		packed.index, err = d.newGeometryBuffer(vk.DeviceSize(indexBytes), vk.BUFFER_USAGE_INDEX_BUFFER_BIT)
 	}
 	if err != nil {
 		packed.Close()
