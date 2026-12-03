@@ -545,7 +545,7 @@ func TestGroupRespawn(t *testing.T) {
 	}
 }
 
-// TestCraftRules checks the lapisia/gem rules against the EP4.5 data.
+// TestCraftRules checks the lapisia and gem rules against the distributed catalog.
 func TestCraftRules(t *testing.T) {
 	if _, err := os.Stat("data/game"); err != nil {
 		t.Chdir("../..")
@@ -568,7 +568,7 @@ func TestCraftRules(t *testing.T) {
 	if lapisiaFits(armorLap, 1) || !lapisiaFits(armorLap, 16) || !lapisiaFits(armorLap, 17) {
 		t.Error("armor lapisia targets")
 	}
-	if lapisiaMoney(weaponLap.ReqIg) != 2500000 || lapisiaMoney(armorLap.ReqIg) != 1040000 {
+	if lapisiaMoney(weaponLap.ReqIg) != 3500000 || lapisiaMoney(armorLap.ReqIg) != 2500000 {
 		t.Errorf("lapisia costs %d %d", lapisiaMoney(weaponLap.ReqIg), lapisiaMoney(armorLap.ReqIg))
 	}
 	// A two-socket item takes two Slot-1 gems, not a third.
