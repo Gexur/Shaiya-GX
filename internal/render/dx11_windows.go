@@ -1,0 +1,70 @@
+package render
+
+import (
+	"fmt"
+
+	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/dx11"
+)
+
+// UploadDX11Texture wraps a Direct3D resource in the shared asset handle.
+func UploadDX11Texture(device *dx11.Device, source, pixels img.Texture, world bool) (*Texture, error) {
+	native, err := device.UploadTexture(pixels)
+	if err != nil {
+		return nil, err
+	}
+	t := &Texture{alternate: native}
+	if pixels.DDS != nil {
+		t.W, t.H = pixels.DDS.W, pixels.DDS.H
+	} else {
+		t.W, t.H = pixels.RGBA.W, pixels.RGBA.H
+	}
+	if world {
+		t.Opaque = img.Opaque(source)
+		t.EmptyMask = !t.Opaque && img.TerrainMaskEmpty(source)
+	}
+	return t, nil
+}
+
+// NewDX11Mesh uploads GX geometry while retaining its bounds for scene culling.
+func NewDX11Mesh(device *dx11.Device, vertices []Vertex, indices []uint32) (*Mesh, error) {
+	m := &Mesh{immutable: true}
+	m.updateBounds(vertices)
+	if len(vertices) == 0 || len(indices) == 0 {
+		return m, nil
+	}
+	payload := make([]dx11.Vertex, len(vertices))
+	for i, vertex := range vertices {
+		payload[i] = dx11.Vertex{
+			Position: [4]float32{vertex.Pos[0], vertex.Pos[1], vertex.Pos[2], 1},
+			UV:       vertex.UV,
+			Color:    [4]float32{1, 1, 1, 1},
+		}
+	}
+	native, err := device.UploadMesh(payload, indices)
+	if err != nil {
+		return nil, err
+	}
+	m.alternate, m.Count = native, int32(len(indices))
+	return m, nil
+}
+
+// DrawDX11Mesh submits an uploaded GX mesh with the scene's transform.
+func DrawDX11Mesh(device *dx11.Device, mesh *Mesh, texture *Texture, clipFromObject M4) error {
+	if mesh == nil || mesh.Count == 0 {
+		return nil
+	}
+	native, ok := mesh.alternate.(*dx11.Mesh)
+	if !ok || texture == nil {
+		return fmt.Errorf("DX11 draw requires a DX11 mesh and texture")
+	}
+	diffuse, ok := texture.alternate.(*dx11.Texture)
+	if !ok {
+		return fmt.Errorf("DX11 draw requires a DX11 texture")
+	}
+	if err := device.DrawMesh(native, diffuse, clipFromObject); err != nil {
+		return err
+	}
+	drawCalls++
+	return nil
+}

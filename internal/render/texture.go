@@ -12,6 +12,7 @@ import (
 )
 
 type Texture struct {
+	alternate       interface{ Close() }
 	Opaque          bool // proven full alpha coverage at every authored mip
 	EmptyMask       bool // all terrain alpha samples are below the overlay threshold
 	bytes           uint64
@@ -26,7 +27,7 @@ type Texture struct {
 
 // Valid reports whether the texture is still available for new draws.
 func (t *Texture) Valid() bool {
-	return t != nil && (t.ID != 0 || t.vulkan.Valid())
+	return t != nil && (t.alternate != nil || t.ID != 0 || t.vulkan.Valid())
 }
 
 // TextureUploader builds a texture from decoded game data.
@@ -305,6 +306,11 @@ func dxtFormat(f img.Format) uint32 {
 
 func (t *Texture) Delete() {
 	if t == nil {
+		return
+	}
+	if t.alternate != nil {
+		t.alternate.Close()
+		t.alternate = nil
 		return
 	}
 	if t.vulkan != nil {

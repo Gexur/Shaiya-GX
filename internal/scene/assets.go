@@ -79,6 +79,7 @@ type Assets struct {
 	liveActors           []weak.Pointer[Character]
 	actorRetirement      []actorResource
 	openWorlds           map[*World]bool
+	alternate            *alternateAssetDevice
 	vulkan               *assetDevice
 	meshPool             *vulkan.MeshBufferPool
 	effectSeed           *rand.PCG
@@ -86,6 +87,12 @@ type Assets struct {
 
 func NewAssets(a *archive.Archive) *Assets {
 	return &Assets{Arc: a, textures: map[string]*render.Texture{}, models: map[string]*Model{}, parts: map[string]*skinPart{}, clips: map[string]*Clip{}, clipPaths: map[string]clipResult{}, Missing: map[string]bool{}}
+}
+
+type alternateAssetDevice struct {
+	mesh    func([]render.Vertex, []uint32) (*render.Mesh, error)
+	texture func(img.Texture, bool) (*render.Texture, error)
+	err     error
 }
 
 type assetDevice struct {
@@ -102,6 +109,7 @@ func NewVulkanAssets(arc *archive.Archive, device *vulkan.Device, mips img.MipRe
 
 func (s *Assets) fork() *Assets {
 	assets := NewAssets(s.Arc)
+	assets.alternate = s.alternate
 	assets.vulkan = s.vulkan
 	assets.effectSeed = s.effectSeed
 	return assets
@@ -113,6 +121,9 @@ func (s *Assets) SeedPreviewEffects(seed uint64) {
 }
 
 func (s *Assets) RenderError() error {
+	if s.alternate != nil {
+		return s.alternate.err
+	}
 	if s.vulkan == nil {
 		return nil
 	}
@@ -120,6 +131,16 @@ func (s *Assets) RenderError() error {
 }
 
 func (s *Assets) newMesh(vertices []render.Vertex, indices []uint32) *render.Mesh {
+	if s.alternate != nil {
+		mesh, err := s.alternate.mesh(vertices, indices)
+		if err != nil {
+			if s.alternate.err == nil {
+				s.alternate.err = err
+			}
+			return &render.Mesh{}
+		}
+		return mesh
+	}
 	if s.vulkan == nil {
 		return render.NewMesh(vertices, indices)
 	}
@@ -168,6 +189,13 @@ func (g *assetDevice) prepareWorldTexture(source img.Texture) (img.Texture, erro
 }
 
 func (s *Assets) uploadTexture(source img.Texture, world bool) *render.Texture {
+	if s.alternate != nil {
+		texture, err := s.alternate.texture(source, world)
+		if err != nil && s.alternate.err == nil {
+			s.alternate.err = err
+		}
+		return texture
+	}
 	if s.vulkan == nil {
 		if world {
 			return render.UploadWorld(source)

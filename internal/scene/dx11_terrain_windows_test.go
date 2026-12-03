@@ -39,11 +39,11 @@ func TestDX11FieldTerrain(t *testing.T) {
 	if !w.heightsOnly() || w.side < 65 {
 		t.Fatal("map 1 has no usable terrain")
 	}
-	assets := NewAssets(arc)
+	decoder := NewAssets(arc)
 	var tile decodedTexture
 	for _, layer := range field.Layers {
 		if layer.Texture != "" {
-			tile = assets.readTexture("Terrain/Detail/" + DDSName(path.Base(layer.Texture)))
+			tile = decoder.readTexture("Terrain/Detail/" + DDSName(path.Base(layer.Texture)))
 			if tile.err == nil {
 				break
 			}
@@ -67,27 +67,20 @@ func TestDX11FieldTerrain(t *testing.T) {
 	}
 	defer device.Close()
 
-	texture, err := device.UploadTexture(tile.texture)
-	if err != nil {
-		t.Fatal(err)
+	assets := NewDX11Assets(arc, device, "")
+	texture := assets.uploadTexture(tile.texture, true)
+	if !texture.Valid() {
+		t.Fatalf("upload terrain texture: %v", assets.RenderError())
 	}
-	defer texture.Close()
+	defer texture.Delete()
 	const cells = 64
 	start := (w.side - 1 - cells) / 8 * 4
 	vertices, indices := outTerrain(w, start, start, cells, cells, 0, 0)
-	payload := make([]dx11.Vertex, len(vertices))
-	for i, v := range vertices {
-		payload[i] = dx11.Vertex{
-			Position: [4]float32{v.Pos[0], v.Pos[1], v.Pos[2], 1},
-			UV:       v.UV,
-			Color:    [4]float32{1, 1, 1, 1},
-		}
-	}
-	mesh, err := device.UploadMesh(payload, indices)
-	if err != nil {
+	mesh := assets.newMesh(vertices, indices)
+	if err := assets.RenderError(); err != nil {
 		t.Fatal(err)
 	}
-	defer mesh.Close()
+	defer mesh.Delete()
 
 	center := float32(start+cells/2) * w.step
 	ground := w.Height(center, center)
@@ -96,7 +89,7 @@ func TestDX11FieldTerrain(t *testing.T) {
 	if err := device.Clear([4]float32{1, 0, 1, 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := device.DrawMesh(mesh, texture, view.Mul(projection)); err != nil {
+	if err := render.DrawDX11Mesh(device, mesh, texture, view.Mul(projection)); err != nil {
 		t.Fatal(err)
 	}
 	frame, err := device.Capture()
