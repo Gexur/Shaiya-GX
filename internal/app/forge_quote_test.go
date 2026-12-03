@@ -118,3 +118,32 @@ func TestNativeLinkConfirmationOmitsObsoleteVgIntro(t *testing.T) {
 		t.Fatal(message)
 	}
 }
+
+func TestForgeQuoteRefreshKeepsTheLastAnswerOnScreen(t *testing.T) {
+	a := inputApp()
+	a.blacksmithUI, _ = ui.NewBlacksmith(inputTextures{})
+	a.blacksmithUI.Mode = ui.ForgeEnchant
+	a.shop.npcID = 42
+	a.state.Entities[42] = &game.Entity{ID: 42, Kind: game.KindNpc, NpcType: 3}
+	it := proto.InventoryItem{Bag: 1, Type: 1, TypeID: 1, Count: 1}
+	a.state.Inventory[[2]uint8{1, 0}] = it
+	a.blacksmith.selected[0], a.blacksmith.keys[0], a.blacksmith.items[0] = true, [2]uint8{1, 0}, it
+	a.updateForgeQuote()
+	a.confirmedForgeQuote(testForgeQuotePacket(proto.ForgeQuote{Serial: a.blacksmith.quote.request.Serial, Kind: proto.ForgeQuoteEnchant, Valid: true, Material: 94001}))
+	serial := a.blacksmith.quote.request.Serial
+	if !a.blacksmith.quote.known {
+		t.Fatal("quote was not accepted")
+	}
+	a.clock += 3
+	a.updateForgeQuote()
+	q := a.blacksmith.quote
+	if q.request.Serial == serial || !q.pending || !q.known || q.value.Material != 94001 {
+		t.Fatalf("refresh hid the last quote: %+v", q)
+	}
+	it.Craft = "07000000000000000000"
+	a.state.Inventory[[2]uint8{1, 0}], a.blacksmith.items[0] = it, it
+	a.updateForgeQuote()
+	if a.blacksmith.quote.known {
+		t.Fatal("changed item kept an outdated quote")
+	}
+}

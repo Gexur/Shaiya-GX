@@ -42,7 +42,13 @@ func (a *App) requestForgeQuote(kind, confirm uint8, force bool) {
 	}
 	a.forgeQuoteSerial++
 	q.Serial = a.forgeQuoteSerial
-	v.quote = forgeQuoteView{request: q, items: v.items, pending: true, next: a.clock + 2, confirm: confirm}
+	// A periodic refresh of the same selection keeps showing the last answer.
+	next := forgeQuoteView{request: q, items: v.items, pending: true, next: a.clock + 2, confirm: confirm}
+	if q.Serial = 0; q == old && v.items == v.quote.items {
+		next.known, next.value = v.quote.known, v.quote.value
+	}
+	q.Serial = a.forgeQuoteSerial
+	v.quote = next
 	if a.world == nil {
 		return
 	}
