@@ -19,6 +19,9 @@ import (
 //go:embed draw.hlsl
 var drawShader string
 
+//go:embed depth.hlsl
+var depthShader string
+
 // Vertex is in object space for DrawMesh and Direct3D clip space for Draw.
 type Vertex struct {
 	Position   [4]float32
@@ -36,13 +39,23 @@ type Texture struct {
 	view *C.ID3D11ShaderResourceView
 }
 
+func (d *Device) initDepthReader() error {
+	var diagnostics *C.ID3DBlob
+	result := C.gx_dx11_init_depth_reader(&d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(depthShader))), C.size_t(len(depthShader)), &diagnostics)
+	return shaderError("initialize depth reader", result, diagnostics)
+}
+
 func (d *Device) initDraw() error {
 	var diagnostics *C.ID3DBlob
 	result := C.gx_dx11_init_draw(&d.native, (*C.char)(unsafe.Pointer(unsafe.StringData(drawShader))), C.size_t(len(drawShader)), &diagnostics)
+	return shaderError("initialize draw pipeline", result, diagnostics)
+}
+
+func shaderError(operation string, result C.HRESULT, diagnostics *C.ID3DBlob) error {
 	if diagnostics != nil {
 		defer C.gx_dx11_release_blob(diagnostics)
 	}
-	err := check("initialize draw pipeline", result)
+	err := check(operation, result)
 	if err != nil && diagnostics != nil {
 		return fmt.Errorf("%w: %s", err, C.GoString(C.gx_dx11_blob_text(diagnostics)))
 	}

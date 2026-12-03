@@ -11,10 +11,6 @@ static void release_target(GXDX11 *dx) {
         dx->preview_depth = NULL;
     }
     gx_dx11_end_preview(dx);
-    if (dx->depth_copy) {
-        ID3D11Texture2D_Release(dx->depth_copy);
-        dx->depth_copy = NULL;
-    }
     if (dx->depth_sample) {
         ID3D11ShaderResourceView_Release(dx->depth_sample);
         dx->depth_sample = NULL;
@@ -146,6 +142,13 @@ void gx_dx11_close(GXDX11 *dx) {
     if (dx->white) ID3D11ShaderResourceView_Release(dx->white);
     if (dx->sampler) ID3D11SamplerState_Release(dx->sampler);
     if (dx->depth_pixel) ID3D11Texture2D_Release(dx->depth_pixel);
+    for (UINT i = 0; i < ARRAYSIZE(dx->hover_pixels); ++i) {
+        if (dx->hover_pixels[i]) ID3D11Texture2D_Release(dx->hover_pixels[i]);
+    }
+    if (dx->sample_output) ID3D11UnorderedAccessView_Release(dx->sample_output);
+    if (dx->sample_result) ID3D11Texture2D_Release(dx->sample_result);
+    if (dx->sample_coordinate) ID3D11Buffer_Release(dx->sample_coordinate);
+    if (dx->sample_depth) ID3D11ComputeShader_Release(dx->sample_depth);
     if (dx->palette) ID3D11Buffer_Release(dx->palette);
     if (dx->transform) ID3D11Buffer_Release(dx->transform);
     if (dx->vertices) ID3D11Buffer_Release(dx->vertices);
@@ -186,38 +189,6 @@ HRESULT gx_dx11_read(GXDX11 *dx, void *pixels) {
         ID3D11Texture2D_Release(staging);
     }
     ID3D11Texture2D_Release(buffer);
-    return hr;
-}
-
-HRESULT gx_dx11_depth_at(GXDX11 *dx, UINT x, UINT y, float *value) {
-    if (!dx->depth_texture || x >= dx->width || y >= dx->height) return E_INVALIDARG;
-    if (!dx->depth_pixel) {
-        const D3D11_TEXTURE2D_DESC desc = {
-            .Width = 1, .Height = 1, .MipLevels = 1, .ArraySize = 1,
-            .Format = DXGI_FORMAT_R32_TYPELESS, .SampleDesc = {1, 0},
-            .Usage = D3D11_USAGE_STAGING, .CPUAccessFlags = D3D11_CPU_ACCESS_READ,
-        };
-        HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &dx->depth_pixel);
-        if (FAILED(hr)) return hr;
-    }
-    if (!dx->depth_copy) {
-        const D3D11_TEXTURE2D_DESC desc = {
-            .Width = dx->width, .Height = dx->height, .MipLevels = 1, .ArraySize = 1,
-            .Format = DXGI_FORMAT_R32_TYPELESS, .SampleDesc = {1, 0},
-        };
-        HRESULT hr = ID3D11Device_CreateTexture2D(dx->device, &desc, NULL, &dx->depth_copy);
-        if (FAILED(hr)) return hr;
-    }
-    ID3D11DeviceContext_CopyResource(dx->context, (ID3D11Resource *)dx->depth_copy, (ID3D11Resource *)dx->depth_texture);
-    const D3D11_BOX box = {x, y, 0, x + 1, y + 1, 1};
-    ID3D11DeviceContext_CopySubresourceRegion(dx->context, (ID3D11Resource *)dx->depth_pixel, 0,
-        0, 0, 0, (ID3D11Resource *)dx->depth_copy, 0, &box);
-    D3D11_MAPPED_SUBRESOURCE mapped;
-    HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)dx->depth_pixel, 0, D3D11_MAP_READ, 0, &mapped);
-    if (SUCCEEDED(hr)) {
-        memcpy(value, mapped.pData, sizeof(*value));
-        ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->depth_pixel, 0);
-    }
     return hr;
 }
 

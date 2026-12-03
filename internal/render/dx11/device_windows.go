@@ -32,6 +32,10 @@ func Open(window unsafe.Pointer, width, height int) (*Device, error) {
 		d.Close()
 		return nil, err
 	}
+	if err := d.initDepthReader(); err != nil {
+		d.Close()
+		return nil, err
+	}
 	return d, nil
 }
 
@@ -115,4 +119,14 @@ func (d *Device) InViewport(x, y, width, height int, draw func()) error {
 	defer C.gx_dx11_end_preview(&d.native)
 	draw()
 	return nil
+}
+
+func (d *Device) RequestHover(slot, x, y int) error {
+	return check("request hover depth", C.gx_dx11_request_hover(&d.native, C.UINT(slot), C.UINT(x), C.UINT(y)))
+}
+
+func (d *Device) PollHover(slot int) (value float32, ready bool, err error) {
+	var sample C.float
+	result := C.gx_dx11_poll_hover(&d.native, C.UINT(slot), &sample)
+	return float32(sample), result == C.S_OK, check("poll hover depth", result)
 }

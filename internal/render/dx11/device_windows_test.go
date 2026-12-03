@@ -88,8 +88,14 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got != want {
 		t.Fatalf("center pixel = %v, want %v after depth testing", got, want)
 	}
+	if err := d.RequestHover(0, width/2, height/2); err != nil {
+		t.Fatal(err)
+	}
 	if got, ok := d.DepthAt(width/2, height/2, width, height); !ok || got != .25 {
 		t.Fatalf("center depth = %v, valid=%t, want .25", got, ok)
+	}
+	if got, ready, err := d.PollHover(0); err != nil || !ready || got != .25 {
+		t.Fatalf("hover depth = %v, ready=%t, error=%v, want .25", got, ready, err)
 	}
 	label := append([]Vertex(nil), triangle...)
 	for i := range label {

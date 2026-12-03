@@ -14,6 +14,9 @@ func (s *Sprites) CaptureNameDepth(w, h int) {
 		s.depthValid = true
 		s.depthFrame++
 		s.vulkanOptions.NameDepth = true
+		if s.dx11Error == nil {
+			s.dx11Error = s.dx11QueueHover(w, h)
+		}
 		return
 	}
 	if s.vulkanFrame != nil {

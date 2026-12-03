@@ -111,7 +111,9 @@ func NewDX11Scene3D(device *dx11.Device) *Scene3D {
 // NewDX11Sprites uses GX's existing UI geometry and ordered batching.
 func NewDX11Sprites(maxQuads int, device *dx11.Device) *Sprites {
 	var stream []dx11.Vertex
+	hover := dx11HoverReadback{device: device}
 	return &Sprites{
+		dx11Hover: hover.lookup, dx11QueueHover: hover.submit, dx11ResetHover: hover.reset,
 		cap: maxQuads, nameDepth: -1, dx11DepthAt: device.DepthAt,
 		dx11Draw: func(vertices []spriteVertex, texture, mask *Texture, options vulkan.SpriteOptions) error {
 			native, ok := texture.alternate.(*dx11.Texture)

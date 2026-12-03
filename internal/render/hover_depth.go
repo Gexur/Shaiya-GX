@@ -46,6 +46,10 @@ func (s *Sprites) NameAttackHoverVisibleAt(x, y, width, height int, depth float3
 }
 
 func (s *Sprites) nameHoverVisibleAt(x, y, width, height int, depth float32, attackHover bool) bool {
+	if s != nil && s.dx11Hover != nil {
+		value, valid := s.dx11Hover(x, y, width, height)
+		return s.depthValid && valid && value+.000001 >= depth
+	}
 	if s != nil && s.vulkanFrame != nil {
 		s.vulkanHoverX, s.vulkanHoverY, s.vulkanHoverRequested = x, y, true
 		if !s.depthValid {
@@ -134,6 +138,9 @@ func (s *Sprites) nameHoverVisibleAt(x, y, width, height int, depth float32, att
 func (s *Sprites) ResetHoverDepth() {
 	if s == nil {
 		return
+	}
+	if s.dx11ResetHover != nil {
+		s.dx11ResetHover()
 	}
 	for _, slot := range s.hoverDepth.slots {
 		if slot.fence != 0 {

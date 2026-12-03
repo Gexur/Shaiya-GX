@@ -16,7 +16,11 @@ typedef struct {
     ID3D11ShaderResourceView *depth_sample;
     ID3D11Texture2D *depth_texture;
     ID3D11Texture2D *depth_pixel;
-    ID3D11Texture2D *depth_copy;
+    ID3D11ComputeShader *sample_depth;
+    ID3D11Buffer *sample_coordinate;
+    ID3D11Texture2D *sample_result;
+    ID3D11UnorderedAccessView *sample_output;
+    ID3D11Texture2D *hover_pixels[3];
     ID3D11VertexShader *vertex_shader;
     ID3D11PixelShader *pixel_shader;
     ID3D11InputLayout *layout;
@@ -45,6 +49,9 @@ HRESULT gx_dx11_preview(GXDX11 *dx, float x, float y, float width, float height)
 void gx_dx11_end_preview(GXDX11 *dx);
 HRESULT gx_dx11_present(GXDX11 *dx, UINT interval);
 HRESULT gx_dx11_read(GXDX11 *dx, void *pixels);
+HRESULT gx_dx11_init_depth_reader(GXDX11 *dx, const char *shader, size_t length, ID3DBlob **errors);
+HRESULT gx_dx11_request_hover(GXDX11 *dx, UINT slot, UINT x, UINT y);
+HRESULT gx_dx11_poll_hover(GXDX11 *dx, UINT slot, float *value);
 HRESULT gx_dx11_depth_at(GXDX11 *dx, UINT x, UINT y, float *value);
 void gx_dx11_close(GXDX11 *dx);
 
