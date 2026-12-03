@@ -18,7 +18,7 @@ struct Fragment {
     float2 worldXZ : TEXCOORD2;
     float2 uv2 : TEXCOORD3;
     nointerpolation float labelDepth : TEXCOORD4;
-    float3 scene : TEXCOORD5;
+    float4 scene : TEXCOORD5;
 };
 
 cbuffer DrawConstants : register(b0) {
@@ -39,7 +39,7 @@ cbuffer DrawConstants : register(b0) {
     uint nameDepth;
     uint useInstances;
     uint reverseDepth;
-    float nameDepthPadding;
+    uint crowdSkin;
     column_major float4x4 world;
     float4 viewDepth;
     float4 lightAmbient;
@@ -67,12 +67,14 @@ struct Instance {
     column_major float4x4 world;
     float4 viewDepth;
     float4 tint;
+    int4 palette;
 };
 
 cbuffer InstanceData : register(b2) {
     Instance instances[256];
 };
 
+Buffer<float4> crowdBones : register(t9);
 Texture2D diffuse : register(t0);
 Texture2D portraitMask : register(t1);
 Texture2D terrainLight : register(t2);
@@ -85,19 +87,43 @@ Texture2D waterNormalB : register(t8);
 SamplerState diffuseSampler : register(s0);
 SamplerState clampSampler : register(s1);
 
+float4 crowd_transform(uint column, float4 position) {
+    return crowdBones[column] * position.x + crowdBones[column + 1] * position.y +
+        crowdBones[column + 2] * position.z + crowdBones[column + 3] * position.w;
+}
+
 Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
     Fragment output;
     float4 position = vertex.position;
     float3 normal = vertex.normal;
-    if (boneCount != 0) {
+    uint activeBones = boneCount;
+    uint paletteBase = 0;
+    float fade = corpseFade;
+    if (crowdSkin != 0) {
+        int4 palette = instances[instanceID].palette;
+        paletteBase = (uint)palette.x;
+        activeBones = (uint)palette.y;
+        fade = asfloat(palette.z);
+    }
+    if (activeBones != 0) {
         position = 0;
         normal = 0;
         [unroll]
         for (uint i = 0; i < 3; ++i) {
             uint bone = vertex.bones[i];
-            float4 influence = bone < boneCount ? mul(bones[bone], vertex.position) : vertex.position;
+            float4 influence = vertex.position;
+            float3 n = vertex.normal;
+            if (bone < activeBones) {
+                if (crowdSkin != 0) {
+                    uint column = (paletteBase + bone) * 4;
+                    influence = crowd_transform(column, vertex.position);
+                    n = crowd_transform(column, float4(vertex.normal, 0)).xyz;
+                } else {
+                    influence = mul(bones[bone], vertex.position);
+                    n = mul(bones[bone], float4(vertex.normal, 0)).xyz;
+                }
+            }
             position += influence * vertex.weights[i];
-            float3 n = bone < boneCount ? mul(bones[bone], float4(vertex.normal, 0)).xyz : vertex.normal;
             normal += n * vertex.weights[i];
         }
     }
@@ -125,7 +151,7 @@ Fragment vertex_main(Vertex vertex, uint instanceID : SV_InstanceID) {
         float directional = sizeSquared > 0.0 ? dot(worldNormal * rsqrt(sizeSquared), lightAmbient.xyz) : 0.0;
         diffuseFactor = saturate(lightAmbient.w + max(0.0, directional));
     }
-    output.scene = float3(diffuseFactor, dot(objectViewDepth, position), dot(clipPlane, mul(objectToWorld, position)));
+    output.scene = float4(diffuseFactor, dot(objectViewDepth, position), dot(clipPlane, mul(objectToWorld, position)), fade);
     return output;
 }
 
@@ -137,11 +163,11 @@ float3 apply_fog(float3 color, float depth) {
 
 float4 pixel_main(Fragment fragment) : SV_TARGET {
     clip(fragment.scene.z);
-    if (corpseFade > 0.0) {
+    if (fragment.scene.w > 0.0) {
         const float thresholds[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
         uint2 pixel = (uint2)fragment.position.xy & 3;
         float threshold = (thresholds[pixel.y * 4 + pixel.x] + 0.5) / 16.0;
-        if (1.0 - corpseFade <= threshold) discard;
+        if (1.0 - fragment.scene.w <= threshold) discard;
     }
     if (nameDepth != 0 && fragment.labelDepth >= 0.0) {
         float sceneDepth = worldDepth.Load(int3((int2)fragment.position.xy, 0));

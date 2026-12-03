@@ -31,6 +31,9 @@ typedef struct {
     ID3D11Buffer *transform;
     ID3D11Buffer *palette;
     ID3D11Buffer *instances;
+    ID3D11Buffer *crowd_palette;
+    ID3D11ShaderResourceView *crowd_palette_view;
+    UINT crowd_palette_capacity;
     ID3D11ShaderResourceView *white;
     ID3D11SamplerState *sampler;
     ID3D11SamplerState *wrap_sampler;
@@ -115,7 +118,7 @@ typedef struct {
     UINT name_depth;
     UINT use_instances;
     UINT reverse_depth;
-    float name_depth_padding;
+    UINT crowd_skin;
     float world[16];
     float view_depth[4];
     float light_ambient[4];
@@ -148,10 +151,12 @@ HRESULT gx_dx11_draw_terrain(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *ind
     ID3D11ShaderResourceView *tile, ID3D11ShaderResourceView *mask, ID3D11ShaderResourceView *light,
     ID3D11ShaderResourceView *blocks, const GXDX11DrawConstants *constants, BOOL blend,
     const GXDX11Range *ranges, UINT range_count);
+HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count);
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices);
 #define GX_DX11_MAX_INSTANCES 256
 typedef struct {
     float transform[16], world[16], view_depth[4], tint[4];
+    INT palette[4];
 } GXDX11Instance;
 typedef struct {
     ID3D11ShaderResourceView *reflection;

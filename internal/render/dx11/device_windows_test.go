@@ -347,6 +347,32 @@ func TestPresentAndResize(t *testing.T) {
 	if got := frame.RGBAAt(width/2, height/2); got.R < 189 || got.R > 191 || got.G < 176 || got.G > 178 || got.B < 129 || got.B > 131 || got.A != 255 {
 		t.Fatalf("water pixel = %v, want the mixed reflection and refraction near {190 177 130 255}", got)
 	}
+	if err := d.Clear([4]float32{0, 0, 0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	secondBone := palette[0]
+	secondBone[12] = 2.05
+	if err := d.SetCrowdPalette([][16]float32{palette[0], secondBone}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range instances {
+		instances[i].Palette = [4]int32{int32(i), 1}
+	}
+	if err := d.DrawMesh(skin, nil, clipFromObject, MeshStyle{
+		Tint: [4]float32{1, 1, 1, 1}, Instances: instances, CrowdSkin: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = d.Capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frame.RGBAAt(width/4, height/2); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("left skinned instance pixel = %v, want opaque red", got)
+	}
+	if got := frame.RGBAAt(width*3/4, height/2); got != (color.RGBA{G: 255, A: 255}) {
+		t.Fatalf("right skinned instance pixel = %v, want opaque green", got)
+	}
 	if err := d.Present(false); err != nil {
 		t.Fatal(err)
 	}

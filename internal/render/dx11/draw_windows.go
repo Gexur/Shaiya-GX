@@ -252,11 +252,13 @@ func (s SceneStyle) apply(c *C.GXDX11DrawConstants) {
 type Instance struct {
 	Transform, World [16]float32
 	ViewDepth, Tint  [4]float32
+	Palette          [4]int32
 }
 
 const MaxInstances = C.GX_DX11_MAX_INSTANCES
 
 type MeshStyle struct {
+	CrowdSkin                       bool
 	WaterBackground                 *Texture
 	WaterNormals                    [2]*Texture
 	WaterTime                       float32
@@ -358,6 +360,9 @@ func (d *Device) DrawMesh(mesh *Mesh, texture *Texture, clipFromObject [16]float
 	}
 	if len(style.Instances) != 0 {
 		constants.use_instances = 1
+		if style.CrowdSkin {
+			constants.crowd_skin = 1
+		}
 		instances = (*C.GXDX11Instance)(unsafe.Pointer(&style.Instances[0]))
 	}
 	var cullBack, pointMip C.BOOL
@@ -470,4 +475,12 @@ func (d *Device) DrawTerrain(mesh *Mesh, tile, mask, light, blocks *Texture, tra
 // SetSkinPalette uploads the matrices for subsequent skinned draws.
 func (d *Device) SetSkinPalette(palette *[256][16]float32) error {
 	return check("upload skin palette", C.gx_dx11_palette(&d.native, unsafe.Pointer(palette)))
+}
+
+func (d *Device) SetCrowdPalette(matrices [][16]float32) error {
+	if len(matrices) == 0 || len(matrices) > 32768 {
+		return fmt.Errorf("DX11 crowd palette requires 1–32768 matrices")
+	}
+	return check("upload crowd palette", C.gx_dx11_crowd_palette(&d.native,
+		(*C.float)(unsafe.Pointer(&matrices[0])), C.UINT(len(matrices))))
 }

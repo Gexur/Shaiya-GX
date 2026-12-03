@@ -120,6 +120,7 @@ func (m *SkinMesh) Delete() {
 
 // Skinner draws skinned meshes with the shared fragment stage.
 type Skinner struct {
+	dx11Crowd   func(*Scene3D, []SkinGroup, []SkinInstance, *CrowdPalettes, float32) (int, error)
 	dx11Palette func([]M4) error
 	dx11Draw    func(*SkinMesh, *Texture, M4, dx11SceneState, float32, float32, bool) error
 
@@ -201,7 +202,7 @@ func NewVulkanSkinner() *Skinner {
 }
 
 // CrowdInstancing reports whether this program can read batched poses.
-func (k *Skinner) CrowdInstancing() bool { return k.native || k.uCrowdBase >= 0 }
+func (k *Skinner) CrowdInstancing() bool { return k.dx11Crowd != nil || k.native || k.uCrowdBase >= 0 }
 
 func skinProgram(p, palette uint32) *Skinner {
 	u := func(n string) int32 { return gl.GetUniformLocation(p, gl.Str(n+"\x00")) }

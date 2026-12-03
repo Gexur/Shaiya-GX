@@ -263,8 +263,12 @@ func NewDX11SkinMesh(device *dx11.Device, vertices []SkinVertex, indices []uint3
 func NewDX11Skinner(device *dx11.Device) *Skinner {
 	var palette [MaxBones][16]float32
 	var boneCount uint32
+	var crowdInstances [dx11.MaxInstances]dx11.Instance
 	return &Skinner{
 		uCrowdBase: -1,
+		dx11Crowd: func(s *Scene3D, groups []SkinGroup, instances []SkinInstance, palettes *CrowdPalettes, ambient float32) (int, error) {
+			return drawDX11SkinCrowd(device, s, groups, instances, palettes, ambient, crowdInstances[:])
+		},
 		dx11Palette: func(matrices []M4) error {
 			boneCount = uint32(len(matrices))
 			for i, matrix := range matrices {
@@ -302,4 +306,45 @@ func nativeDX11Scene(s dx11SceneState) dx11.SceneStyle {
 		FogStartColor: s.fogStartColor, ClipPlane: s.clipPlane, FogEnd: s.fogEnd,
 		CorpseFade: s.corpseFade, Lit: s.lit, ReplaceAlpha: s.replaceAlpha, ReverseDepth: s.reverseDepth,
 	}
+}
+
+func drawDX11SkinCrowd(device *dx11.Device, s *Scene3D, groups []SkinGroup, instances []SkinInstance, palettes *CrowdPalettes, ambient float32, scratch []dx11.Instance) (int, error) {
+	if len(palettes.Matrices) > 0 {
+		if err := device.SetCrowdPalette(skinPaletteMatrices(palettes.Matrices)); err != nil {
+			return 0, err
+		}
+	}
+	for _, group := range groups {
+		mesh, ok := group.Mesh.alternate.(*dx11.Mesh)
+		if !ok {
+			return 0, fmt.Errorf("DX11 crowd draw requires a DX11 skin mesh")
+		}
+		light := ambient
+		if group.Unlit {
+			light = 1
+		}
+		state := s.dx11State(Identity(), Identity(), light, true, true)
+		state.replaceAlpha = true
+		style := dx11.MeshStyle{
+			CrowdSkin: true, Scene: nativeDX11Scene(state), Tint: [4]float32{1, 1, 1, 1},
+			AlphaRef: group.AlphaRef, CullBack: !group.TwoSided,
+		}
+		for start, end := group.First, group.First+group.Count; start < end; {
+			next := min(start+len(scratch), end)
+			style.Instances = scratch[:next-start]
+			for i, instance := range instances[start:next] {
+				v := instance.View
+				style.Instances[i] = dx11.Instance{
+					Transform: instance.Projection, World: instance.World, Palette: instance.Palette,
+					ViewDepth: [4]float32{v[2], v[6], v[10], v[14]}, Tint: [4]float32{1, 1, 1, 1},
+				}
+			}
+			if err := device.DrawMesh(mesh, dx11Texture(group.Texture), Identity(), style); err != nil {
+				return 0, err
+			}
+			start = next
+			drawCalls++
+		}
+	}
+	return len(palettes.Matrices) * 64, nil
 }

@@ -137,6 +137,11 @@ func (s *Scene3D) DrawInstanced(m *Mesh, t *Texture, alphaRef float32) {
 
 // DrawEquipmentInstanced uses the same raster state as DrawEquipment.
 func (s *Scene3D) DrawEquipmentInstanced(m *Mesh, t *Texture, alphaRef float32) {
+	if s.UsesDX11() {
+		s.submitDX11Instances(m, t, s.dx11Instances, nil,
+			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, lit: true, cullBack: true, alphaRef: alphaRef})
+		return
+	}
 	if s.UsesVulkan() {
 		s.drawVulkanInstances(m, t, alphaRef, true)
 		return

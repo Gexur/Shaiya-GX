@@ -235,6 +235,42 @@ HRESULT gx_dx11_mesh(GXDX11 *dx, const GXDX11Vertex *vertices, UINT vertex_count
     return hr;
 }
 
+HRESULT gx_dx11_crowd_palette(GXDX11 *dx, const float *matrices, UINT count) {
+    if (!dx->context || !count || count > 32768) return E_INVALIDARG;
+    if (count > dx->crowd_palette_capacity) {
+        UINT capacity = dx->crowd_palette_capacity ? dx->crowd_palette_capacity : 256;
+        while (capacity < count) capacity *= 2;
+        const D3D11_BUFFER_DESC desc = {
+            .ByteWidth = capacity * 16 * sizeof(float), .Usage = D3D11_USAGE_DYNAMIC,
+            .BindFlags = D3D11_BIND_SHADER_RESOURCE, .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
+        };
+        ID3D11Buffer *buffer = NULL;
+        HRESULT hr = ID3D11Device_CreateBuffer(dx->device, &desc, NULL, &buffer);
+        if (FAILED(hr)) return hr;
+        const D3D11_SHADER_RESOURCE_VIEW_DESC view_desc = {
+            .Format = DXGI_FORMAT_R32G32B32A32_FLOAT, .ViewDimension = D3D11_SRV_DIMENSION_BUFFER,
+            .Buffer = {.FirstElement = 0, .NumElements = capacity * 4},
+        };
+        ID3D11ShaderResourceView *view = NULL;
+        hr = ID3D11Device_CreateShaderResourceView(dx->device, (ID3D11Resource *)buffer, &view_desc, &view);
+        if (FAILED(hr)) {
+            ID3D11Buffer_Release(buffer);
+            return hr;
+        }
+        if (dx->crowd_palette_view) ID3D11ShaderResourceView_Release(dx->crowd_palette_view);
+        if (dx->crowd_palette) ID3D11Buffer_Release(dx->crowd_palette);
+        dx->crowd_palette_capacity = capacity;
+        dx->crowd_palette = buffer;
+        dx->crowd_palette_view = view;
+    }
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    HRESULT hr = ID3D11DeviceContext_Map(dx->context, (ID3D11Resource *)dx->crowd_palette, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    if (FAILED(hr)) return hr;
+    memcpy(mapped.pData, matrices, (size_t)count * 16 * sizeof(float));
+    ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->crowd_palette, 0);
+    return S_OK;
+}
+
 HRESULT gx_dx11_palette(GXDX11 *dx, const void *matrices) {
     if (!dx->palette) return E_FAIL;
     ID3D11DeviceContext_UpdateSubresource(dx->context, (ID3D11Resource *)dx->palette, 0, NULL, matrices, 0, 0);
@@ -302,6 +338,9 @@ HRESULT gx_dx11_draw_mesh(GXDX11 *dx, ID3D11Buffer *vertex, ID3D11Buffer *index,
     memcpy(mapped.pData, instances, instance_count * sizeof(*instances));
     ID3D11DeviceContext_Unmap(dx->context, (ID3D11Resource *)dx->instances, 0);
     ID3D11DeviceContext_VSSetConstantBuffers(dx->context, 2, 1, &dx->instances);
+    if (constants->crowd_skin) {
+        ID3D11DeviceContext_VSSetShaderResources(dx->context, 9, 1, &dx->crowd_palette_view);
+    }
     ID3D11DeviceContext_DrawIndexedInstanced(dx->context, count, instance_count, 0, 0, 0);
     return S_OK;
 }
