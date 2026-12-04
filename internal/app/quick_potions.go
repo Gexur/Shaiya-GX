@@ -263,7 +263,7 @@ func (a *App) drawQuickPotions(w, h int) {
 		}
 	}
 	x, y := ui.QuickPotionOrigin(a.quickPotions.Position, w, h)
-	ui.DrawQuickPotions(a.sprites, a.font, a.assets.Texture("interface/QuickPotion.png"), a.white, x, y, slots)
+	ui.DrawQuickPotions(a.sprites, a.font, a.assets.Texture("interface/QuickPotion.png"), a.white, x, y, slots, a.itemCountTip())
 	if cell := ui.QuickPotionCell(a.lastMouseX, a.lastMouseY, x, y); cell >= 0 && !a.barCovered(&platform.Input{MouseX: a.lastMouseX, MouseY: a.lastMouseY}, w, h) {
 		binding := a.quickPotions.bindings[cell]
 		if d := a.itemsItem(binding.Type, binding.TypeID); d != nil {

@@ -208,6 +208,7 @@ func (a *App) drawMall(w, h int) {
 	a.mallUI.Draw(a.sprites, a.font, w, h, a.mall.products[a.mallUI.Category], a.tr(12384), a.state.Mall.Points, a.state.Mall.PointsReady, a.mall.pending != 0)
 	a.drawMallPreview(w, h)
 	if a.mallUI.GiftOpen {
+		a.mallUI.TipBox = a.itemCountTip()
 		a.mallUI.DrawGifts(a.sprites, a.font, w, h, a.state.Mall.Stored, func(it proto.MallStoredItem) (*render.Texture, ui.UV, bool) {
 			def := a.itemsItem(it.Type, it.TypeID)
 			if def == nil {

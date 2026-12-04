@@ -296,8 +296,7 @@ func (a *App) drawBlacksmith(w, h int, name, welcome string) {
 			}
 			a.drawItemIcon(d, x+sx, y+sy, 32, white, &it)
 			if a.itemCount(it.Type, it.TypeID, it.Count) > 0 {
-				count := fmt.Sprint(it.Count)
-				a.font.DrawOutlined(a.sprites, count, x+sx+32-a.font.Width(count), y+sy+18, white)
+				a.drawItemCount(x+sx, y+sy, 32, it.Count)
 			}
 		}
 	}

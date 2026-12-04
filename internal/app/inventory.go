@@ -202,13 +202,15 @@ func (a *App) drawInventory(w, h int) {
 		if v.selected && key == v.source {
 			a.sprites.Draw(a.white, float32(cx), float32(cy), float32(size), float32(size), 0, 0, 1, 1, [4]float32{1, .8, .2, .3})
 		}
-		if d := a.itemsItem(it.Type, it.TypeID); d != nil {
+		d := a.itemsItem(it.Type, it.TypeID)
+		if d != nil {
 			a.drawItemIcon(d, cx, cy, size, white, &it)
-			a.drawItemCooldown(it, cx, cy, size)
 		}
 		if a.itemCount(it.Type, it.TypeID, it.Count) > 0 {
-			text := fmt.Sprint(it.Count)
-			a.font.DrawOutlined(a.sprites, text, cx+size-a.font.Width(text), cy+size-14, white)
+			a.drawItemCount(cx, cy, size, it.Count)
+		}
+		if d != nil {
+			a.drawItemCooldown(it, cx, cy, size)
 		}
 	}
 	if v.dragging && v.selected {

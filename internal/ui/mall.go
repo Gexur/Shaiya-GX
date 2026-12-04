@@ -43,6 +43,7 @@ const (
 type Mall struct {
 	Position, GiftPosition                       WindowPosition
 	frame, giftFrame, blank, scrollbar           *render.Texture
+	TipBox                                       *render.Texture
 	tabs                                         [MallCategories]Button
 	buy, gift, giftBox, close, cancel, giftClose Button
 	arrows                                       [2]Button
@@ -371,7 +372,7 @@ func (m *Mall) DrawGifts(s render.QuadDrawer, f *Font, w, h int, stored map[uint
 			}
 		}
 		if n := count(it); n > 0 {
-			f.Draw(s, fmt.Sprint(n), x+dx+12, y+dy+19, white, 20)
+			DrawItemCount(s, f, m.TipBox, x+dx, y+dy, 32, n)
 		}
 	}
 	f.Draw(s, "Right-click to claim", x+14, y+282, [4]float32{.8, .8, .8, 1}, 240)

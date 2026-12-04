@@ -1,8 +1,6 @@
 package app
 
 import (
-	"fmt"
-
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
@@ -318,8 +316,7 @@ func (a *App) drawWarehouse(w, h int, portrait *render.Texture) {
 			a.drawItemIcon(d, cx, cy, 32, white, &it)
 		}
 		if a.itemCount(it.Type, it.TypeID, it.Count) > 0 {
-			text := fmt.Sprint(it.Count)
-			a.font.Draw(a.sprites, text, cx+32-a.font.Width(text), cy+18, white, 32)
+			a.drawItemCount(cx, cy, 32, it.Count)
 		}
 	}
 	if v.dragging {

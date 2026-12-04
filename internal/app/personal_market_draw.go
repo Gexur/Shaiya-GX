@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
@@ -56,8 +55,7 @@ func (a *App) drawPersonalMarket(w, h int) {
 		cx, cy := ui.PersonalMarketCell(i)
 		a.drawItemIcon(def, x+cx, y+cy, 32, white, &it)
 		if count := a.itemCount(it.Type, it.TypeID, it.Count); count > 1 {
-			text := strconv.Itoa(int(count))
-			a.font.Draw(a.sprites, text, x+cx+31-a.font.Width(text), y+cy+18, white, 32)
+			a.drawItemCount(x+cx, y+cy, 32, count)
 		}
 		if hover == i && !v.modal() && !a.inventory.dragging {
 			price := fmt.Sprintf("Market:5219|%d|%d|", def.BuyPrice, uint64(prices[i])*uint64(it.Count))
@@ -157,8 +155,7 @@ func (a *App) drawPersonalMarketBuyer(w, h int) {
 		cx, cy := ui.PersonalMarketCell(i)
 		a.drawItemIcon(def, x+cx, y+cy, 32, white, &it)
 		if count := a.itemCount(it.Type, it.TypeID, it.Count); count > 1 {
-			text := strconv.Itoa(int(count))
-			a.font.Draw(a.sprites, text, x+cx+31-a.font.Width(text), y+cy+18, white, 32)
+			a.drawItemCount(x+cx, y+cy, 32, count)
 		}
 		if hover == i && v.held < 0 && !v.modal() {
 			total := uint64(b.Items[i].Price) * uint64(it.Count)

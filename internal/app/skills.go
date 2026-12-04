@@ -585,7 +585,7 @@ func (a *App) drawActionBar(w, h int) {
 	for i := range slots {
 		slots[i].Pressed = a.skills.pressedUntil[i] > a.clock
 	}
-	a.actionBar.Draw(a.sprites, a.font, a.white, w, h, slots, a.skills.heldActions)
+	a.actionBar.Draw(a.sprites, a.font, a.white, w, h, slots, a.skills.heldActions, a.itemCountTip())
 	a.queueActionTooltip(w, h)
 }
 

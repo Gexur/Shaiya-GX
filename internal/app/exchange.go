@@ -202,8 +202,7 @@ func (a *App) drawExchange(w, h int) {
 				a.drawItemIcon(d, px+cx, py+cy, 32, white, &proto.InventoryItem{Type: it.Type, TypeID: it.TypeID, Gems: it.Gems})
 			}
 			if a.itemCount(it.Type, it.TypeID, it.Count) > 0 {
-				text := fmt.Sprint(it.Count)
-				a.font.Draw(a.sprites, text, px+cx+32-a.font.Width(text), py+cy+18, white, 32)
+				a.drawItemCount(px+cx, py+cy, 32, it.Count)
 			}
 		}
 	}

@@ -244,7 +244,11 @@ func (b *ActionBar) Update(in *platform.Input, w, h int) (int, bool) {
 	}
 	return click, b.Contains(in.MouseX, in.MouseY, w, h) && (in.Pressed || in.Clicked || in.MouseDown || in.RightPressed || in.RightDown || in.Wheel != 0) || wasHeld && in.Clicked
 }
-func (b *ActionBar) Draw(s *render.Sprites, f *Font, blank *render.Texture, w, h int, slots [TotalActionSlots]ActionSlot, heldKeys uint32) {
+func (b *ActionBar) Draw(s *render.Sprites, f *Font, blank *render.Texture, w, h int, slots [TotalActionSlots]ActionSlot, heldKeys uint32, tip ...*render.Texture) {
+	var tipTex *render.Texture
+	if len(tip) > 0 {
+		tipTex = tip[0]
+	}
 	for bar := 0; bar < ActionBars; bar++ {
 		first := b.VisibleIndex(bar * ActionSlots)
 		if first < 0 {
@@ -299,7 +303,7 @@ func (b *ActionBar) Draw(s *render.Sprites, f *Font, blank *render.Texture, w, h
 			slot.Badge.Draw(s, cx, cy, 32, white)
 			DrawSkillLevel(s, f, cx, cy, slot.Level)
 			if slot.Count > 0 {
-				f.DrawOutlined(s, fmt.Sprint(slot.Count), cx+12, cy+15, white)
+				DrawItemCount(s, f, tipTex, cx, cy, 32, slot.Count)
 			}
 			drawShortcutCooldown(s, f, blank, cx, cy, slot.Cooldown, slot.CooldownDuration)
 			if slot.Pressed || b.held == index || heldKeys&(1<<(bar*ActionSlots+cell)) != 0 {

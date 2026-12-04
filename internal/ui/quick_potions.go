@@ -19,15 +19,19 @@ func QuickPotionCell(mx, my, x, y int) int {
 	}
 	return -1
 }
-func DrawQuickPotions(s *render.Sprites, f *Font, frame, blank *render.Texture, x, y int, slots [2]ActionSlot) {
-	drawQuickSlots(s, f, frame, blank, x, y, slots, true)
+func DrawQuickPotions(s *render.Sprites, f *Font, frame, blank *render.Texture, x, y int, slots [2]ActionSlot, tip ...*render.Texture) {
+	var tipTex *render.Texture
+	if len(tip) > 0 {
+		tipTex = tip[0]
+	}
+	drawQuickSlots(s, f, frame, blank, x, y, slots, true, tipTex)
 }
 
 func DrawEvolutionBar(s *render.Sprites, f *Font, frame, blank *render.Texture, x, y int, slots [2]ActionSlot) {
-	drawQuickSlots(s, f, frame, blank, x, y, slots, false)
+	drawQuickSlots(s, f, frame, blank, x, y, slots, false, nil)
 }
 
-func drawQuickSlots(s *render.Sprites, f *Font, frame, blank *render.Texture, x, y int, slots [2]ActionSlot, potions bool) {
+func drawQuickSlots(s *render.Sprites, f *Font, frame, blank *render.Texture, x, y int, slots [2]ActionSlot, potions bool, tip *render.Texture) {
 	if frame != nil {
 		s.Draw(frame, float32(x), float32(y), 94, 54, 0, 0, 94.0/float32(frame.W), 54.0/float32(frame.H), white)
 	}
@@ -45,6 +49,10 @@ func drawQuickSlots(s *render.Sprites, f *Font, frame, blank *render.Texture, x,
 			}
 			s.Draw(slot.Icon, float32(cx), float32(cy), 32, 32, u.U0, u.V0, u.U1, u.V1, tint)
 		}
+		if potions && slot.Count > 0 {
+			// Native 0x4a3400 item-count anchor, called by the potion bar.
+			DrawItemCount(s, f, tip, cx, cy, 32, slot.Count)
+		}
 		if slot.Cooldown > 0 {
 			ratio := float32(1)
 			if slot.CooldownDuration > 0 {
@@ -56,10 +64,6 @@ func drawQuickSlots(s *render.Sprites, f *Font, frame, blank *render.Texture, x,
 		}
 		if slot.Pressed && slot.Icon != nil {
 			s.Draw(blank, float32(cx), float32(cy), 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 80.0 / 255})
-		}
-		if potions && slot.Count > 0 {
-			// Native 0x4a3400 item-count anchor, called by the potion bar.
-			f.DrawOutlined(s, fmt.Sprint(slot.Count), cx+12, cy+16, white)
 		}
 	}
 }
